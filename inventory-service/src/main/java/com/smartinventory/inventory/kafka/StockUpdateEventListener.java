@@ -22,11 +22,14 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
 
+import java.util.Collections;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * Event consumer listening to real-time stock change events from Apache Kafka,
- * closing the distributed event-driven messaging loop.
+ * closing the distributed event-driven messaging loop with consumer-side deduplication.
  */
 @Component
 @ConditionalOnProperty(name = "spring.kafka.listener.auto-startup", havingValue = "true", matchIfMissing = true)
@@ -34,6 +37,7 @@ public class StockUpdateEventListener {
 
     private static final Logger log = LoggerFactory.getLogger(StockUpdateEventListener.class);
     private final AtomicLong consumedEventsCount = new AtomicLong(0);
+    private final Set<String> processedEventIds = Collections.newSetFromMap(new ConcurrentHashMap<>());
 
     @KafkaListener(
             topics = "inventory-stock-events",
@@ -43,9 +47,18 @@ public class StockUpdateEventListener {
         if (event == null) {
             return;
         }
+        if (event.getEventId() != null && !event.getEventId().isBlank()) {
+            if (!processedEventIds.add(event.getEventId())) {
+                log.debug("Skipping duplicate StockUpdateEvent with eventId: {}", event.getEventId());
+                return;
+            }
+            if (processedEventIds.size() > 10000) {
+                processedEventIds.clear();
+            }
+        }
         consumedEventsCount.incrementAndGet();
-        log.info("Kafka consumer received StockUpdateEvent [SKU: {}, Quantity: {}, EventType: {}]",
-                event.getSku(), event.getQuantity(), event.getEventType());
+        log.info("Kafka consumer received StockUpdateEvent [EventID: {}, SKU: {}, Quantity: {}, EventType: {}]",
+                event.getEventId(), event.getSku(), event.getQuantity(), event.getEventType());
     }
 
     public long getConsumedEventsCount() {

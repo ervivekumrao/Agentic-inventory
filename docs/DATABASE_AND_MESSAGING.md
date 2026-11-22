@@ -85,9 +85,95 @@ Stores fine-grained system action permissions.
 - `user_roles`: `user_id` (BIGINT, FK -> `users.id`), `role_id` (BIGINT, FK -> `roles.id`).
 - `role_permissions`: `role_id` (BIGINT, FK -> `roles.id`), `permission_id` (BIGINT, FK -> `permissions.id`).
 
+### Table 6: `suppliers` (V3 Migration)
+Stores vendor supplier profiles and procurement lead times.
+
+| Column | SQL Type | Constraints | Description |
+| :--- | :--- | :--- | :--- |
+| `id` | `BIGINT` | PRIMARY KEY, AUTO_INCREMENT | Unique supplier ID. |
+| `code` | `VARCHAR(64)` | UNIQUE INDEX, NOT NULL | Supplier code identifier (e.g. `SUP-GLOBAL-01`). |
+| `name` | `VARCHAR(128)` | NOT NULL | Supplier company name. |
+| `contact_email` | `VARCHAR(128)` | NULLABLE | Contact email address. |
+| `lead_time_days` | `INTEGER` | DEFAULT 7 | Replenishment lead time in days. |
+| `active` | `BOOLEAN` | DEFAULT TRUE | Active supplier status flag. |
+| `created_at` | `TIMESTAMP` | NOT NULL | Record creation timestamp. |
+
+### Table 7: `locations` (V3 Migration)
+Stores multi-facility storage locations and warehouses.
+
+| Column | SQL Type | Constraints | Description |
+| :--- | :--- | :--- | :--- |
+| `id` | `BIGINT` | PRIMARY KEY, AUTO_INCREMENT | Unique location ID. |
+| `code` | `VARCHAR(64)` | UNIQUE INDEX, NOT NULL | Facility location code (e.g. `WH-NORTH`). |
+| `name` | `VARCHAR(128)` | NOT NULL | Facility display name. |
+| `type` | `VARCHAR(64)` | DEFAULT 'WAREHOUSE' | Facility type (`WAREHOUSE`, `RETAIL_STORE`, `FULFILLMENT_CENTER`). |
+| `capacity` | `INTEGER` | DEFAULT 10000 | Maximum storage unit capacity. |
+
+### Table 8: `purchase_orders` (V3 Migration)
+Stores replenishment purchase order headers and lifecycle state.
+
+| Column | SQL Type | Constraints | Description |
+| :--- | :--- | :--- | :--- |
+| `id` | `BIGINT` | PRIMARY KEY, AUTO_INCREMENT | Unique purchase order ID. |
+| `order_number` | `VARCHAR(64)` | UNIQUE INDEX, NOT NULL | Order reference number (e.g. `PO-2026-0001`). |
+| `supplier_code` | `VARCHAR(64)` | NOT NULL | Vendor supplier code. |
+| `status` | `VARCHAR(32)` | NOT NULL DEFAULT 'DRAFT' | Order state (`DRAFT`, `SUBMITTED`, `APPROVED`, `RECEIVED`, `CANCELLED`). |
+| `created_at` | `TIMESTAMP` | NOT NULL | Order creation timestamp. |
+| `expected_delivery_date` | `TIMESTAMP` | NULLABLE | Target delivery date. |
+
+### Table 9: `purchase_order_items` (V3 Migration)
+Stores line items associated with a purchase order.
+
+| Column | SQL Type | Constraints | Description |
+| :--- | :--- | :--- | :--- |
+| `id` | `BIGINT` | PRIMARY KEY, AUTO_INCREMENT | Unique line item ID. |
+| `purchase_order_id` | `BIGINT` | FK -> `purchase_orders.id` ON DELETE CASCADE | Associated purchase order. |
+| `sku` | `VARCHAR(64)` | NOT NULL | Target SKU code. |
+| `ordered_quantity` | `INTEGER` | NOT NULL DEFAULT 1 | Quantity ordered. |
+| `received_quantity` | `INTEGER` | NOT NULL DEFAULT 0 | Quantity received. |
+| `unit_cost` | `DOUBLE PRECISION` | DEFAULT 0.0 | Unit procurement cost. |
+
+### Table 10: `inventory_reservations` (V4 Migration)
+Stores flash-sale stock reservations with TTL expiry and user ownership tracking.
+
+| Column | SQL Type | Constraints | Description |
+| :--- | :--- | :--- | :--- |
+| `id` | `VARCHAR(64)` | PRIMARY KEY | Reservation UUID identifier. |
+| `sku` | `VARCHAR(64)` | NOT NULL | Reserved SKU code. |
+| `quantity` | `INTEGER` | NOT NULL | Number of units reserved. |
+| `status` | `VARCHAR(32)` | NOT NULL | `PENDING_PAYMENT`, `CLAIMED`, `RELEASED`, `EXPIRED`. |
+| `idempotency_key` | `VARCHAR(128)` | UNIQUE INDEX | Client idempotency key preventing duplicate reservations. |
+| `reserved_by_user` | `VARCHAR(100)` | INDEX, NULLABLE | User account owning reservation. |
+| `owner_service_id` | `VARCHAR(100)` | NULLABLE | Originating microservice / tenant ID. |
+| `expires_at` | `TIMESTAMP` | NOT NULL | Expiry deadline timestamp. |
+| `created_at` | `TIMESTAMP` | NOT NULL | Reservation creation timestamp. |
+
+### Table 11: `user_feedback_vectors` (V5 Migration - pgvector)
+Stores active learning feedback, user intent corrections, and 384-D vector embeddings.
+
+| Column | SQL Type | Constraints | Description |
+| :--- | :--- | :--- | :--- |
+| `id` | `BIGSERIAL` | PRIMARY KEY | Unique feedback vector ID. |
+| `original_query` | `TEXT` | NOT NULL | Original user query string. |
+| `user_correction` | `TEXT` | NULLABLE | Text correction provided by operator. |
+| `corrected_intent` | `VARCHAR(100)` | INDEX | Ground-truth intent classification label. |
+| `sort_field` | `VARCHAR(64)` | NULLABLE | Headings / sort field preference. |
+| `sort_order` | `VARCHAR(32)` | NULLABLE | Sort order direction (`ASC`, `DESC`). |
+| `rating` | `VARCHAR(32)` | DEFAULT 'THUMBS_DOWN' | Operator rating (`THUMBS_UP`, `THUMBS_DOWN`). |
+| `embedding` | `TEXT / vector` | NULLABLE | 384-dimensional dense vector embedding JSON string / vector. |
+| `created_at` | `TIMESTAMP` | NOT NULL | Feedback creation timestamp. |
+
 ---
 
-## 🗃️ 2. Multi-Database Query Dialect Framework
+## 📜 2. Flyway Database Schema Migration Log
+
+| Migration Script | Description | Added Entities / Modifications |
+| :--- | :--- | :--- |
+| **`V1__init_schema.sql`** | Core relational schema | `inventory_items`, `stock_transactions`, `users`, `roles`, `permissions`, join tables |
+| **`V2__add_reservations_and_outbox.sql`** | Reservations & Outbox | `inventory_reservations`, `inventory_reservation_units`, `outbox_events` |
+| **`V3__add_domain_expansion_tables.sql`** | Purchase orders & domain expansion | `suppliers`, `locations`, `purchase_orders`, `purchase_order_items`, `reorder_threshold` |
+| **`V4__reservation_ownership.sql`** | Security & ownership authorization | `reserved_by_user`, `owner_service_id`, `reserved_at` |
+| **`V5__pgvector_feedback.sql`** | pgvector active learning feedback | `user_feedback_vectors` table and indexes |
 
 `inventory-service` supports 5 relational database engines via the [`QueryDialect`](file:///home/user/work/Agentic-inventory/inventory-service/src/main/java/com/smartinventory/inventory/db/dialect/QueryDialect.java) polymorphic framework:
 

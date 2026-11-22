@@ -1,7 +1,7 @@
 # ADR 0008: Seasonal Holt-Winters Forecasting & Zero-Downtime Dynamic Runtime Configuration
 
 ## Status
-Approved
+Partially Integrated (Endpoint `/forecast` implemented in `forecasting-service`; PO Copilot Integration Planned in Phase 5)
 
 ## Context
 Demand forecasting using simple 1st-degree polynomial regression (`np.polyfit(1)`) fails on seasonal, cyclical, or non-linear historical demand. Additionally, operational parameters (such as safety stock $Z$-scores, default reorder multipliers, and context limits) previously required container restarts to change.

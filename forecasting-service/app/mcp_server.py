@@ -24,12 +24,16 @@ logger = logging.getLogger("app.mcp_server")
 
 agent = InventoryAIAgent()
 INVENTORY_SERVICE_URL = os.getenv("INVENTORY_SERVICE_URL", "http://localhost:8080")
+INVENTORY_SERVICE_TOKEN = os.getenv("INVENTORY_SERVICE_TOKEN", "")
 
 def _fetch_live_inventory_context() -> List[Dict[str, Any]]:
     """Fetches live inventory data from inventory-service REST endpoint."""
     try:
+        headers = {}
+        if INVENTORY_SERVICE_TOKEN:
+            headers["Authorization"] = f"Bearer {INVENTORY_SERVICE_TOKEN}"
         with httpx.Client(timeout=3.0) as client:
-            res = client.get(f"{INVENTORY_SERVICE_URL}/api/inventory")
+            res = client.get(f"{INVENTORY_SERVICE_URL}/api/inventory", headers=headers)
             if res.status_code == 200:
                 return res.json()
     except Exception as e:

@@ -16,12 +16,12 @@
 
 package com.smartinventory.inventory.service;
 
-import com.smartinventory.inventory.kafka.KafkaProducerService;
 import com.smartinventory.inventory.kafka.StockUpdateEvent;
 import com.smartinventory.inventory.model.InventoryItem;
 import com.smartinventory.inventory.model.StockTransaction;
 import com.smartinventory.inventory.repository.InventoryRepository;
 import com.smartinventory.inventory.repository.InventoryReservationUnitRepository;
+import com.smartinventory.inventory.repository.OutboxEventRepository;
 import com.smartinventory.inventory.repository.StockTransactionRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -47,7 +47,7 @@ class InventoryServiceTest {
     private StockTransactionRepository transactionRepository;
 
     @Mock
-    private KafkaProducerService kafkaProducerService;
+    private OutboxEventRepository outboxEventRepository;
 
     @Mock
     private InventoryReservationUnitRepository unitRepository;
@@ -96,7 +96,7 @@ class InventoryServiceTest {
         InventoryItem created = inventoryService.createInventoryItem(item);
         assertNotNull(created);
         verify(transactionRepository, times(1)).save(any(StockTransaction.class));
-        verify(kafkaProducerService, times(1)).sendStockUpdateEvent(any(StockUpdateEvent.class));
+        verify(outboxEventRepository, times(1)).save(any(com.smartinventory.inventory.model.OutboxEvent.class));
     }
 
     @Test
@@ -113,7 +113,7 @@ class InventoryServiceTest {
         InventoryItem updated = inventoryService.adjustStock("SKU-001", 10, "IN", "PO-123");
         assertEquals(60, updated.getQuantity());
         verify(transactionRepository, times(1)).save(any(StockTransaction.class));
-        verify(kafkaProducerService, times(1)).sendStockUpdateEvent(any(StockUpdateEvent.class));
+        verify(outboxEventRepository, times(1)).save(any(com.smartinventory.inventory.model.OutboxEvent.class));
     }
 
     @Test
@@ -139,7 +139,7 @@ class InventoryServiceTest {
         verify(unitRepository, times(1)).deleteBySku("SKU-001");
         verify(inventoryRepository, times(1)).deleteBySku("SKU-001");
         verify(transactionRepository, times(1)).save(any(StockTransaction.class));
-        verify(kafkaProducerService, times(1)).sendStockUpdateEvent(any(StockUpdateEvent.class));
+        verify(outboxEventRepository, times(1)).save(any(com.smartinventory.inventory.model.OutboxEvent.class));
     }
 
     @Test

@@ -21,6 +21,8 @@ import com.smartinventory.inventory.repository.InventoryRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -28,17 +30,21 @@ import org.springframework.stereotype.Service;
 import java.time.Duration;
 
 /**
- * Fast-path Redis Admission Control Gate & Token Bucket Queue (WP-17).
+ * Redis implementation of AdmissionGate port & token bucket filtering.
  * Atomically filters extreme flash-sale traffic before hitting database lock boundaries.
  */
 @Service
-public class FlashSaleAdmissionGate {
+@ConditionalOnProperty(name = "app.gate.provider", havingValue = "redis", matchIfMissing = true)
+public class FlashSaleAdmissionGate implements AdmissionGate {
 
     private static final Logger log = LoggerFactory.getLogger(FlashSaleAdmissionGate.class);
     private static final String REDIS_GATE_PREFIX = "flash_sale:tokens:";
 
     private final StringRedisTemplate redisTemplate;
     private final InventoryRepository inventoryRepository;
+
+    @Value("${app.gate.on-error:closed}")
+    private String onErrorPolicy;
 
     @Autowired
     public FlashSaleAdmissionGate(
@@ -48,21 +54,16 @@ public class FlashSaleAdmissionGate {
         this.inventoryRepository = inventoryRepository;
     }
 
-    /**
-     * Atomically attempts to claim N flash-sale admission tokens from Redis.
-     * Returns true if admission tokens were granted, false if rejected due to high load / stock depletion.
-     */
+    @Override
     public boolean tryAdmitRequest(String sku, int quantity) {
         if (redisTemplate == null) {
-            // Fallback: Admit request to DB layer if Redis is inactive
-            return true;
+            return handleFallback(sku, "Redis template is unavailable");
         }
 
         String key = REDIS_GATE_PREFIX + sku.toUpperCase();
         try {
             Long currentTokens = redisTemplate.opsForValue().decrement(key, quantity);
             if (currentTokens == null) {
-                // Key does not exist in Redis yet, initialize from DB
                 syncTokensFromDatabase(sku);
                 currentTokens = redisTemplate.opsForValue().decrement(key, quantity);
             }
@@ -72,19 +73,27 @@ public class FlashSaleAdmissionGate {
                 return true;
             } else {
                 log.warn("FlashSaleAdmissionGate rejected admission for SKU: {}. Gate depleted!", sku);
-                // Restore decremented overage tokens
-                redisTemplate.opsForValue().increment(key, quantity);
+                if (currentTokens != null) {
+                    redisTemplate.opsForValue().increment(key, quantity);
+                }
                 return false;
             }
         } catch (Exception e) {
-            log.warn("Redis Admission Control Gate error for SKU {}: {}. Falling back to DB.", sku, e.getMessage());
-            return true;
+            return handleFallback(sku, e.getMessage());
         }
     }
 
-    /**
-     * Synchronizes available stock tokens from PostgreSQL into Redis cache.
-     */
+    private boolean handleFallback(String sku, String reason) {
+        boolean open = "open".equalsIgnoreCase(onErrorPolicy);
+        if (open) {
+            log.warn("AdmissionGate error for SKU {} ({}) - Policy [OPEN]: Admitting request to DB.", sku, reason);
+            return true;
+        } else {
+            log.warn("AdmissionGate error for SKU {} ({}) - Policy [CLOSED]: Rejecting request to safeguard DB.", sku, reason);
+            return false;
+        }
+    }
+
     public void syncTokensFromDatabase(String sku) {
         if (redisTemplate == null) {
             return;
@@ -102,9 +111,6 @@ public class FlashSaleAdmissionGate {
         }
     }
 
-    /**
-     * Scheduled reconciler keeping Redis admission tokens synced with database stock every 30 seconds.
-     */
     @Scheduled(fixedRate = 30000)
     public void reconcileAdmissionGateTokens() {
         if (redisTemplate == null) {

@@ -16,54 +16,35 @@
 
 package com.smartinventory.inventory.kafka;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.smartinventory.inventory.model.OutboxEvent;
-import com.smartinventory.inventory.repository.OutboxEventRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Service;
 
+/**
+ * Kafka implementation of the EventPublisher port.
+ */
 @Service
-public class KafkaProducerService {
+@ConditionalOnProperty(name = "app.messaging.provider", havingValue = "kafka", matchIfMissing = true)
+public class KafkaProducerService implements EventPublisher {
 
     private static final Logger log = LoggerFactory.getLogger(KafkaProducerService.class);
     private static final String TOPIC = "inventory-stock-events";
     private final KafkaTemplate<String, StockUpdateEvent> kafkaTemplate;
-    private final OutboxEventRepository outboxEventRepository;
-    private final ObjectMapper objectMapper;
 
     @Autowired
-    public KafkaProducerService(
-            KafkaTemplate<String, StockUpdateEvent> kafkaTemplate,
-            @Autowired(required = false) OutboxEventRepository outboxEventRepository,
-            @Autowired(required = false) ObjectMapper objectMapper) {
-        this.kafkaTemplate = kafkaTemplate;
-        this.outboxEventRepository = outboxEventRepository;
-        this.objectMapper = objectMapper != null ? objectMapper.copy().findAndRegisterModules() : new ObjectMapper().findAndRegisterModules();
-    }
-
     public KafkaProducerService(KafkaTemplate<String, StockUpdateEvent> kafkaTemplate) {
-        this(kafkaTemplate, null, null);
+        this.kafkaTemplate = kafkaTemplate;
     }
 
+    @Override
     public void sendStockUpdateEvent(StockUpdateEvent event) {
-        sendStockUpdateEvent(event, null);
-    }
-
-    public void sendStockUpdateEvent(StockUpdateEvent event, OutboxEvent existingOutbox) {
-        log.debug("Persisting Transactional Outbox event for SKU={}, Quantity={}, EventType={}",
-                event.getSku(), event.getQuantity(), event.getEventType());
-
-        if (existingOutbox == null && outboxEventRepository != null) {
-            try {
-                String payload = objectMapper.writeValueAsString(event);
-                outboxEventRepository.save(new OutboxEvent("INVENTORY", event.getSku(), event.getEventType(), payload));
-                log.debug("OutboxEvent successfully persisted for SKU: {}", event.getSku());
-            } catch (Exception e) {
-                log.warn("Failed to persist Transactional Outbox record for SKU {}: {}", event.getSku(), e.getMessage());
-            }
+        if (event == null || kafkaTemplate == null) {
+            return;
         }
+        log.debug("Publishing StockUpdateEvent to Kafka topic {}: SKU={}, Quantity={}", TOPIC, event.getSku(), event.getQuantity());
+        kafkaTemplate.send(TOPIC, event.getSku(), event);
     }
 }

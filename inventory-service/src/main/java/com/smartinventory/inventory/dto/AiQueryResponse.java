@@ -29,6 +29,17 @@ public class AiQueryResponse {
     @JsonAlias({"risk_level", "riskLevel"})
     private String riskLevel;
 
+    @JsonProperty("toolCalls")
+    @JsonAlias({"tool_calls", "toolCalls"})
+    private List<Object> toolCalls;
+
+    @JsonProperty("dataScope")
+    @JsonAlias({"data_scope", "dataScope"})
+    private Object dataScope;
+
+    @JsonProperty("unverified")
+    private Boolean unverified;
+
     private boolean degraded = false;
 
     private String asOf;
@@ -86,5 +97,29 @@ public class AiQueryResponse {
 
     public void setAsOf(String asOf) {
         this.asOf = asOf;
+    }
+
+    public List<Object> getToolCalls() {
+        return toolCalls;
+    }
+
+    public void setToolCalls(List<Object> toolCalls) {
+        this.toolCalls = toolCalls;
+    }
+
+    public Object getDataScope() {
+        return dataScope;
+    }
+
+    public void setDataScope(Object dataScope) {
+        this.dataScope = dataScope;
+    }
+
+    public Boolean getUnverified() {
+        return unverified;
+    }
+
+    public void setUnverified(Boolean unverified) {
+        this.unverified = unverified;
     }
 }

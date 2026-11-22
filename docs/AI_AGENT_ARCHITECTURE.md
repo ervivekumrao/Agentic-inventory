@@ -147,7 +147,16 @@ The `forecasting-service` exposes an **MCP Server (`SmartInventoryAgent`)** via 
 
 ---
 
-## 📜 8. License & Copyright
+## ⚡ 8. pgvector Interaction Learning & Active Feedback Loop (ADR 0010)
+
+The Agentic AI Assistant features an active learning engine backed by PostgreSQL **pgvector**:
+- **Persistence (`user_feedback_vectors`)**: Stores raw user queries, user intent corrections, rating flags (`THUMBS_UP` / `THUMBS_DOWN`), and 384-dimensional dense vector embeddings (`V5__pgvector_feedback.sql`).
+- **Cosine Similarity Lookup**: Upon receiving incoming queries, the system computes vector embeddings and performs cosine similarity search. If similarity to a previously corrected query exceeds $0.85$, the agent overrides the base ML classifier with the operator's ground-truth correction.
+- **REST Feedback Endpoint**: `/api/ai/feedback` allows the Web Chat Workspace and external clients to log operator feedback on-the-fly.
+
+---
+
+## 📜 9. License & Copyright
 
 ```text
 Copyright (c) 2026 Vivek Umrao.

@@ -262,6 +262,7 @@ services:
     ports:
       - "8081:8081"
     environment:
+      - APP_JWT_SECRET=${APP_JWT_SECRET:-SmartInventoryDevJwtSecretKeyWithMinimum256BitsLength123456}
       - SPRING_DATASOURCE_URL=${SPRING_DATASOURCE_URL:-jdbc:postgresql://postgres:5432/inventory}
       - SPRING_DATASOURCE_USERNAME=${SPRING_DATASOURCE_USERNAME:-inventory}
       - SPRING_DATASOURCE_PASSWORD=${SPRING_DATASOURCE_PASSWORD:-inventory}

@@ -56,6 +56,9 @@ public class AiAgentService {
     @Value("${catalog.service.url:http://localhost:8082}")
     private String catalogServiceUrl;
 
+    @Value("${forecasting.service.api-key:${FORECASTING_API_KEY:}}")
+    private String forecastingApiKey;
+
     @Autowired
     public AiAgentService(InventoryRepository inventoryRepository, CatalogCacheService catalogCacheService, RuntimeConfigService runtimeConfigService) {
         this.inventoryRepository = inventoryRepository;
@@ -156,7 +159,9 @@ public class AiAgentService {
         // 3. Delegate to Forecasting AI Agent service
         try {
             log.debug("Delegating query to forecasting AI service at {}", forecastingServiceUrl);
-            String apiKey = System.getenv("FORECASTING_API_KEY");
+            String apiKey = (forecastingApiKey != null && !forecastingApiKey.isBlank())
+                    ? forecastingApiKey
+                    : System.getenv("FORECASTING_API_KEY");
             var requestSpec = restClient.post()
                     .uri(forecastingServiceUrl + "/api/ai/agent/chat")
                     .contentType(MediaType.APPLICATION_JSON);

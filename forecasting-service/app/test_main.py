@@ -12,6 +12,9 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import os
+os.environ["ALLOW_INSECURE_DEV"] = "true"
+
 from fastapi.testclient import TestClient
 from app.main import app
 
@@ -49,6 +52,22 @@ def test_forecast_demand_empty():
     response = client.post("/forecast", json=payload)
     assert response.status_code == 422
     assert "Insufficient historical sales data" in response.json()["detail"]
+
+def test_forecast_backtest():
+    payload = {
+        "sku": "SKU-BACKTEST",
+        "historical_sales": [10.0, 12.0, 15.0, 14.0, 16.0, 18.0, 20.0, 22.0, 21.0, 23.0],
+        "holdout_periods": 3
+    }
+    response = client.post("/forecast/backtest", json=payload)
+    assert response.status_code == 200
+    data = response.json()
+    assert data["sku"] == "SKU-BACKTEST"
+    assert data["holdout_periods"] == 3
+    assert "wape" in data
+    assert "mase" in data
+    assert len(data["actuals"]) == 3
+    assert len(data["predictions"]) == 3
 
 def test_ai_inventory_assistant_low_stock():
     payload = {

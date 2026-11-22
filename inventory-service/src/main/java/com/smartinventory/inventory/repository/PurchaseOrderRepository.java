@@ -27,6 +27,7 @@ import java.util.Optional;
 public interface PurchaseOrderRepository extends JpaRepository<PurchaseOrder, Long> {
     Optional<PurchaseOrder> findByOrderNumber(String orderNumber);
     List<PurchaseOrder> findByStatus(String status);
+    List<PurchaseOrder> findByStatusIn(List<String> statuses);
     List<PurchaseOrder> findBySupplierCode(String supplierCode);
     boolean existsByOrderNumber(String orderNumber);
 }

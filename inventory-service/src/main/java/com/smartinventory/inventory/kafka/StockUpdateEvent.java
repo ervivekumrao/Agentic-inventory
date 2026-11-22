@@ -17,8 +17,10 @@
 package com.smartinventory.inventory.kafka;
 
 import java.time.Instant;
+import java.util.UUID;
 
 public class StockUpdateEvent {
+    private String eventId = UUID.randomUUID().toString();
     private String sku;
     private Integer quantity;
     private String eventType;
@@ -27,10 +29,21 @@ public class StockUpdateEvent {
     public StockUpdateEvent() {}
 
     public StockUpdateEvent(String sku, Integer quantity, String eventType) {
+        this.eventId = UUID.randomUUID().toString();
         this.sku = sku;
         this.quantity = quantity;
         this.eventType = eventType;
     }
+
+    public StockUpdateEvent(String eventId, String sku, Integer quantity, String eventType) {
+        this.eventId = eventId != null ? eventId : UUID.randomUUID().toString();
+        this.sku = sku;
+        this.quantity = quantity;
+        this.eventType = eventType;
+    }
+
+    public String getEventId() { return eventId; }
+    public void setEventId(String eventId) { this.eventId = eventId; }
 
     public String getSku() { return sku; }
     public void setSku(String sku) { this.sku = sku; }

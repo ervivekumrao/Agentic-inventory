@@ -428,6 +428,11 @@ public class InventoryReservationService {
         return new PoolStatusDto(sku, masterStock, available, reserved, claimed, total);
     }
 
+    @Transactional(readOnly = true)
+    public List<InventoryReservation> getActiveReservations() {
+        return reservationRepository.findByStatus(InventoryReservation.STATUS_PENDING_PAYMENT);
+    }
+
     public record ReservationResult(
             String reservationId,
             String sku,

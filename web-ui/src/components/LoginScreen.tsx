@@ -5,10 +5,11 @@ import { useAuth } from '../context/AuthContext';
 
 export const LoginScreen: React.FC = () => {
   const { login } = useAuth();
-  const [username, setUsername] = useState('admin');
-  const [password, setPassword] = useState('admin123');
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const isDemoMode = import.meta.env.VITE_DEMO_MODE === 'true';
 
   const handleQuickLogin = (roleUser: string, rolePass: string) => {
     setUsername(roleUser);
@@ -60,31 +61,35 @@ export const LoginScreen: React.FC = () => {
 
         <form onSubmit={handleSubmit} className="space-y-5">
           <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Username</label>
+            <label htmlFor="login-username" className="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Username</label>
             <div className="relative">
               <User className="w-5 h-5 text-slate-500 absolute left-3.5 top-3.5" />
               <input
+                id="login-username"
                 type="text"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 required
+                autoComplete="username"
                 className="w-full pl-11 pr-4 py-3 rounded-xl bg-slate-950/80 border border-slate-800 text-slate-100 text-sm focus:outline-none focus:border-sky-500 transition-all"
-                placeholder="admin"
+                placeholder="Enter username"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Password</label>
+            <label htmlFor="login-password" className="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Password</label>
             <div className="relative">
               <Lock className="w-5 h-5 text-slate-500 absolute left-3.5 top-3.5" />
               <input
+                id="login-password"
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
+                autoComplete="current-password"
                 className="w-full pl-11 pr-4 py-3 rounded-xl bg-slate-950/80 border border-slate-800 text-slate-100 text-sm focus:outline-none focus:border-sky-500 transition-all"
-                placeholder="admin123"
+                placeholder="Enter password"
               />
             </div>
           </div>
@@ -99,54 +104,56 @@ export const LoginScreen: React.FC = () => {
           </button>
         </form>
 
-        <div className="mt-8 pt-6 border-t border-slate-800/80">
-          <p className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3 text-center">1-Click Fast Pilot Sign-In</p>
-          <div className="grid grid-cols-2 gap-2">
-            <button
-              onClick={() => handleQuickLogin('admin', 'admin123')}
-              className="px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 hover:border-sky-500/50 text-xs font-medium text-slate-300 hover:text-sky-400 transition-all text-left flex items-center gap-2"
-            >
-              <div className="w-2 h-2 rounded-full bg-sky-400 shrink-0" />
-              <div>
-                <div className="font-bold text-slate-200">Admin</div>
-                <div className="text-[10px] text-slate-500">ROLE_ADMIN</div>
-              </div>
-            </button>
+        {isDemoMode && (
+          <div className="mt-8 pt-6 border-t border-slate-800/80">
+            <p className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3 text-center">1-Click Fast Pilot Sign-In</p>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                onClick={() => handleQuickLogin('admin', 'admin123')}
+                className="px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 hover:border-sky-500/50 text-xs font-medium text-slate-300 hover:text-sky-400 transition-all text-left flex items-center gap-2"
+              >
+                <div className="w-2 h-2 rounded-full bg-sky-400 shrink-0" />
+                <div>
+                  <div className="font-bold text-slate-200">Admin</div>
+                  <div className="text-[10px] text-slate-500">ROLE_ADMIN</div>
+                </div>
+              </button>
 
-            <button
-              onClick={() => handleQuickLogin('manager', 'manager123')}
-              className="px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 hover:border-indigo-500/50 text-xs font-medium text-slate-300 hover:text-indigo-400 transition-all text-left flex items-center gap-2"
-            >
-              <div className="w-2 h-2 rounded-full bg-indigo-400 shrink-0" />
-              <div>
-                <div className="font-bold text-slate-200">Manager</div>
-                <div className="text-[10px] text-slate-500">ROLE_MANAGER</div>
-              </div>
-            </button>
+              <button
+                onClick={() => handleQuickLogin('manager', 'manager123')}
+                className="px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 hover:border-indigo-500/50 text-xs font-medium text-slate-300 hover:text-indigo-400 transition-all text-left flex items-center gap-2"
+              >
+                <div className="w-2 h-2 rounded-full bg-indigo-400 shrink-0" />
+                <div>
+                  <div className="font-bold text-slate-200">Manager</div>
+                  <div className="text-[10px] text-slate-500">ROLE_MANAGER</div>
+                </div>
+              </button>
 
-            <button
-              onClick={() => handleQuickLogin('operator', 'operator123')}
-              className="px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 hover:border-emerald-500/50 text-xs font-medium text-slate-300 hover:text-emerald-400 transition-all text-left flex items-center gap-2"
-            >
-              <div className="w-2 h-2 rounded-full bg-emerald-400 shrink-0" />
-              <div>
-                <div className="font-bold text-slate-200">Operator</div>
-                <div className="text-[10px] text-slate-500">ENTRY_OPERATOR</div>
-              </div>
-            </button>
+              <button
+                onClick={() => handleQuickLogin('operator', 'operator123')}
+                className="px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 hover:border-emerald-500/50 text-xs font-medium text-slate-300 hover:text-emerald-400 transition-all text-left flex items-center gap-2"
+              >
+                <div className="w-2 h-2 rounded-full bg-emerald-400 shrink-0" />
+                <div>
+                  <div className="font-bold text-slate-200">Operator</div>
+                  <div className="text-[10px] text-slate-500">ENTRY_OPERATOR</div>
+                </div>
+              </button>
 
-            <button
-              onClick={() => handleQuickLogin('viewer', 'viewer123')}
-              className="px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 hover:border-amber-500/50 text-xs font-medium text-slate-300 hover:text-amber-400 transition-all text-left flex items-center gap-2"
-            >
-              <div className="w-2 h-2 rounded-full bg-amber-400 shrink-0" />
-              <div>
-                <div className="font-bold text-slate-200">Viewer</div>
-                <div className="text-[10px] text-slate-500">ROLE_VIEWER</div>
-              </div>
-            </button>
+              <button
+                onClick={() => handleQuickLogin('viewer', 'viewer123')}
+                className="px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 hover:border-amber-500/50 text-xs font-medium text-slate-300 hover:text-amber-400 transition-all text-left flex items-center gap-2"
+              >
+                <div className="w-2 h-2 rounded-full bg-amber-400 shrink-0" />
+                <div>
+                  <div className="font-bold text-slate-200">Viewer</div>
+                  <div className="text-[10px] text-slate-500">ROLE_VIEWER</div>
+                </div>
+              </button>
+            </div>
           </div>
-        </div>
+        )}
 
         <div className="mt-6 flex items-center justify-between text-[11px] text-slate-500 px-1">
           <div className="flex items-center gap-1.5">

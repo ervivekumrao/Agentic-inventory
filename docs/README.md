@@ -114,23 +114,25 @@ The `catalog-service` manages dynamic product definitions in **MongoDB**:
 
 ## 4. Enterprise Security & RBAC
 
-The system implements Role-Based Access Control (RBAC) via Spring Security:
+The system implements Role-Based Access Control (RBAC) via Spring Security, supporting both **HTTP Basic** and **JWT Bearer Authentication**:
 
-### Domain Model
-- [`UserEntity`](file:///home/user/work/Agentic-inventory/inventory-service/src/main/java/com/smartinventory/inventory/model/UserEntity.java): Username, BCrypt-hashed password, enabled flag, created/updated timestamps, many-to-many relationship with roles.
-- [`RoleEntity`](file:///home/user/work/Agentic-inventory/inventory-service/src/main/java/com/smartinventory/inventory/model/RoleEntity.java): Role name (e.g., `ROLE_ADMIN`, `ROLE_MANAGER`, `ROLE_ENTRY_OPERATOR`, `ROLE_USER`), description, many-to-many relationship with permissions.
-- [`PermissionEntity`](file:///home/user/work/Agentic-inventory/inventory-service/src/main/java/com/smartinventory/inventory/model/PermissionEntity.java): Fine-grained permission strings (e.g., `READ_INVENTORY`, `WRITE_INVENTORY`, `ADJUST_STOCK`, `ADMIN_USERS`).
-- [`DatabaseUserDetailsService`](file:///home/user/work/Agentic-inventory/inventory-service/src/main/java/com/smartinventory/inventory/config/DatabaseUserDetailsService.java): Dynamic user authentication against relational database tables.
+### Domain Model & Authentication Mechanism
+- [`UserEntity`](file:///H:/GitHubProjects/AgenticInventory/inventory-service/src/main/java/com/smartinventory/inventory/model/UserEntity.java): Username, BCrypt-hashed password, enabled flag, created/updated timestamps, many-to-many relationship with roles.
+- [`RoleEntity`](file:///H:/GitHubProjects/AgenticInventory/inventory-service/src/main/java/com/smartinventory/inventory/model/RoleEntity.java): Role name (e.g., `ROLE_ADMIN`, `ROLE_MANAGER`, `ROLE_ENTRY_OPERATOR`, `ROLE_USER`), description, many-to-many relationship with permissions.
+- [`PermissionEntity`](file:///H:/GitHubProjects/AgenticInventory/inventory-service/src/main/java/com/smartinventory/inventory/model/PermissionEntity.java): Fine-grained permission strings (e.g., `READ_INVENTORY`, `WRITE_INVENTORY`, `ADJUST_STOCK`, `ADMIN_USERS`).
+- [`JwtTokenProvider`](file:///H:/GitHubProjects/AgenticInventory/inventory-service/src/main/java/com/smartinventory/inventory/security/jwt/JwtTokenProvider.java) & [`JwtAuthenticationFilter`](file:///H:/GitHubProjects/AgenticInventory/inventory-service/src/main/java/com/smartinventory/inventory/security/jwt/JwtAuthenticationFilter.java): Generates and validates signed JWT tokens for statelessly authorizing API calls.
+- [`AuthController`](file:///H:/GitHubProjects/AgenticInventory/inventory-service/src/main/java/com/smartinventory/inventory/controller/AuthController.java): Exposes `POST /api/auth/login` for user authentication, issuing JWT tokens to clients.
 
 ### Default Seeded Credentials
 | Username | Password | Assigned Role | Capabilities |
 | :--- | :--- | :--- | :--- |
-| `admin` | `password` | `ROLE_ADMIN` | Full access: User management, actuator, logging admin, stock write/adjust, AI chat. |
-| `manager` | `password` | `ROLE_MANAGER` | Stock adjustments, inventory creation, AI chat, read access. |
-| `operator` | `password` | `ROLE_ENTRY_OPERATOR` | Stock adjustments, inventory reading, AI chat. |
-| `viewer` | `password` | `ROLE_USER` | Read-only inventory access, AI chat. |
+| `admin` | `admin123` | `ROLE_ADMIN` | Full access: User management, actuator, multi-service logging admin, stock write/adjust, purchase order approval, AI chat. |
+| `manager` | `manager123` | `ROLE_MANAGER` | Stock adjustments, inventory creation, purchase order management, AI chat, read access. |
+| `operator` | `operator123` | `ROLE_ENTRY_OPERATOR` | Stock adjustments, inventory reading, draft purchase orders, AI chat. |
+| `viewer` | `viewer123` | `ROLE_USER` | Read-only inventory access, AI chat. |
 
-### User Management Endpoints (`UserManagementController`)
+### Authentication & User Management Endpoints
+- `POST /api/auth/login`: Authenticate user credentials and receive JWT access token.
 - `GET /api/admin/users`: List all registered system users (Requires `ROLE_ADMIN`).
 - `POST /api/admin/users`: Create a new user with designated roles (Requires `ROLE_ADMIN` or bootstrap).
 - `PUT /api/admin/users/{userId}/roles`: Update role assignments for a user (Requires `ROLE_ADMIN`).
@@ -155,8 +157,13 @@ To facilitate seamless request tracking across distributed microservices, both J
 The system includes a dedicated web-based logging control center at **[`http://localhost:8081/logging-admin.html`](http://localhost:8081/logging-admin.html)**:
 - **Secured Access**: Protected by Spring Security, requiring `ROLE_ADMIN` credentials.
 - **Real-Time Log Level Inspection**: Interacts with Spring Boot Actuator (`/actuator/loggers`) to display current configured and effective log levels for all system loggers and root packages.
-- **Runtime Log Level Modifications**: Dynamically toggle log levels (`TRACE`, `DEBUG`, `INFO`, `WARN`, `ERROR`) without requiring container restarts or redeployments.
-- **Search & Filtering**: Instant client-side search to locate specific packages (e.g., `com.smartinventory`, `org.hibernate`, `org.apache.kafka`).
+## 6. Dynamic Observability & Multi-Service Logging Governance
+
+The system includes a centralized multi-service logging governance center at **[`http://localhost:8081/logging-admin.html`](http://localhost:8081/logging-admin.html)** and React UI (`LoggingAdmin.tsx`):
+- **Secured Access**: Protected by Spring Security, requiring `ROLE_ADMIN` credentials.
+- **Multi-Service Log Level Aggregation**: [`MultiLoggerController`](file:///H:/GitHubProjects/AgenticInventory/inventory-service/src/main/java/com/smartinventory/inventory/controller/MultiLoggerController.java) aggregates runtime logger configurations across all 3 microservices (`inventory-service`, `catalog-service`, and `forecasting-service`).
+- **Real-Time Cross-Service Log Level Modifications**: Dynamically toggle log levels (`TRACE`, `DEBUG`, `INFO`, `WARN`, `ERROR`) across Java Spring Boot and Python FastAPI services (`POST /api/admin/multi-loggers/{serviceId}/{loggerName}`) without requiring container restarts.
+- **Search & Filtering**: Instant client-side search to locate specific logger packages across all services.
 
 ---
 
@@ -165,8 +172,8 @@ The system includes a dedicated web-based logging control center at **[`http://l
 Stock adjustment events are published asynchronously to Apache Kafka for downstream consumers:
 - **Broker**: `localhost:9092` (Container service `kafka:9092`)
 - **Topic**: `inventory-stock-events`
-- **Producer Class**: [`KafkaProducerService.java`](file:///home/user/work/Agentic-inventory/inventory-service/src/main/java/com/smartinventory/inventory/kafka/KafkaProducerService.java)
-- **Event Schema ([`StockUpdateEvent`](file:///home/user/work/Agentic-inventory/inventory-service/src/main/java/com/smartinventory/inventory/kafka/StockUpdateEvent.java))**:
+- **Producer Class**: [`KafkaProducerService.java`](file:///H:/GitHubProjects/AgenticInventory/inventory-service/src/main/java/com/smartinventory/inventory/kafka/KafkaProducerService.java)
+- **Event Schema ([`StockUpdateEvent`](file:///H:/GitHubProjects/AgenticInventory/inventory-service/src/main/java/com/smartinventory/inventory/kafka/StockUpdateEvent.java))**:
   ```json
   {
     "sku": "LAPTOP-PRO-15",
@@ -178,17 +185,18 @@ Stock adjustment events are published asynchronously to Apache Kafka for downstr
 
 ---
 
-## 8. Agentic AI Assistant & Demand Forecasting Engine
+## 8. Agentic AI Assistant & pgvector Feedback Engine
 
 The `forecasting-service` runs an intelligent supply chain assistant that acts as a virtual **Senior Inventory Operations Manager**:
 
 ### Processing Pipeline
 1. **Text Preprocessor**: Normalizes user query text and extracts semantic tokens.
 2. **Context Analytics Calculator**: Calculates portfolio metrics (total SKUs, total units, gross holding valuation, stockout risk deficits, warehouse allocations).
-3. **ML Intent Classifier**: Employs a trained Scikit-Learn TF-IDF vectorizer + Calibrated Logistic Regression model ([`models/intent_classifier.joblib`](file:///home/user/work/Agentic-inventory/forecasting-service/app/models/intent_classifier.joblib)) to classify user queries into 15 operational intents.
+3. **ML Intent Classifier**: Employs a trained Scikit-Learn TF-IDF vectorizer + Calibrated Logistic Regression model ([`models/intent_classifier.joblib`](file:///H:/GitHubProjects/AgenticInventory/forecasting-service/app/models/intent_classifier.joblib)) to classify user queries into 15 operational intents.
 4. **Named Entity Recognition (NER)**: Extracts SKUs (e.g., `LAPTOP-PRO-15`), warehouses (`Warehouse-North`), categories (`Electronics`), and numeric filters.
-5. **Human Synthesis Engine**: Generates comprehensive responses formatted with markdown tables, risk indicators (`CRITICAL`, `HIGH`, `MEDIUM`, `LOW`), financial valuations, and actionable next steps.
-6. **Dual-Mode LLM Routing**: If `OPENAI_API_KEY` or `GEMINI_API_KEY` is set, passes live context to modern frontier LLMs; otherwise defaults to the local offline synthesis engine.
+5. **pgvector Active Learning Feedback Loop**: Stores 384-D dense vector embeddings in PostgreSQL `user_feedback_vectors` table (`V5__pgvector_feedback.sql`). Incoming query vector cosine similarity check overrides intent classifications dynamically when operator corrections match with $\ge 0.85$ similarity.
+6. **Human Synthesis Engine**: Generates comprehensive responses formatted with markdown tables, risk indicators (`CRITICAL`, `HIGH`, `MEDIUM`, `LOW`), financial valuations, and actionable next steps.
+7. **Dual-Mode LLM Routing**: If `OPENAI_API_KEY` or `GEMINI_API_KEY` is set, passes live context to modern frontier LLMs; otherwise defaults to the local offline synthesis engine.
 
 ### Demand Forecasting Formulas (`/forecast`)
 - **Exponential Smoothing**: $\hat{y}_{t+1} = \alpha y_t + (1 - \alpha) \hat{y}_t$
@@ -197,10 +205,10 @@ The `forecasting-service` runs an intelligent supply chain assistant that acts a
 
 ---
 
-## 9. Web Chat Workspace & Multi-Format Export Engine
+## 9. Web Workspaces & Multi-Format Export Engine
 
-Served at **[`http://localhost:8081/`](http://localhost:8081/)** or **[`http://localhost:8081/chat.html`](http://localhost:8081/chat.html)**:
-- **Interactive Chat Interface**: Dark-themed enterprise UI with real-time response rendering via `marked.js`.
+Served at **[`http://localhost:8081/`](http://localhost:8081/)** or **[`http://localhost:8081/chat.html`](http://localhost:8081/chat.html)**, with full React workspace in `web-ui/`:
+- **Interactive Chat Interface**: Dark-themed enterprise UI with real-time response rendering via `marked.js` and React components.
 - **Suggestion Chips**: Quick triggers for Tabular SKU Matrix, SKU Count, Stock Type Breakdown, Low Stock Audit, Total Valuation, Executive Brief.
 - **Client-Side Document Export Suite**:
   - 📊 **Excel (`.xlsx`)**: Converts rendered HTML tables into native multi-sheet OpenXML spreadsheets using **SheetJS (xlsx.js)**.
@@ -215,18 +223,33 @@ Served at **[`http://localhost:8081/`](http://localhost:8081/)** or **[`http://l
 ### Inventory Service (`http://localhost:8081`)
 | Method | Endpoint | Description | Auth Required |
 | :--- | :--- | :--- | :--- |
-| `POST` | `/api/ai/agent/chat` | AI Agent conversational query | Public |
-| `GET` | `/api/inventory` | List all inventory items (`?lowStock=true`) | Public / Authenticated |
-| `GET` | `/api/inventory/{sku}` | Retrieve stock details for specific SKU | Public / Authenticated |
-| `POST` | `/api/inventory` | Create new inventory item | Yes (`ROLE_ADMIN`, `ROLE_MANAGER`) |
+| `POST` | `/api/auth/login` | Authenticate user credentials and return JWT Bearer token | Public |
+| `POST` | `/api/ai/agent/chat` | AI Agent conversational query | Yes (`ROLE_ADMIN`, `ROLE_MANAGER`, `ROLE_ENTRY_OPERATOR`, `ROLE_USER`) |
+| `POST` | `/api/ai/feedback` | Submit user feedback & vector embedding for active learning | Yes (`ROLE_ADMIN`, `ROLE_MANAGER`, `ROLE_ENTRY_OPERATOR`, `ROLE_USER`) |
+| `POST` | `/api/ai/copilot/purchase-order-draft` | AI Copilot draft purchase order generation with open PO netting | Yes (`ROLE_ADMIN`, `ROLE_MANAGER`) |
+| `GET` | `/api/inventory` | List all inventory items (`?lowStock=true`) | Yes (`ROLE_ADMIN`, `ROLE_MANAGER`, `ROLE_ENTRY_OPERATOR`, `ROLE_USER`) |
+| `GET` | `/api/inventory/{sku}` | Retrieve stock details for specific SKU | Yes (`ROLE_ADMIN`, `ROLE_MANAGER`, `ROLE_ENTRY_OPERATOR`, `ROLE_USER`) |
+| `POST` | `/api/inventory` | Create new inventory item | Yes (`ROLE_ADMIN`, `ROLE_MANAGER`, `ROLE_ENTRY_OPERATOR`) |
 | `POST` | `/api/inventory/{sku}/adjust` | Adjust stock quantity (`IN`, `OUT`, `ADJUSTMENT`) | Yes (`ROLE_ADMIN`, `ROLE_MANAGER`, `ROLE_ENTRY_OPERATOR`) |
-| `GET` | `/api/inventory/{sku}/transactions` | Retrieve stock audit trail | Public / Authenticated |
+| `GET` | `/api/inventory/{sku}/transactions` | Retrieve stock audit trail | Yes (`ROLE_ADMIN`, `ROLE_MANAGER`, `ROLE_ENTRY_OPERATOR`, `ROLE_USER`) |
 | `GET` | `/api/inventory/database-info` | Exposes active SQL dialect & driver metadata | Public |
+| `GET` | `/api/inventory/po` | List purchase orders | Yes (`ROLE_ADMIN`, `ROLE_MANAGER`, `ROLE_ENTRY_OPERATOR`, `ROLE_USER`) |
+| `POST` | `/api/inventory/po` | Create purchase order | Yes (`ROLE_ADMIN`, `ROLE_MANAGER`, `ROLE_ENTRY_OPERATOR`) |
+| `POST` | `/api/inventory/po/{orderNumber}/approve` | Approve purchase order | Yes (`ROLE_ADMIN`, `ROLE_MANAGER`) |
+| `POST` | `/api/inventory/po/{orderNumber}/receive` | Fulfill and receive purchase order stock | Yes (`ROLE_ADMIN`, `ROLE_MANAGER`, `ROLE_ENTRY_OPERATOR`) |
+| `GET` | `/api/inventory/reservations/active` | List active pending stock reservations | Yes (`ROLE_ADMIN`, `ROLE_MANAGER`, `ROLE_ENTRY_OPERATOR`, `ROLE_USER`) |
+| `POST` | `/api/inventory/reservations/reserve` | Reserve stock non-blocking (`FOR UPDATE SKIP LOCKED`) | Yes (`ROLE_ADMIN`, `ROLE_MANAGER`, `ROLE_ENTRY_OPERATOR`, `ROLE_USER`) |
+| `POST` | `/api/inventory/reservations/claim/{reservationId}` | Claim reservation upon checkout payment | Yes (`ROLE_ADMIN`, `ROLE_MANAGER`, `ROLE_ENTRY_OPERATOR`, `ROLE_USER`) |
+| `POST` | `/api/inventory/reservations/release/{reservationId}` | Release reservation back to pool | Yes (`ROLE_ADMIN`, `ROLE_MANAGER`, `ROLE_ENTRY_OPERATOR`, `ROLE_USER`) |
+| `GET` | `/api/inventory/suppliers` | List suppliers | Yes (`ROLE_ADMIN`, `ROLE_MANAGER`, `ROLE_ENTRY_OPERATOR`, `ROLE_USER`) |
+| `POST` | `/api/inventory/suppliers` | Create supplier profile | Yes (`ROLE_ADMIN`, `ROLE_MANAGER`) |
 | `GET` | `/api/admin/users` | List all system users | Yes (`ROLE_ADMIN`) |
 | `POST` | `/api/admin/users` | Register new user | Yes (`ROLE_ADMIN` or bootstrap) |
 | `PUT` | `/api/admin/users/{userId}/roles` | Update user roles | Yes (`ROLE_ADMIN`) |
 | `PUT` | `/api/admin/users/{userId}/status` | Enable/disable user account | Yes (`ROLE_ADMIN`) |
 | `GET` | `/api/admin/roles` | List all system roles | Yes (`ROLE_ADMIN`) |
+| `GET` | `/api/admin/multi-loggers` | List loggers across all 3 microservices | Yes (`ROLE_ADMIN`) |
+| `POST` | `/api/admin/multi-loggers/{serviceId}/{loggerName}` | Dynamically update logger level for target service | Yes (`ROLE_ADMIN`) |
 | `GET` | `/actuator/loggers` | Spring Boot Actuator loggers | Yes (`ROLE_ADMIN`) |
 
 ### Catalog Service (`http://localhost:8082`)
@@ -243,6 +266,7 @@ Served at **[`http://localhost:8081/`](http://localhost:8081/)** or **[`http://l
 | Method | Endpoint | Description | Auth Required |
 | :--- | :--- | :--- | :--- |
 | `POST` | `/api/ai/agent/chat` | AI Assistant query endpoint | Public |
+| `POST` | `/api/admin/loggers` | Inspect and set Python log levels | Public / Inter-service |
 | `POST` | `/forecast` | Demand projections & statistical safety stock | Public |
 
 ---

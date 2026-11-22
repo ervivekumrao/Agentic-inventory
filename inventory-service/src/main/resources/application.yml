@@ -85,6 +85,8 @@ logging:
     com.smartinventory.inventory: INFO
 
 app:
+  jwt:
+    secret: ${APP_JWT_SECRET:}
   security:
     default-admin-password: ${APP_SECURITY_DEFAULT_ADMIN_PASSWORD:admin123}
     default-manager-password: ${APP_SECURITY_DEFAULT_MANAGER_PASSWORD:manager123}

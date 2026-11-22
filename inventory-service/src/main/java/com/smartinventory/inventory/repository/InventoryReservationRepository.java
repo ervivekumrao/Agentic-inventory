@@ -26,5 +26,6 @@ import java.util.List;
 @Repository
 public interface InventoryReservationRepository extends JpaRepository<InventoryReservation, String> {
     List<InventoryReservation> findByStatusAndExpiresAtBefore(String status, Instant threshold);
+    List<InventoryReservation> findByStatus(String status);
     long countBySkuAndStatus(String sku, String status);
 }

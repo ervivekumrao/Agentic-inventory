@@ -10,8 +10,8 @@ interface LoginModalProps {
 
 export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose }) => {
   const { login } = useAuth();
-  const [username, setUsername] = useState('admin');
-  const [password, setPassword] = useState('admin123');
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -63,31 +63,35 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose }) => {
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-xs font-semibold text-slate-300 mb-1.5">Username</label>
+            <label htmlFor="modal-username" className="block text-xs font-semibold text-slate-300 mb-1.5">Username</label>
             <div className="relative">
               <User className="w-4 h-4 text-slate-500 absolute left-3 top-3" />
               <input
+                id="modal-username"
                 type="text"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 required
+                autoComplete="username"
                 className="w-full pl-9 pr-4 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-slate-100 text-sm focus:outline-none focus:border-sky-500 transition-colors"
-                placeholder="admin"
+                placeholder="Enter username"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-300 mb-1.5">Password</label>
+            <label htmlFor="modal-password" className="block text-xs font-semibold text-slate-300 mb-1.5">Password</label>
             <div className="relative">
               <Lock className="w-4 h-4 text-slate-500 absolute left-3 top-3" />
               <input
+                id="modal-password"
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
+                autoComplete="current-password"
                 className="w-full pl-9 pr-4 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-slate-100 text-sm focus:outline-none focus:border-sky-500 transition-colors"
-                placeholder="admin123"
+                placeholder="Enter password"
               />
             </div>
           </div>
@@ -102,11 +106,13 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose }) => {
             </button>
           </div>
 
-          <div className="text-center pt-2">
-            <p className="text-[11px] text-slate-500">
-              Default pilot accounts: <code className="text-sky-400">admin / admin123</code> or <code className="text-sky-400">user / user123</code>
-            </p>
-          </div>
+          {import.meta.env.VITE_DEMO_MODE === 'true' && (
+            <div className="text-center pt-2">
+              <p className="text-[11px] text-slate-500">
+                Default pilot accounts: <code className="text-sky-400">admin / admin123</code> or <code className="text-sky-400">user / user123</code>
+              </p>
+            </div>
+          )}
         </form>
       </div>
     </div>

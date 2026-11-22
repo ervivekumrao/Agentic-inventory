@@ -34,9 +34,15 @@ class InventoryAIAgent:
     def __init__(self):
         self.openai_api_key = os.getenv("OPENAI_API_KEY") or os.getenv("LLM_API_KEY")
         self.gemini_api_key = os.getenv("GEMINI_API_KEY")
-        self.llm_model = os.getenv("LLM_MODEL", "gpt-3.5-turbo")
+        self.llm_model = os.getenv("LLM_MODEL")
         self.ml_model = None
         self.feedback_cache: List[Dict[str, Any]] = []
+        self.active_provider = None
+        try:
+            from app.llm.registry import resolve_provider_from_env
+            self.active_provider = resolve_provider_from_env()
+        except Exception as e:
+            logger.warning("Failed to initialize LLM provider: %s", e)
         self._load_ml_model()
 
     def sync_feedback(self, payload: Dict[str, Any]):
@@ -170,18 +176,52 @@ class InventoryAIAgent:
 
         logger.info("Classified query intent as '%s' (confidence: %.2f%%) with entities: %s", intent, confidence * 100, entities)
 
-        # 1. Try external LLM if API key is present
-        if self.openai_api_key or self.gemini_api_key:
-            logger.debug("Attempting LLM generation via configured API key")
+        # 1. Try external LLM if configured
+        if self.active_provider:
+            logger.debug("Attempting LLM generation via configured LLM provider port")
             sanitized_instruction = self._sanitize_system_instruction(system_instruction)
-            llm_result = self._try_llm_generation(query, metrics, inventory_context, catalog_ctx, sanitized_instruction)
+            try:
+                import asyncio
+                llm_result = asyncio.run(self._try_llm_generation(query, metrics, inventory_context, catalog_ctx, sanitized_instruction))
+            except Exception as e:
+                logger.warning("Async LLM execution failed: %s", e)
+                llm_result = None
             if llm_result:
                 logger.info("LLM generation succeeded for query: '%s'", query)
+                verified = self._verify_numerical_claims(llm_result.get("answer", ""), inventory_context, metrics)
+                llm_result["unverified"] = not verified
                 return llm_result
 
         # 2. Local Deep Human Synthesis Engine with Entity Intelligence
         logger.debug("Synthesizing human operational response locally for intent: %s", intent)
-        return self._synthesize_human_response(query, intent, metrics, entities)
+        res = self._synthesize_human_response(query, intent, metrics, entities)
+        res["unverified"] = False
+        return res
+
+    def _verify_numerical_claims(self, answer_text: str, context: List[Dict[str, Any]], metrics: Dict[str, Any]) -> bool:
+        if not answer_text:
+            return True
+        numbers = re.findall(r'\b\d+(?:\.\d+)?\b', answer_text)
+        if not numbers:
+            return True
+        valid_numbers = set()
+        for k, v in metrics.items():
+            if isinstance(v, (int, float)):
+                valid_numbers.add(str(v))
+                valid_numbers.add(str(int(v)))
+        for item in context:
+            for val in item.values():
+                if isinstance(val, (int, float)):
+                    valid_numbers.add(str(val))
+                    valid_numbers.add(str(int(val)))
+        unverified = False
+        for num in numbers:
+            if float(num) <= 5:
+                continue
+            if num not in valid_numbers:
+                unverified = True
+                break
+        return not unverified
 
     @staticmethod
     def _sanitize_system_instruction(instruction: Optional[str]) -> Optional[str]:
@@ -986,7 +1026,7 @@ class InventoryAIAgent:
             "risk_level": risk_level
         }
 
-    def _try_llm_generation(
+    async def _try_llm_generation(
         self,
         query: str,
         metrics: Dict[str, Any],
@@ -995,9 +1035,9 @@ class InventoryAIAgent:
         system_instruction: Optional[str] = None
     ) -> Optional[Dict[str, Any]]:
         """
-        Attempts external LLM API generation if API keys are configured.
+        Attempts external LLM API generation using configured LlmProvider port.
         """
-        if not self.openai_api_key and not self.gemini_api_key:
+        if not self.active_provider:
             return None
 
         system_prompt = system_instruction or (
@@ -1016,63 +1056,16 @@ class InventoryAIAgent:
             f"Inventory Records: {json.dumps(inventory_context[:100], indent=2)}\n"
         )
 
-        # 1. Try OpenAI if API key configured
-        if self.openai_api_key:
-            try:
-                headers = {
-                    "Authorization": f"Bearer {self.openai_api_key}",
-                    "Content-Type": "application/json"
+        try:
+            res = await self.active_provider.complete(system_prompt, user_prompt)
+            if res:
+                return {
+                    "answer": res.answer,
+                    "recommendations": res.recommendations,
+                    "risk_level": res.risk_level
                 }
-                payload = {
-                    "model": self.llm_model,
-                    "messages": [
-                        {"role": "system", "content": system_prompt},
-                        {"role": "user", "content": user_prompt}
-                    ],
-                    "response_format": {"type": "json_object"},
-                    "temperature": 0.5
-                }
-                with httpx.Client(timeout=10.0) as client:
-                    res = client.post("https://api.openai.com/v1/chat/completions", json=payload, headers=headers)
-                    if res.status_code == 200:
-                        content = res.json()["choices"][0]["message"]["content"]
-                        parsed = json.loads(content)
-                        return {
-                            "answer": parsed.get("answer", ""),
-                            "recommendations": parsed.get("recommendations", []),
-                            "risk_level": parsed.get("risk_level", "LOW")
-                        }
-            except Exception as e:
-                logger.warning("OpenAI LLM call failed: %s", e)
-
-        # 2. Try Google Gemini if API key configured (using HTTP Header instead of URL param to avoid log exposure)
-        if self.gemini_api_key:
-            try:
-                gemini_url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent"
-                gemini_headers = {
-                    "x-goog-api-key": self.gemini_api_key,
-                    "Content-Type": "application/json"
-                }
-                gemini_payload = {
-                    "contents": [{
-                        "parts": [{"text": f"{system_prompt}\n\n{user_prompt}"}]
-                    }],
-                    "generationConfig": {
-                        "response_mime_type": "application/json",
-                        "temperature": 0.4
-                    }
-                }
-                with httpx.Client(timeout=10.0) as client:
-                    res = client.post(gemini_url, json=gemini_payload, headers=gemini_headers)
-                    if res.status_code == 200:
-                        content = res.json()["candidates"][0]["content"]["parts"][0]["text"]
-                        parsed = json.loads(content)
-                        return {
-                            "answer": parsed.get("answer", ""),
-                            "recommendations": parsed.get("recommendations", []),
-                            "risk_level": parsed.get("risk_level", "LOW")
-                        }
-            except Exception as e:
-                logger.warning("Google Gemini LLM call failed: %s", e)
+        except Exception as e:
+            logger.warning("LLM provider execution failed: %s", e)
 
         return None
+

@@ -61,17 +61,26 @@ from fastapi.responses import JSONResponse
 @app.middleware("http")
 async def verify_api_key_middleware(request: Request, call_next):
     required_api_key = os.getenv("FORECASTING_API_KEY")
+    allow_insecure_dev = os.getenv("ALLOW_INSECURE_DEV", "false").lower() == "true"
     exempt_paths = ["/health", "/docs", "/openapi.json", "/redoc"]
-    if required_api_key and request.url.path not in exempt_paths:
-        provided_key = request.headers.get("X-API-KEY")
-        if provided_key != required_api_key:
-            return JSONResponse(status_code=401, content={"detail": "Unauthorized: Invalid or missing X-API-KEY header."})
+
+    if request.url.path not in exempt_paths:
+        if not allow_insecure_dev:
+            if not required_api_key:
+                return JSONResponse(status_code=401, content={"detail": "Unauthorized: FORECASTING_API_KEY is not configured on server."})
+            provided_key = request.headers.get("X-API-KEY")
+            if provided_key != required_api_key:
+                return JSONResponse(status_code=401, content={"detail": "Unauthorized: Invalid or missing X-API-KEY header."})
     return await call_next(request)
 
 agent = InventoryAIAgent()
 
 class LoggerLevelRequest(BaseModel):
     level: str
+
+class LlmProviderSwitchRequest(BaseModel):
+    provider: str
+    model: Optional[str] = None
 
 class ForecastRequest(BaseModel):
     sku: str
@@ -90,6 +99,20 @@ class ForecastResponse(BaseModel):
     anomalies: Optional[List[int]] = None
     confidence_interval_lower: Optional[List[float]] = None
     confidence_interval_upper: Optional[List[float]] = None
+
+class ForecastBacktestRequest(BaseModel):
+    sku: str
+    historical_sales: List[float]
+    holdout_periods: int = 7
+
+class ForecastBacktestResponse(BaseModel):
+    sku: str
+    holdout_periods: int
+    wape: float
+    mase: float
+    naive_baseline_wape: float
+    actuals: List[float]
+    predictions: List[float]
 
 class AIAgentQueryRequest(BaseModel):
     query: str
@@ -119,6 +142,11 @@ class AIAgentQueryResponse(BaseModel):
     recommendations: List[str]
     risk_level: str
     riskLevel: Optional[str] = None
+    tool_calls: Optional[List[Dict[str, Any]]] = None
+    toolCalls: Optional[List[Dict[str, Any]]] = None
+    data_scope: Optional[Dict[str, Any]] = None
+    dataScope: Optional[Dict[str, Any]] = None
+    unverified: Optional[bool] = False
 
 class UserFeedbackRequest(BaseModel):
     original_query: Optional[str] = None
@@ -148,6 +176,26 @@ class UserFeedbackRequest(BaseModel):
             if "sortOrder" in values and "sort_order" not in values:
                 values["sort_order"] = values["sortOrder"]
         return values
+
+@app.post("/admin/llm")
+def switch_llm_provider(req: LlmProviderSwitchRequest):
+    """
+    Atomically updates active LLM provider configuration at runtime.
+    """
+    try:
+        from app.llm.registry import get_llm_provider
+        new_provider = get_llm_provider(req.provider, req.model)
+        agent.active_provider = new_provider
+        logger.info("Switched LLM provider to '%s' with model '%s'", req.provider, req.model)
+        return {
+            "status": "SUCCESS",
+            "active_provider": req.provider,
+            "active_model": req.model or os.getenv("LLM_MODEL")
+        }
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to switch LLM provider: {e}")
 
 # --- REST Logging Management Endpoints ---
 
@@ -337,34 +385,91 @@ def forecast_demand(req: ForecastRequest):
         confidence_interval_upper=upper_bound
     )
 
+@app.post("/forecast/backtest", response_model=ForecastBacktestResponse)
+def backtest_forecast(req: ForecastBacktestRequest):
+    """
+    Evaluates forecasting accuracy against holdout actuals, returning WAPE and MASE error metrics.
+    """
+    sales = req.historical_sales
+    holdout = req.holdout_periods
+
+    if not sales or len(sales) <= holdout or holdout < 1:
+        raise HTTPException(
+            status_code=422,
+            detail=f"Insufficient history for backtest. Total points: {len(sales) if sales else 0}, holdout: {holdout}."
+        )
+
+    train = sales[:-holdout]
+    actuals = sales[-holdout:]
+
+    forecast_req = ForecastRequest(sku=req.sku, historical_sales=train, horizon=holdout)
+    fc_res = forecast_demand(forecast_req)
+    preds = fc_res.predictions[:holdout]
+
+    total_actual = sum(actuals)
+    abs_errors = [abs(a - p) for a, p in zip(actuals, preds)]
+    wape = round(sum(abs_errors) / (total_actual + 1e-5), 4)
+
+    naive_preds = [train[-1]] * holdout
+    naive_abs_errors = [abs(a - p) for a, p in zip(actuals, naive_preds)]
+    naive_wape = round(sum(naive_abs_errors) / (total_actual + 1e-5), 4)
+
+    naive_mae_in_sample = float(np.mean(np.abs(np.diff(train)))) if len(train) > 1 else 1.0
+    mase = round(float(np.mean(abs_errors)) / (naive_mae_in_sample + 1e-5), 4)
+
+    return ForecastBacktestResponse(
+        sku=req.sku,
+        holdout_periods=holdout,
+        wape=wape,
+        mase=mase,
+        naive_baseline_wape=naive_wape,
+        actuals=actuals,
+        predictions=preds
+    )
+
 @app.post("/api/ai/inventory-assistant", response_model=AIAgentQueryResponse)
-def ai_inventory_assistant(req: AIAgentQueryRequest):
+async def ai_inventory_assistant(req: AIAgentQueryRequest):
     """
     RAG / Agentic AI assistant that analyzes inventory and catalog context
     to answer operational questions, handle complex requests, and generate natural, human-like replies.
     """
     logger.info("AI inventory assistant query received: '%s'", req.query)
+    inv_ctx = req.inventory_context or []
+    data_scope = {
+        "scope": "SAMPLED" if len(inv_ctx) >= 250 else "FULL",
+        "rowCount": len(inv_ctx)
+    }
+
     res = agent.process_query(
         query=req.query,
-        inventory_context=req.inventory_context or [],
+        inventory_context=inv_ctx,
         catalog_context=req.catalog_context,
         system_instruction=req.system_instruction
     )
-    logger.info("AI assistant query processed. Risk level: %s", res["risk_level"])
+    logger.info("AI assistant query processed. Risk level: %s", res.get("risk_level", "LOW"))
+
+    tool_calls = res.get("tool_calls")
+    unverified = res.get("unverified", False)
+
     return AIAgentQueryResponse(
-        answer=res["answer"],
-        recommendations=res["recommendations"],
-        risk_level=res["risk_level"],
-        riskLevel=res["risk_level"]
+        answer=res.get("answer", ""),
+        recommendations=res.get("recommendations", []),
+        risk_level=res.get("risk_level", "LOW"),
+        riskLevel=res.get("risk_level", "LOW"),
+        tool_calls=tool_calls,
+        toolCalls=tool_calls,
+        data_scope=data_scope,
+        dataScope=data_scope,
+        unverified=unverified
     )
 
 @app.post("/api/ai/agent/chat", response_model=AIAgentQueryResponse)
-def ai_agent_chat(req: AIAgentQueryRequest):
+async def ai_agent_chat(req: AIAgentQueryRequest):
     """
     Interactive chat interface for the AI Agent.
     """
     logger.debug("Routing chat request to ai_inventory_assistant")
-    return ai_inventory_assistant(req)
+    return await ai_inventory_assistant(req)
 
 @app.post("/api/ai/feedback")
 def process_user_feedback(req: UserFeedbackRequest):

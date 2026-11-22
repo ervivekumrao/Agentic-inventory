@@ -105,3 +105,6 @@ ingress:
           service: forecasting-service
           port: 8083
   tls: []
+
+security:
+  jwtSecret: ""

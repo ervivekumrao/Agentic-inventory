@@ -26,9 +26,9 @@ The platform is designed as a polyglot, cloud-native microservices architecture 
 
 ```mermaid
 graph TD
-    Client[Client / Web Browser / Swagger UI] -->|HTTP 8081| InventoryService[inventory-service<br/>Spring Boot 3.4.1 + Security + Multi-RDBMS]
+    Client[React Web UI / HTML Dashboards / Swagger UI] -->|HTTP 8081 / JWT & Basic Auth| InventoryService[inventory-service<br/>Spring Boot 3.4.1 + Security/JWT + RDBMS]
     Client -->|HTTP 8082| CatalogService[catalog-service<br/>Spring Boot 3.4.1 + Spring Data Mongo]
-    Client -->|HTTP 8083| ForecastingService[forecasting-service<br/>FastAPI + ML Classifier + Synthesis Engine]
+    Client -->|HTTP 8083| ForecastingService[forecasting-service<br/>FastAPI + ML Classifier + pgvector + FastMCP]
 
     InventoryService -->|HikariCP / JPA / QueryDSL / JDBC| TargetDB[(Pluggable RDBMS<br/>Postgres / MSSQL / MySQL / Oracle / DB2)]
     CatalogService -->|Spring Data Mongo| Mongo[(MongoDB 6.0)]
@@ -38,7 +38,7 @@ graph TD
     subgraph Observability_Governance ["Observability & Governance"]
         InventoryService --- CorrelationFilter["CorrelationIdFilter<br/>X-Correlation-ID & MDC"]
         CatalogService --- CorrelationFilterCat[CorrelationIdFilter<br/>X-Correlation-ID & MDC]
-        InventoryService --- LogAdmin[logging-admin.html<br/>Actuator Logger Admin]
+        InventoryService --- MultiLogAdmin[MultiLoggerController<br/>Multi-Service Logging Admin]
     end
 
     subgraph Infrastructure Layer
@@ -54,9 +54,10 @@ graph TD
 
 | Microservice / Component | Bounded Context | Tech Stack | Primary Responsibilities |
 | :--- | :--- | :--- | :--- |
-| **`inventory-service`** | Inventory Domain | Java 17/21, Spring Boot 3.4.1, JPA, QueryDSL SQL, HikariCP, Kafka, Spring Security | Core transactional stock management, stock adjustments, audit transactions, Web Chat Workspace UI, Spring Security HTTP Basic authentication, Kafka stock event publishing, multi-database dialect abstraction, Actuator dynamic log admin. |
+| **`inventory-service`** | Inventory, Purchase Order & Reservation Domain | Java 17/21, Spring Boot 3.4.1, JPA, QueryDSL SQL, HikariCP, Kafka, Spring Security (HTTP Basic + JWT) | Core transactional stock management, flash-sale reservations (`FOR UPDATE SKIP LOCKED`), purchase orders & supplier lifecycle, stock adjustments, audit transactions, Web UI host, JWT auth, Kafka stock event publishing, multi-database dialect abstraction, Multi-Service Log Governance. |
 | **`catalog-service`** | Product Metadata Context | Java 17/21, Spring Boot 3.4.1, Spring Data MongoDB | Flexible document-based product catalog management, categories, pricing, brand metadata, and dynamic key-value specifications. |
-| **`forecasting-service`** | AI & Predictive Analytics Context | Python 3.11, FastAPI, Scikit-Learn, NumPy, Pandas | ML Intent Classification, Named Entity Recognition (NER), local Human Synthesis Engine, dual-mode LLM routing, and exponential smoothing demand forecasting. |
+| **`forecasting-service`** | AI, pgvector Feedback & Demand Forecasting Context | Python 3.11, FastAPI, Scikit-Learn, NumPy, Pandas, FastMCP | ML Intent Classification, pgvector 384-D cosine similarity feedback loop, Named Entity Recognition (NER), local Human Synthesis Engine, dual-mode LLM routing, FastMCP tool adapter, and exponential smoothing demand forecasting. |
+| **`web-ui`** | Frontend Operations Workspace | React 18, TypeScript, Vite, Tailwind CSS | Standalone modern SPA dashboard providing inventory management, interactive AI agent workspace, purchase order controls, multi-service logger admin, and authentication modal. |
 | **`integration-tests`** | Verification Context | JUnit 5, Spring Boot Test, Testcontainers | Centralized end-to-end integration test suite validating cross-service workflows with real isolated database containers. |
 
 ---

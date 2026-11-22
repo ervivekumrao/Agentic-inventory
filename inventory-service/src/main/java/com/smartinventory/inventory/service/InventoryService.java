@@ -76,9 +76,13 @@ public class InventoryService {
     }
 
     private OutboxEvent saveOutboxEvent(String sku, int quantity, String eventType) {
-        if (outboxEventRepository == null) return null;
+        if (outboxEventRepository == null) {
+            return null;
+        }
         try {
-            String payload = String.format("{\"sku\":\"%s\",\"quantity\":%d,\"eventType\":\"%s\"}", sku, quantity, eventType);
+            StockUpdateEvent event = new StockUpdateEvent(sku, quantity, eventType);
+            String payload = String.format("{\"eventId\":\"%s\",\"sku\":\"%s\",\"quantity\":%d,\"eventType\":\"%s\"}",
+                    event.getEventId(), sku, quantity, eventType);
             return outboxEventRepository.save(new OutboxEvent("INVENTORY", sku, eventType, payload));
         } catch (Exception e) {
             log.warn("Failed to persist Transactional Outbox record for SKU {}: {}", sku, e.getMessage());
@@ -95,14 +99,8 @@ public class InventoryService {
         }
         InventoryItem saved = inventoryRepository.save(item);
         transactionRepository.save(new StockTransaction(saved.getSku(), saved.getQuantity(), "INITIAL", "SETUP"));
-        OutboxEvent outbox = saveOutboxEvent(saved.getSku(), saved.getQuantity(), "CREATED");
-        StockUpdateEvent event = new StockUpdateEvent(saved.getSku(), saved.getQuantity(), "CREATED");
-        if (outbox != null) {
-            kafkaProducerService.sendStockUpdateEvent(event, outbox);
-        } else {
-            kafkaProducerService.sendStockUpdateEvent(event);
-        }
-        log.debug("Inventory item saved and event published for SKU: {}", saved.getSku());
+        saveOutboxEvent(saved.getSku(), saved.getQuantity(), "CREATED");
+        log.debug("Inventory item saved and outbox event persisted for SKU: {}", saved.getSku());
         return saved;
     }
 
@@ -113,15 +111,9 @@ public class InventoryService {
         for (InventoryItem saved : savedItems) {
             transactionRepository.save(new StockTransaction(saved.getSku(), saved.getQuantity(), "INITIAL", "SETUP"));
             try {
-                OutboxEvent outbox = saveOutboxEvent(saved.getSku(), saved.getQuantity(), "CREATED");
-                StockUpdateEvent event = new StockUpdateEvent(saved.getSku(), saved.getQuantity(), "CREATED");
-                if (outbox != null) {
-                    kafkaProducerService.sendStockUpdateEvent(event, outbox);
-                } else {
-                    kafkaProducerService.sendStockUpdateEvent(event);
-                }
+                saveOutboxEvent(saved.getSku(), saved.getQuantity(), "CREATED");
             } catch (Exception e) {
-                log.warn("Failed to send Kafka event for bulk item {}: {}", saved.getSku(), e.getMessage());
+                log.warn("Failed to persist outbox event for bulk item {}: {}", saved.getSku(), e.getMessage());
             }
         }
         log.debug("Successfully bulk-saved {} inventory items", savedItems.size());
@@ -147,13 +139,7 @@ public class InventoryService {
         InventoryItem updated = inventoryRepository.save(item);
 
         transactionRepository.save(new StockTransaction(sku, quantityChange, transactionType, referenceId));
-        OutboxEvent outbox = saveOutboxEvent(sku, newQuantity, transactionType);
-        StockUpdateEvent event = new StockUpdateEvent(sku, newQuantity, transactionType);
-        if (outbox != null) {
-            kafkaProducerService.sendStockUpdateEvent(event, outbox);
-        } else {
-            kafkaProducerService.sendStockUpdateEvent(event);
-        }
+        saveOutboxEvent(sku, newQuantity, transactionType);
 
         log.debug("Updated stock for SKU: {} to new quantity: {}", sku, newQuantity);
         return updated;
@@ -172,13 +158,7 @@ public class InventoryService {
             unitRepository.deleteBySku(sku);
         }
         transactionRepository.save(new StockTransaction(sku, 0, "DELETED", "MANUAL"));
-        OutboxEvent outbox = saveOutboxEvent(sku, 0, "DELETED");
-        StockUpdateEvent event = new StockUpdateEvent(sku, 0, "DELETED");
-        if (outbox != null) {
-            kafkaProducerService.sendStockUpdateEvent(event, outbox);
-        } else {
-            kafkaProducerService.sendStockUpdateEvent(event);
-        }
+        saveOutboxEvent(sku, 0, "DELETED");
         log.info("Successfully deleted inventory item and associated units for SKU: {}", sku);
     }
 

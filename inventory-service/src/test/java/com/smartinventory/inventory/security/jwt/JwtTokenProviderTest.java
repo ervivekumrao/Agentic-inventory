@@ -58,4 +58,14 @@ class JwtTokenProviderTest {
         boolean isValid = tokenProvider.validateToken("invalid.jwt.token");
         assertThat(isValid).isFalse();
     }
+
+    @Test
+    void testConstructorFailsOnMissingOrShortSecret() {
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+            new JwtTokenProvider("", expirationMs);
+        });
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+            new JwtTokenProvider("short_secret_key_123", expirationMs);
+        });
+    }
 }

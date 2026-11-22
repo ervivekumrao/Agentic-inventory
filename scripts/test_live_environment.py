@@ -3,20 +3,26 @@ import urllib.request
 import urllib.error
 import json
 import time
+import base64
+
+auth_headers = {}
 
 def req(url, method="GET", data=None, headers=None):
-    if headers is None:
-        headers = {"Content-Type": "application/json"}
-    body = json.dumps(data).encode("utf-8") if data else None
-    r = urllib.request.Request(url, data=body, headers=headers, method=method)
+    merged_headers = {"Content-Type": "application/json"}
+    merged_headers.update(auth_headers)
+    if headers:
+        merged_headers.update(headers)
+
+    body = json.dumps(data).encode("utf-8") if data is not None else None
+    r = urllib.request.Request(url, data=body, headers=merged_headers, method=method)
     try:
         with urllib.request.urlopen(r) as resp:
             content = resp.read().decode("utf-8")
             try:
-                data = json.loads(content or "{}")
+                res_data = json.loads(content or "{}")
             except Exception:
-                data = content
-            return resp.status, data
+                res_data = content
+            return resp.status, res_data
     except urllib.error.HTTPError as e:
         body = {}
         try:
@@ -43,10 +49,11 @@ def run_tests():
     print(f"Forecasting Service Health: status={s}, statusField={b.get('status')}")
     assert s == 200
 
-    print("\n--- 2. Web UI Asset Verification ---")
-    s, _ = req("http://localhost:8081/index.html")
-    print(f"Dashboard UI (/index.html): status={s} (Accessible)")
-    assert s == 200
+    print("\n--- 2. Authenticate & Obtain JWT Token ---")
+    s, b = req("http://localhost:8081/api/auth/login", method="POST", data={"username": "admin", "password": "admin123"})
+    print(f"JWT Login status={s}")
+    assert s == 200 and "accessToken" in b
+    auth_headers["Authorization"] = "Bearer " + b["accessToken"]
 
     print("\n--- 3. Create New Inventory Item (POST /api/inventory) ---")
     sku = f"SKU-LIVE-{int(time.time())}"

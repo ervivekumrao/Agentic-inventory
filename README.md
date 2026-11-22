@@ -25,7 +25,7 @@
 # Smart Inventory Management System
 
 [![Java](https://img.shields.io/badge/Java-17%20%7C%2021-orange.svg)](https://openjdk.org/)
-[![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.4.1-brightgreen.svg)](https://spring.io/projects/spring-boot)
+[![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.4.7-brightgreen.svg)](https://spring.io/projects/spring-boot)
 [![FastAPI](https://img.shields.io/badge/FastAPI-Python%203.11-teal.svg)](https://fastapi.tiangolo.com/)
 [![Gradle](https://img.shields.io/badge/Gradle-8.12-blue.svg)](https://gradle.org/)
 [![Podman](https://img.shields.io/badge/Podman-Ready-892CA0.svg)](docs/PODMAN_MIGRATION.md)
@@ -69,9 +69,11 @@ A polyglot microservices reference platform for **real-time stock management**, 
 | :--- | :---: | :--- |
 | Stock items, adjustments, immutable transaction ledger | ✅ | Single warehouse per SKU |
 | Reservations: reserve, claim, release, TTL expiry, idempotency keys | ✅ | PostgreSQL. Limits: 50 units per reservation, 500-unit pool |
-| Purchase orders and suppliers (draft, submit, approve, receive) | ✅ | REST only; no UI screen yet |
+| Purchase orders and suppliers (draft, submit, approve, receive) | ✅ | REST endpoints (`/api/purchase-orders`, `/api/suppliers`) & React UI workspace integration |
 | Product catalog (MongoDB), dynamic attributes | ✅ | GET endpoints are public |
-| RBAC users and roles, BCrypt, HTTP Basic | 🟡 | Seeded default passwords; no SSO; see [security checklist](#-before-you-go-to-production) |
+| RBAC users and roles, BCrypt, HTTP Basic & JWT Authentication | ✅ | BCrypt hashing, HTTP Basic and JWT Bearer authentication (`POST /api/auth/login`) |
+| Multi-service dynamic logger management | ✅ | Centralized dynamic log level control across all microservices via `/api/admin/multi-loggers` |
+| Web UI frontend (React + Vite & static dashboards) | ✅ | Modern React/TypeScript frontend (`web-ui/`) and static HTML operations workspace |
 | Kafka stock events via outbox | 🟡 | Events are also sent directly, so duplicates are possible; the only consumer logs |
 | Redis flash-sale admission gate | 🟡 | Fails open if Redis is unavailable |
 | AI chat: intent classifier + templated answers | ✅ | Offline-capable; 15 intents |
@@ -79,8 +81,7 @@ A polyglot microservices reference platform for **real-time stock management**, 
 | AI context for large catalogs | 🟡 | Uses a sample of up to 250 SKUs; portfolio summary is sent but not yet used by the Python agent |
 | Demand forecasting (`/forecast`) | 🟡 | Linear trend plus weekly factors. Not called by the copilots or chat |
 | "Agentic" tool use | 🟡 | MCP adapter exposes 5 tools; the chat path does not use them yet |
-| Feedback learning | 🟡 | Saved in PostgreSQL; the Python agent keeps it in memory with exact-match override |
-| pgvector similarity learning (ADR 0010) | 📝 | Not implemented |
+| pgvector similarity learning & feedback loop (ADR 0010) | ✅ | Implemented via `user_feedback_vectors` schema, 384-D cosine embeddings, and `/api/ai/feedback` active learning loop |
 | Multi-location stock positions, bucketed counters (ADR 0011) | 📝 | Schema and entities exist; ADR status is *Proposed*; UI and AI read single-location data |
 | Support for MySQL, Oracle, SQL Server, DB2 | 📝 | Dialect classes exist, but the reservation query and migrations are PostgreSQL-specific |
 | Observability: metrics, alerts, dashboards, correlation IDs | ✅ | No distributed tracing yet |
@@ -156,7 +157,7 @@ flowchart TB
 
 | # | From → to | Channel | Notes |
 | :-: | :--- | :--- | :--- |
-| 1 | Browser → inventory-service | REST, HTTP Basic | Pages are public; APIs need credentials |
+| 1 | Browser → inventory-service | REST, JWT / HTTP Basic | Pages are public; APIs need JWT or Basic credentials |
 | 2 | inventory → PostgreSQL | JPA + JDBC via PgBouncer | Ledger, reservations, POs, users, feedback |
 | 3 | inventory → Redis | Token decrement | Flash-sale admission gate |
 | 4 | inventory → catalog | `GET /api/catalog` | TTL cache with fallback so prices do not drop to $0 |
@@ -178,8 +179,8 @@ A standalone interactive version of this diagram, with all modules, is available
 
 | Service | Stack | Port | Storage / messaging | Responsibilities |
 | :--- | :--- | :---: | :--- | :--- |
-| **inventory-service** | Java 17/21, Spring Boot 3.4.1, Spring Security | 8081 | PostgreSQL, Redis, Kafka | Stock, reservations, purchase orders, users, AI orchestration, hosts the web UI |
-| **catalog-service** | Java 17/21, Spring Boot 3.4.1 | 8082 | MongoDB | Products, categories, pricing, attributes |
+| **inventory-service** | Java 17/21, Spring Boot 3.4.7, Spring Security | 8081 | PostgreSQL, Redis, Kafka | Stock, reservations, purchase orders, users, AI orchestration, hosts the web UI |
+| **catalog-service** | Java 17/21, Spring Boot 3.4.7 | 8082 | MongoDB | Products, categories, pricing, attributes |
 | **forecasting-service** | Python 3.11, FastAPI, scikit-learn | 8083 | In-memory + joblib model | Intent classification, answer synthesis, optional LLM, `/forecast`, MCP tools |
 | **integration-tests** | JUnit 5, Testcontainers | n/a | H2, Mongo | Cross-service tests |
 | **Platform** | PgBouncer, Prometheus, Grafana, Kafka, Zookeeper | 6432, 9090, 3000, 9092, 2181 | n/a | Pooling, metrics, dashboards, events |
@@ -290,13 +291,13 @@ Stated plainly so you can plan around them.
 ## 🔐 Before you go to production
 
 - [ ] Replace seeded passwords and set `SPRING_JPA_HIBERNATE_DDL_AUTO=validate` so Flyway owns the schema
-- [ ] Restrict reservation **claim/release** to a trusted payment callback or the reservation owner; today any authenticated user can call them
+- [ ] Restrict reservation **claim/release** to a trusted payment callback or the reservation owner; today reservation claim/release enforces ownership in `InventoryReservationService.java` unless the caller has `ROLE_ADMIN` or `ROLE_MANAGER`
 - [ ] Put authentication or network policy in front of forecasting-service (it exposes logger admin and MCP endpoints) and give the MCP adapter service credentials
 - [ ] Move to OIDC/SSO instead of HTTP Basic; add per-user audit logging
 - [ ] Use a secrets manager; remove defaults from Compose, Helm values, and Grafana
 - [ ] Decide your LLM data policy before setting an API key
 - [ ] Run your own load test against reservations and record the results
-- [ ] Do not commit or distribute `.env` files or the `bin/migration-seeder-tool.jar` build artifact
+- [ ] Do not commit or distribute `.env` files or the `bin/migration-seeder-tool.jar` build artifact (`bin/migration-seeder-tool.jar` is a build artifact compiled from `MigrationSeederTool.java` and must be built locally via `./gradlew :inventory-service:bootJar`, not distributed)
 
 ---
 

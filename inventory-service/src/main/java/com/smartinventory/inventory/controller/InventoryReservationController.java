@@ -128,6 +128,13 @@ public class InventoryReservationController {
         return ResponseEntity.ok(reservationService.getPoolStatus(sku));
     }
 
+    @GetMapping("/active")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'ENTRY_OPERATOR', 'USER')")
+    public ResponseEntity<List<com.smartinventory.inventory.model.InventoryReservation>> getActiveReservations() {
+        log.debug("GET /api/inventory/reservations/active requested");
+        return ResponseEntity.ok(reservationService.getActiveReservations());
+    }
+
     /**
      * Benchmark endpoint: Simulates high-concurrency flash sale traffic (e.g. 50 parallel buyers
      * competing for the exact same SKU simultaneously) using FOR UPDATE SKIP LOCKED.

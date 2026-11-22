@@ -31,3 +31,7 @@ management:
     web:
       exposure:
         include: health,info,prometheus,loggers
+
+app:
+  jwt:
+    secret: TestSuperSecretKeyForJwtTokenProviderUnitTesting1234567890!

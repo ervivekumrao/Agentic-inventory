@@ -28,3 +28,7 @@ spring:
       uri: mongodb://localhost:27017/catalog_test
   kafka:
     bootstrap-servers: localhost:9092
+
+app:
+  jwt:
+    secret: TestSuperSecretKeyForJwtTokenProviderUnitTesting1234567890!
