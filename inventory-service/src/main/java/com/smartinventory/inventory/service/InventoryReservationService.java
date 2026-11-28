@@ -27,6 +27,7 @@ import com.smartinventory.inventory.repository.InventoryReservationRepository;
 import com.smartinventory.inventory.repository.InventoryReservationUnitRepository;
 import com.smartinventory.inventory.repository.StockTransactionRepository;
 import io.micrometer.core.instrument.MeterRegistry;
+import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -88,6 +89,9 @@ public class InventoryReservationService {
     }
 
     private void recordCounter(String metricName, String... tags) {
+        if (com.smartinventory.inventory.warmup.WarmupContext.isWarmupActive()) {
+            return;
+        }
         if (meterRegistry != null) {
             try {
                 meterRegistry.counter(metricName, tags).increment();
@@ -326,6 +330,7 @@ public class InventoryReservationService {
      * Updates header status to EXPIRED to maintain full audit trail.
      */
     @Scheduled(fixedRate = 15000)
+    @SchedulerLock(name = "InventoryReservationService_cleanupExpiredReservations", lockAtLeastFor = "5s", lockAtMostFor = "2m")
     @Transactional
     public void cleanupExpiredReservations() {
         List<InventoryReservationUnit> expiredUnits = unitRepository.findByStatusAndExpiresAtBefore(
@@ -359,6 +364,7 @@ public class InventoryReservationService {
      * Prunes CLAIMED reservation units older than 1 hour to prevent unbounded table bloat in high-volume environments.
      */
     @Scheduled(fixedRate = 60000)
+    @SchedulerLock(name = "InventoryReservationService_cleanupClaimedReservations", lockAtLeastFor = "10s", lockAtMostFor = "5m")
     @Transactional
     public void cleanupClaimedReservations() {
         Instant threshold = Instant.now().minus(java.time.Duration.ofHours(1));

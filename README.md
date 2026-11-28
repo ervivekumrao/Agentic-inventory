@@ -24,7 +24,7 @@
 
 # Smart Inventory Management System
 
-[![Java](https://img.shields.io/badge/Java-17%20%7C%2021-orange.svg)](https://openjdk.org/)
+[![Java](https://img.shields.io/badge/Java-21-orange.svg)](https://openjdk.org/)
 [![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.4.7-brightgreen.svg)](https://spring.io/projects/spring-boot)
 [![FastAPI](https://img.shields.io/badge/FastAPI-Python%203.11-teal.svg)](https://fastapi.tiangolo.com/)
 [![Gradle](https://img.shields.io/badge/Gradle-8.12-blue.svg)](https://gradle.org/)

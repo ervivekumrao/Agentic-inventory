@@ -56,6 +56,8 @@ dependencies {
     implementation(libs.spring.kafka)
     implementation(libs.micrometer.prometheus)
     implementation(libs.spring.boot.starter.actuator)
+    implementation("net.javacrumbs.shedlock:shedlock-spring:5.16.0")
+    implementation("net.javacrumbs.shedlock:shedlock-provider-jdbc-template:5.16.0")
 
     testImplementation(libs.spring.boot.starter.test)
     testImplementation(libs.spring.kafka.test)

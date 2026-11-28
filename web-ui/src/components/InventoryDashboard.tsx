@@ -27,7 +27,7 @@ export const InventoryDashboard: React.FC = () => {
     setError(null);
     try {
       const response = await axios.get('/api/inventory');
-      setItems(response.data || []);
+      setItems(Array.isArray(response.data) ? response.data : (response.data?.content || []));
     } catch (err: any) {
       setError('Failed to fetch stock telemetry data.');
     } finally {

@@ -18,6 +18,8 @@ spring:
     driver-class-name: org.h2.Driver
     username: sa
     password: password
+  flyway:
+    enabled: false
   jpa:
     database-platform: org.hibernate.dialect.H2Dialect
     hibernate:
@@ -33,5 +35,7 @@ management:
         include: health,info,prometheus,loggers
 
 app:
+  shedlock:
+    enabled: false
   jwt:
     secret: TestSuperSecretKeyForJwtTokenProviderUnitTesting1234567890!

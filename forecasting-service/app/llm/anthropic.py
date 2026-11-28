@@ -29,7 +29,7 @@ class AnthropicProvider(LlmProvider):
 
     def __init__(self, api_key: Optional[str] = None, model: Optional[str] = None):
         self.api_key = api_key or os.getenv("ANTHROPIC_API_KEY")
-        self.model = model or os.getenv("LLM_MODEL") or "claude-3-5-sonnet-20241022"
+        self.model = model or os.getenv("LLM_MODEL")
 
         if not self.model:
             raise ValueError("LLM_MODEL environment variable must be specified for Anthropic provider.")

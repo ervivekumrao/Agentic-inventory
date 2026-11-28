@@ -97,23 +97,39 @@ public class BulkDataImporter {
             log.info("🚀 Connection pool link acquired for bulk import. Target Database: {}, Total Records: {}", dbProductName, items.size());
 
             String sql = buildUpsertSql(dbProductName);
+            String txSql = "INSERT INTO stock_transactions (sku, quantity_change, transaction_type, reference_id, timestamp) VALUES (?, ?, 'IMPORT', 'CSV_IMPORT', CURRENT_TIMESTAMP)";
+            String outboxSql = "INSERT INTO outbox_events (aggregate_type, aggregate_id, event_type, payload, status, created_at) VALUES ('INVENTORY', ?, 'IMPORTED', ?, 'PENDING', CURRENT_TIMESTAMP)";
 
             int totalImported = 0;
             int totalFailed = 0;
 
-            try (PreparedStatement pstmt = connection.prepareStatement(sql)) {
+            try (PreparedStatement pstmt = connection.prepareStatement(sql);
+                 PreparedStatement txPstmt = connection.prepareStatement(txSql);
+                 PreparedStatement outboxPstmt = connection.prepareStatement(outboxSql)) {
                 int count = 0;
                 for (InventoryItem item : items) {
+                    int qty = item.getQuantity() != null ? item.getQuantity() : 0;
                     pstmt.setString(1, item.getSku());
-                    pstmt.setInt(2, item.getQuantity() != null ? item.getQuantity() : 0);
+                    pstmt.setInt(2, qty);
                     pstmt.setInt(3, item.getReorderThreshold() != null ? item.getReorderThreshold() : 10);
                     pstmt.setString(4, item.getWarehouseLocation() != null ? item.getWarehouseLocation() : "Central-Hub");
-
                     pstmt.addBatch();
+
+                    txPstmt.setString(1, item.getSku());
+                    txPstmt.setInt(2, qty);
+                    txPstmt.addBatch();
+
+                    String payload = String.format("{\"sku\":\"%s\",\"quantity\":%d,\"eventType\":\"IMPORTED\"}", item.getSku(), qty);
+                    outboxPstmt.setString(1, item.getSku());
+                    outboxPstmt.setString(2, payload);
+                    outboxPstmt.addBatch();
+
                     count++;
 
                     if (count % DEFAULT_BATCH_SIZE == 0) {
                         int[] batchResults = pstmt.executeBatch();
+                        txPstmt.executeBatch();
+                        outboxPstmt.executeBatch();
                         connection.commit();
                         totalImported += countBatchSuccesses(batchResults);
                         log.debug("Committed batch of {} items. Cumulative total: {}", count, totalImported);
@@ -122,6 +138,8 @@ public class BulkDataImporter {
 
                 if (count % DEFAULT_BATCH_SIZE != 0) {
                     int[] batchResults = pstmt.executeBatch();
+                    txPstmt.executeBatch();
+                    outboxPstmt.executeBatch();
                     connection.commit();
                     totalImported += countBatchSuccesses(batchResults);
                 }

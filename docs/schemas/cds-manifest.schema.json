@@ -1,0 +1,35 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "AppCDS Archive Manifest Schema",
+  "type": "object",
+  "properties": {
+    "schema": { "type": "integer", "enum": [1] },
+    "service": { "type": "string" },
+    "sequence": { "type": "integer", "minimum": 1 },
+    "createdAt": { "type": "string", "format": "date-time" },
+    "expiresAt": { "type": "string", "format": "date-time" },
+    "appBuildId": { "type": "string" },
+    "imageDigest": { "type": "string" },
+    "jdkFingerprint": { "type": "string" },
+    "arch": { "type": "string" },
+    "jvmFlagsSha256": { "type": "string" },
+    "archiveFile": { "type": "string" },
+    "archiveSha256": { "type": "string" },
+    "archiveBytes": { "type": "integer" }
+  },
+  "required": [
+    "schema",
+    "service",
+    "sequence",
+    "createdAt",
+    "expiresAt",
+    "appBuildId",
+    "imageDigest",
+    "jdkFingerprint",
+    "arch",
+    "jvmFlagsSha256",
+    "archiveFile",
+    "archiveSha256",
+    "archiveBytes"
+  ]
+}

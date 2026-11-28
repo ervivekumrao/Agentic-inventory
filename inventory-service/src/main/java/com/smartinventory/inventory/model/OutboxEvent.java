@@ -33,6 +33,8 @@ public class OutboxEvent {
     public static final String STATUS_PENDING = "PENDING";
     public static final String STATUS_SENT = "SENT";
     public static final String STATUS_FAILED = "FAILED";
+    public static final String STATUS_DEAD_LETTER = "DEAD_LETTER";
+    public static final int MAX_RETRY_ATTEMPTS = 5;
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -93,12 +95,22 @@ public class OutboxEvent {
     public Instant getSentAt() { return sentAt; }
     public void setSentAt(Instant sentAt) { this.sentAt = sentAt; }
 
+    private Integer retryCount = 0;
+
+    public Integer getRetryCount() { return retryCount != null ? retryCount : 0; }
+    public void setRetryCount(Integer retryCount) { this.retryCount = retryCount; }
+
     public void markSent() {
         this.status = STATUS_SENT;
         this.sentAt = Instant.now();
     }
 
     public void markFailed() {
-        this.status = STATUS_FAILED;
+        this.retryCount = getRetryCount() + 1;
+        if (this.retryCount >= MAX_RETRY_ATTEMPTS) {
+            this.status = STATUS_DEAD_LETTER;
+        } else {
+            this.status = STATUS_FAILED;
+        }
     }
 }

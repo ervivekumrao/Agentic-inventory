@@ -133,16 +133,21 @@ def seed_users_and_roles(headers):
         else:
             print(f" ℹ️ [User Seed Info] Username: {u['username']} (Status: {status})")
 
+def get_jwt_token(username="admin", password="admin123"):
+    login_url = INVENTORY_URL.replace("/api/inventory", "") + "/api/auth/login"
+    status, body = make_request(login_url, "POST", {"username": username, "password": password})
+    if status == 200:
+        return body.get("accessToken")
+    return None
+
 def seed_data():
     if not wait_for_services():
         sys.exit(1)
 
-    # Use default admin credentials (admin / admin123)
-    auth_str = base64.b64encode(b"admin:admin123").decode("utf-8")
-    inv_headers = {
-        "Content-Type": "application/json",
-        "Authorization": f"Basic {auth_str}"
-    }
+    jwt_token = get_jwt_token("admin", "admin123")
+    inv_headers = {"Content-Type": "application/json"}
+    if jwt_token:
+        inv_headers["Authorization"] = f"Bearer {jwt_token}"
 
     # 1. Verify Users and Roles
     seed_users_and_roles(inv_headers)
@@ -190,9 +195,10 @@ def seed_data():
             with open(csv_file_path, "r", encoding="utf-8") as f:
                 csv_data = f.read()
             csv_headers = {
-                "Content-Type": "text/plain",
-                "Authorization": f"Basic {auth_str}"
+                "Content-Type": "text/plain"
             }
+            if jwt_token:
+                csv_headers["Authorization"] = f"Bearer {jwt_token}"
             req_data = csv_data.encode("utf-8")
             req = urllib.request.Request(INVENTORY_URL + "/import/csv", data=req_data, headers=csv_headers, method="POST")
             try:

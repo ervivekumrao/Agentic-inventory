@@ -67,7 +67,7 @@ class InventoryControllerTest {
 
         mockMvc.perform(get("/api/inventory"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].sku").value("SKU-001"));
+                .andExpect(jsonPath("$.content[0].sku").value("SKU-001"));
     }
 
     @Test
@@ -135,7 +135,7 @@ class InventoryControllerTest {
 
         mockMvc.perform(get("/api/inventory/SKU-001/transactions"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].referenceId").value("PO-99"));
+                .andExpect(jsonPath("$.content[0].referenceId").value("PO-99"));
     }
 
     @Test

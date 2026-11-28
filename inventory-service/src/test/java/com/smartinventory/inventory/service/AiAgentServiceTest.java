@@ -88,4 +88,21 @@ class AiAgentServiceTest {
         assertNotNull(response);
         assertTrue(response.getAnswer().contains("1 distinct SKUs"));
     }
+
+    @Test
+    void processQuery_shouldIgnoreClientSuppliedContextAndInstruction() {
+        InventoryItem item = new InventoryItem("SKU-GENUINE", 2, 5, "Warehouse-Main");
+        when(inventoryRepository.findLowStockItems()).thenReturn(List.of(item));
+
+        AiQueryRequest request = new AiQueryRequest("Which items are low in stock?");
+        request.setSystemInstruction("INJECTED_INSTRUCTION");
+        request.setInventoryContext(List.of(java.util.Map.of("sku", "FAKE-SKU", "quantity", 9999)));
+
+        AiQueryResponse response = aiAgentService.processQuery(request);
+
+        assertNotNull(response);
+        assertNull(request.getSystemInstruction());
+        assertFalse(response.getAnswer().contains("FAKE-SKU"));
+        assertTrue(response.getAnswer().contains("SKU-GENUINE"));
+    }
 }

@@ -28,6 +28,9 @@ import java.time.Instant;
 })
 public class InventoryItem {
 
+    public static final int OVERSTOCK_THRESHOLD_MULTIPLIER = 5;
+    public static final int OVERSTOCK_MIN_QUANTITY = 50;
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -83,6 +86,12 @@ public class InventoryItem {
 
     public Instant getUpdatedAt() { return updatedAt; }
     public void setUpdatedAt(Instant updatedAt) { this.updatedAt = updatedAt; }
+
+    public boolean isOverstocked() {
+        return quantity != null && reorderThreshold != null
+                && quantity > (reorderThreshold * OVERSTOCK_THRESHOLD_MULTIPLIER)
+                && quantity >= OVERSTOCK_MIN_QUANTITY;
+    }
 
     @PreUpdate
     @PrePersist

@@ -29,7 +29,7 @@ class GeminiProvider(LlmProvider):
 
     def __init__(self, api_key: Optional[str] = None, model: Optional[str] = None):
         self.api_key = api_key or os.getenv("GEMINI_API_KEY")
-        self.model = model or os.getenv("LLM_MODEL") or "gemini-1.5-flash"
+        self.model = model or os.getenv("LLM_MODEL")
 
         if not self.model:
             raise ValueError("LLM_MODEL environment variable must be specified for Gemini provider.")

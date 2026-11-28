@@ -71,7 +71,12 @@ public class SecurityDataInitializer {
                 }
             }
 
-            // 2. Seed Baseline Users
+            // 2. Seed Baseline Users (Fast single query check to skip BCrypt hashing when users already exist)
+            if (userRepository.count() >= 4 && userRepository.existsByUsername("admin") && userRepository.existsByUsername("viewer")) {
+                log.info("🔐 Security roles and default user accounts already initialized.");
+                return;
+            }
+
             if (!userRepository.existsByUsername("admin")) {
                 UserEntity admin = new UserEntity("admin", passwordEncoder.encode(adminDefaultPassword));
                 admin.setRoles(Set.of(roleRepository.findByName("ROLE_ADMIN").orElseThrow()));

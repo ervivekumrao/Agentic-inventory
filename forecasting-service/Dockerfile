@@ -16,7 +16,7 @@ FROM python:3.11-slim
 WORKDIR /app
 RUN groupadd -r appgroup && useradd -r -u 10001 -g appgroup appuser
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+RUN pip install --default-timeout=1000 --retries=10 --extra-index-url https://download.pytorch.org/whl/cpu --no-cache-dir -r requirements.txt
 COPY app ./app
 COPY data ./data
 COPY train_classifier.py .

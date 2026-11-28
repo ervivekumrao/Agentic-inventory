@@ -87,74 +87,69 @@ public class AiAgentService {
         RuntimeConfigDto config = runtimeConfigService.getConfig();
         log.trace("Active runtime configuration: maxContextLimit={}", config.getMaxContextLimit());
 
-        // 1. Hydrate inventory context if missing using smart targeted retrieval & DB pushdown projections
-        if (request.getInventoryContext() == null || request.getInventoryContext().isEmpty()) {
-            log.trace("Inventory context missing in request, querying database repository");
-            List<InventoryItem> items;
-            String queryText = request.getQuery() != null ? request.getQuery().toLowerCase() : "";
+        // Defense against prompt injection: ignore client-supplied context and instructions
+        request.setSystemInstruction(null);
 
-            // Check for targeted SKU pattern
-            Matcher skuMatcher = Pattern.compile("(?i)\\b([A-Z0-9]+-[A-Z0-9-]+|SKU[0-9_]+)\\b").matcher(request.getQuery() != null ? request.getQuery() : "");
-            InventorySummaryProjection summaryProjection = null;
+        // 1. Always build inventory context server-side using smart targeted retrieval & DB pushdown projections
+        List<InventoryItem> items;
+        String queryText = request.getQuery() != null ? request.getQuery().toLowerCase() : "";
 
-            if (skuMatcher.find()) {
-                String targetSku = skuMatcher.group(1);
-                Optional<InventoryItem> singleItem = inventoryRepository.findBySku(targetSku);
-                items = singleItem.map(List::of).orElseGet(() -> {
-                    List<InventoryItem> res = inventoryRepository.findTop250By();
-                    return (res != null && !res.isEmpty()) ? res : inventoryRepository.findAll();
-                });
-            } else if (queryText.contains("summary") || queryText.contains("portfolio") || queryText.contains("valuation") || queryText.contains("overview") || queryText.contains("total")) {
-                // Use pushdown aggregation for high-scale summaries without table scans
-                summaryProjection = inventoryRepository.getPortfolioSummaryProjection();
-                if (summaryProjection != null) {
-                    log.debug("Pushdown projection retrieved: totalSkus={}, totalQty={}", summaryProjection.getTotalSkus(), summaryProjection.getTotalQuantity());
-                }
+        // Check for targeted SKU pattern
+        Matcher skuMatcher = Pattern.compile("(?i)\\b([A-Z0-9]+-[A-Z0-9-]+|SKU[0-9_]+)\\b").matcher(request.getQuery() != null ? request.getQuery() : "");
+        InventorySummaryProjection summaryProjection = null;
+
+        if (skuMatcher.find()) {
+            String targetSku = skuMatcher.group(1);
+            Optional<InventoryItem> singleItem = inventoryRepository.findBySku(targetSku);
+            items = singleItem.map(List::of).orElseGet(() -> {
                 List<InventoryItem> res = inventoryRepository.findTop250By();
-                items = (res != null && !res.isEmpty()) ? res : inventoryRepository.findAll();
-            } else if (queryText.contains("low stock") || queryText.contains("low in stock") || queryText.contains("reorder") || queryText.contains("shortage") || queryText.contains("out of stock") || queryText.contains("depleted")) {
-                items = inventoryRepository.findLowStockItems();
-                if (items == null || items.isEmpty()) {
-                    List<InventoryItem> res = inventoryRepository.findTop250By();
-                    items = (res != null && !res.isEmpty()) ? res : inventoryRepository.findAll();
-                }
-            } else {
-                List<InventoryItem> res = inventoryRepository.findTop250By();
-                items = (res != null && !res.isEmpty()) ? res : inventoryRepository.findAll();
-            }
-
-            List<Map<String, Object>> contextList = new ArrayList<>();
+                return (res != null && !res.isEmpty()) ? res : inventoryRepository.findAll();
+            });
+        } else if (queryText.contains("summary") || queryText.contains("portfolio") || queryText.contains("valuation") || queryText.contains("overview") || queryText.contains("total")) {
+            // Use pushdown aggregation for high-scale summaries without table scans
+            summaryProjection = inventoryRepository.getPortfolioSummaryProjection();
             if (summaryProjection != null) {
-                Map<String, Object> summaryMap = new HashMap<>();
-                summaryMap.put("type", "PORTFOLIO_SUMMARY");
-                summaryMap.put("totalSkus", summaryProjection.getTotalSkus());
-                summaryMap.put("totalQuantity", summaryProjection.getTotalQuantity());
-                summaryMap.put("lowStockCount", summaryProjection.getLowStockCount());
-                summaryMap.put("outOfStockCount", summaryProjection.getOutOfStockCount());
-                summaryMap.put("overstockedCount", summaryProjection.getOverstockedCount());
-                contextList.add(summaryMap);
+                log.debug("Pushdown projection retrieved: totalSkus={}, totalQty={}", summaryProjection.getTotalSkus(), summaryProjection.getTotalQuantity());
             }
-            for (InventoryItem item : items) {
-                Map<String, Object> map = new HashMap<>();
-                map.put("sku", item.getSku());
-                map.put("quantity", item.getQuantity());
-                map.put("reorderThreshold", item.getReorderThreshold());
-                map.put("warehouseLocation", item.getWarehouseLocation());
-                contextList.add(map);
+            List<InventoryItem> res = inventoryRepository.findTop250By();
+            items = (res != null && !res.isEmpty()) ? res : inventoryRepository.findAll();
+        } else if (queryText.contains("low stock") || queryText.contains("low in stock") || queryText.contains("reorder") || queryText.contains("shortage") || queryText.contains("out of stock") || queryText.contains("depleted")) {
+            items = inventoryRepository.findLowStockItems();
+            if (items == null || items.isEmpty()) {
+                List<InventoryItem> res = inventoryRepository.findTop250By();
+                items = (res != null && !res.isEmpty()) ? res : inventoryRepository.findAll();
             }
-            request.setInventoryContext(contextList);
-            log.debug("Hydrated inventory context with {} items", contextList.size());
+        } else {
+            List<InventoryItem> res = inventoryRepository.findTop250By();
+            items = (res != null && !res.isEmpty()) ? res : inventoryRepository.findAll();
         }
 
-        // 2. Hydrate catalog context from CatalogCacheService (with StampedLock resilience) if missing
-        if (request.getCatalogContext() == null || request.getCatalogContext().isEmpty()) {
-            log.trace("Catalog context missing, calling CatalogCacheService");
-            List<Map<String, Object>> catalogList = catalogCacheService.getCatalogList(restClient, catalogServiceUrl);
-            if (catalogList != null && !catalogList.isEmpty()) {
-                request.setCatalogContext(catalogList);
-                log.debug("Hydrated catalog context with {} products from cache/catalog-service", catalogList.size());
-            }
+        List<Map<String, Object>> contextList = new ArrayList<>();
+        if (summaryProjection != null) {
+            Map<String, Object> summaryMap = new HashMap<>();
+            summaryMap.put("type", "PORTFOLIO_SUMMARY");
+            summaryMap.put("totalSkus", summaryProjection.getTotalSkus());
+            summaryMap.put("totalQuantity", summaryProjection.getTotalQuantity());
+            summaryMap.put("lowStockCount", summaryProjection.getLowStockCount());
+            summaryMap.put("outOfStockCount", summaryProjection.getOutOfStockCount());
+            summaryMap.put("overstockedCount", summaryProjection.getOverstockedCount());
+            contextList.add(summaryMap);
         }
+        for (InventoryItem item : items) {
+            Map<String, Object> map = new HashMap<>();
+            map.put("sku", item.getSku());
+            map.put("quantity", item.getQuantity());
+            map.put("reorderThreshold", item.getReorderThreshold());
+            map.put("warehouseLocation", item.getWarehouseLocation());
+            contextList.add(map);
+        }
+        request.setInventoryContext(contextList);
+        log.debug("Hydrated server-managed inventory context with {} items", contextList.size());
+
+        // 2. Always build catalog context server-side from CatalogCacheService
+        List<Map<String, Object>> catalogList = catalogCacheService.getCatalogList(restClient, catalogServiceUrl);
+        request.setCatalogContext(catalogList != null ? catalogList : List.of());
+        log.debug("Hydrated server-managed catalog context with {} products", request.getCatalogContext().size());
 
         // 3. Delegate to Forecasting AI Agent service
         try {

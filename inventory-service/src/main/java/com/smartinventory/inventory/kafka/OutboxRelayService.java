@@ -19,6 +19,7 @@ package com.smartinventory.inventory.kafka;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.smartinventory.inventory.model.OutboxEvent;
 import com.smartinventory.inventory.repository.OutboxEventRepository;
+import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -69,6 +70,7 @@ public class OutboxRelayService {
      * Polls PENDING or FAILED events with FOR UPDATE SKIP LOCKED and dispatches them to Kafka.
      */
     @Scheduled(fixedDelay = 2000)
+    @SchedulerLock(name = "OutboxRelayService_relayPendingEvents", lockAtLeastFor = "1s", lockAtMostFor = "1m")
     @Transactional
     public void relayPendingEvents() {
         if (outboxEventRepository == null) {
@@ -101,14 +103,14 @@ public class OutboxRelayService {
             } catch (Exception e) {
                 if (e instanceof com.fasterxml.jackson.core.JsonProcessingException) {
                     log.warn("Could not deserialize outbox event {}: {}. Marking as DEAD_LETTER.", event.getId(), e.getMessage());
-                    event.setStatus("DEAD_LETTER");
+                    event.setStatus(OutboxEvent.STATUS_DEAD_LETTER);
                     outboxEventRepository.save(event);
                     recordMetric("DEAD_LETTER");
                 } else {
                     event.markFailed();
                     outboxEventRepository.save(event);
-                    recordMetric("FAILED");
-                    log.warn("Failed to relay outbox event {}: {}", event.getId(), e.getMessage());
+                    recordMetric(event.getStatus());
+                    log.warn("Failed to relay outbox event {} (attempt {}): {}", event.getId(), event.getRetryCount(), e.getMessage());
                 }
             }
         }
@@ -118,6 +120,7 @@ public class OutboxRelayService {
      * Retention Purge Task: Cleans up SENT outbox event records older than 7 days.
      */
     @Scheduled(cron = "0 0 2 * * ?")
+    @SchedulerLock(name = "OutboxRelayService_purgeOldSentEvents", lockAtLeastFor = "10s", lockAtMostFor = "10m")
     @Transactional
     public void purgeOldSentEvents() {
         if (outboxEventRepository == null) {

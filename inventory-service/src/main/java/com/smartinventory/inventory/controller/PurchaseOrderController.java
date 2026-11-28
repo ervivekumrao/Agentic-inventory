@@ -16,7 +16,10 @@
 
 package com.smartinventory.inventory.controller;
 
+import com.smartinventory.inventory.dto.CreatePurchaseOrderRequest;
+import com.smartinventory.inventory.dto.CreateSupplierRequest;
 import com.smartinventory.inventory.model.PurchaseOrder;
+import com.smartinventory.inventory.model.PurchaseOrderItem;
 import com.smartinventory.inventory.model.Supplier;
 import com.smartinventory.inventory.service.PurchaseOrderService;
 import jakarta.validation.Valid;
@@ -60,8 +63,14 @@ public class PurchaseOrderController {
 
     @PostMapping("/po")
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'ENTRY_OPERATOR')")
-    public ResponseEntity<PurchaseOrder> createPurchaseOrder(@Valid @RequestBody PurchaseOrder po) {
-        log.info("POST /api/inventory/po requested for order: {}", po.getOrderNumber());
+    public ResponseEntity<PurchaseOrder> createPurchaseOrder(@Valid @RequestBody CreatePurchaseOrderRequest req) {
+        log.info("POST /api/inventory/po requested for order: {}", req.orderNumber());
+        PurchaseOrder po = new PurchaseOrder(req.orderNumber(), req.supplierCode());
+        if (req.items() != null) {
+            for (CreatePurchaseOrderRequest.OrderItemRequest itemReq : req.items()) {
+                po.addItem(new PurchaseOrderItem(itemReq.sku(), itemReq.orderedQuantity(), itemReq.unitCost()));
+            }
+        }
         PurchaseOrder created = purchaseOrderService.createPurchaseOrder(po);
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
     }
@@ -91,8 +100,9 @@ public class PurchaseOrderController {
 
     @PostMapping("/suppliers")
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
-    public ResponseEntity<Supplier> createSupplier(@Valid @RequestBody Supplier supplier) {
-        log.info("POST /api/inventory/suppliers requested for supplier code: {}", supplier.getCode());
+    public ResponseEntity<Supplier> createSupplier(@Valid @RequestBody CreateSupplierRequest req) {
+        log.info("POST /api/inventory/suppliers requested for supplier code: {}", req.code());
+        Supplier supplier = new Supplier(req.code(), req.name(), req.contactEmail(), req.leadTimeDays());
         Supplier created = purchaseOrderService.createSupplier(supplier);
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
     }

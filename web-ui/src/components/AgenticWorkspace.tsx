@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import axios from 'axios';
 import { Bot, Send, User, Download, FileSpreadsheet, FileText, Sparkles, ThumbsUp, ThumbsDown, Check, Loader2, Wrench, AlertTriangle } from 'lucide-react';
 import { marked } from 'marked';
+import DOMPurify from 'dompurify';
 import * as XLSX from 'xlsx';
 import { Document, Packer, Paragraph, TextRun } from 'docx';
 import html2pdf from 'html2pdf.js';
@@ -200,7 +201,7 @@ export const AgenticWorkspace: React.FC = () => {
                     : 'bg-slate-950 border border-slate-800 text-slate-200 rounded-tl-none shadow-md prose prose-invert max-w-none'
                 }`}
                 aria-live={msg.sender === 'agent' ? 'polite' : 'off'}
-                dangerouslySetInnerHTML={{ __html: marked.parse(msg.text) as string }}
+                dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(marked.parse(msg.text) as string) }}
               />
 
               {/* Tool Calls Execution Metadata */}
@@ -303,8 +304,8 @@ export const AgenticWorkspace: React.FC = () => {
       </div>
 
       {/* Quick Prompts Bar */}
-      <div className="px-6 py-2.5 bg-slate-950/60 border-t border-slate-800 flex items-center gap-2 overflow-x-auto no-scrollbar">
-        <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider shrink-0 flex items-center gap-1">
+      <div className="px-6 py-2.5 bg-slate-950/60 border-t border-slate-800 flex flex-wrap items-center gap-2 max-h-36 overflow-y-auto">
+        <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider shrink-0 flex items-center gap-1 my-0.5">
           <Sparkles className="w-3 h-3 text-sky-400" /> Quick Prompts:
         </span>
         {QUICK_PROMPTS.map((prompt, idx) => (
@@ -312,7 +313,7 @@ export const AgenticWorkspace: React.FC = () => {
             key={idx}
             onClick={() => handleSend(prompt)}
             disabled={loading}
-            className="px-3 py-1 rounded-full bg-slate-900 hover:bg-sky-500/15 text-slate-300 hover:text-sky-300 text-xs font-medium border border-slate-800 hover:border-sky-500/30 shrink-0 transition-all disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-sky-500"
+            className="px-3 py-1 rounded-full bg-slate-900 hover:bg-sky-500/15 text-slate-300 hover:text-sky-300 text-xs font-medium border border-slate-800 hover:border-sky-500/30 shrink-0 transition-all disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-sky-500 my-0.5"
           >
             {prompt}
           </button>

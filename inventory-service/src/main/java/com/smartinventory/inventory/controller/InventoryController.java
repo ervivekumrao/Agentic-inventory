@@ -1,5 +1,6 @@
 /*
- * Copyright (c) 2026 Vivek Umrao.\n *
+ * Copyright (c) 2026 Vivek Umrao.
+ *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -17,6 +18,9 @@ package com.smartinventory.inventory.controller;
 
 import com.smartinventory.inventory.db.dialect.QueryDialect;
 import com.smartinventory.inventory.dto.BulkImportResult;
+import com.smartinventory.inventory.dto.CreateInventoryItemRequest;
+import com.smartinventory.inventory.dto.PagedResponse;
+import com.smartinventory.inventory.dto.StockAdjustmentRequest;
 import com.smartinventory.inventory.importer.BulkDataImporter;
 import com.smartinventory.inventory.model.InventoryItem;
 import com.smartinventory.inventory.model.StockTransaction;
@@ -41,6 +45,8 @@ import java.util.Map;
 public class InventoryController {
 
     private static final Logger log = LoggerFactory.getLogger(InventoryController.class);
+    private static final int MAX_BULK_SIZE = 100;
+    private static final int MAX_CSV_BYTES = 5 * 1024 * 1024; // 5 MB
 
     private final InventoryService inventoryService;
     private final QueryDialect queryDialect;
@@ -60,16 +66,21 @@ public class InventoryController {
 
     @GetMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'ENTRY_OPERATOR', 'USER')")
-    public ResponseEntity<List<InventoryItem>> getAllInventory(@RequestParam(required = false) Boolean lowStock) {
-        log.debug("GET /api/inventory requested with lowStock filter: {}", lowStock);
-        if (Boolean.TRUE.equals(lowStock)) {
-            List<InventoryItem> lowStockItems = inventoryService.getLowStockItems();
-            log.trace("Found {} low-stock items", lowStockItems.size());
-            return ResponseEntity.ok(lowStockItems);
-        }
-        List<InventoryItem> allItems = inventoryService.getAllInventory();
-        log.trace("Found {} total inventory items", allItems.size());
-        return ResponseEntity.ok(allItems);
+    public ResponseEntity<PagedResponse<InventoryItem>> getAllInventory(
+            @RequestParam(required = false) Boolean lowStock,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        log.debug("GET /api/inventory requested with lowStock filter: {}, page: {}, size: {}", lowStock, page, size);
+        List<InventoryItem> items = Boolean.TRUE.equals(lowStock)
+                ? inventoryService.getLowStockItems()
+                : inventoryService.getAllInventory();
+
+        int total = items.size();
+        int fromIndex = Math.min(page * size, total);
+        int toIndex = Math.min(fromIndex + size, total);
+        List<InventoryItem> paged = items.subList(fromIndex, toIndex);
+
+        return ResponseEntity.ok(PagedResponse.of(paged, page, size, total));
     }
 
     @GetMapping("/{sku}")
@@ -89,8 +100,9 @@ public class InventoryController {
 
     @PostMapping(produces = MediaType.APPLICATION_JSON_VALUE)
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'ENTRY_OPERATOR')")
-    public ResponseEntity<InventoryItem> createInventoryItem(@Valid @RequestBody InventoryItem item) {
-        log.info("POST /api/inventory requested for SKU: {}, Quantity: {}", item.getSku(), item.getQuantity());
+    public ResponseEntity<InventoryItem> createInventoryItem(@Valid @RequestBody CreateInventoryItemRequest req) {
+        log.info("POST /api/inventory requested for SKU: {}, Quantity: {}", req.sku(), req.quantity());
+        InventoryItem item = new InventoryItem(req.sku(), req.quantity(), req.reorderThreshold(), req.warehouseLocation());
         InventoryItem created = inventoryService.createInventoryItem(item);
         log.info("Inventory item created successfully for SKU: {}", created.getSku());
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
@@ -99,7 +111,12 @@ public class InventoryController {
     @PostMapping(value = "/bulk", produces = MediaType.APPLICATION_JSON_VALUE)
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'ENTRY_OPERATOR')")
     public ResponseEntity<List<InventoryItem>> createInventoryBulk(@RequestBody List<InventoryItem> items) {
-        log.info("POST /api/inventory/bulk requested with {} items", items != null ? items.size() : 0);
+        int count = items != null ? items.size() : 0;
+        log.info("POST /api/inventory/bulk requested with {} items", count);
+        if (count > MAX_BULK_SIZE) {
+            log.warn("Bulk creation request rejected: {} items exceeds maximum allowed threshold of {}", count, MAX_BULK_SIZE);
+            return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE).build();
+        }
         List<InventoryItem> created = inventoryService.createInventoryItemsBulk(items);
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
     }
@@ -110,6 +127,10 @@ public class InventoryController {
     public ResponseEntity<BulkImportResult> importInventoryFile(@RequestParam("file") MultipartFile file) throws IOException {
         log.info("POST /api/inventory/import/file requested with filename: {}, size: {} bytes",
                 file.getOriginalFilename(), file.getSize());
+        if (file.getSize() > MAX_CSV_BYTES) {
+            log.warn("CSV import file rejected: size {} bytes exceeds maximum allowed limit of {} bytes", file.getSize(), MAX_CSV_BYTES);
+            return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE).build();
+        }
         BulkImportResult result = bulkDataImporter.importFromCsvStream(file.getInputStream());
         return ResponseEntity.ok(result);
     }
@@ -119,6 +140,10 @@ public class InventoryController {
     @Operation(summary = "Bulk import inventory records from raw CSV text content via high-performance connection pooling")
     public ResponseEntity<BulkImportResult> importInventoryCsvText(@RequestBody String csvContent) {
         log.info("POST /api/inventory/import/csv requested with raw CSV string content");
+        if (csvContent != null && csvContent.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > MAX_CSV_BYTES) {
+            log.warn("CSV raw text import rejected: content exceeds maximum allowed limit of {} bytes", MAX_CSV_BYTES);
+            return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE).build();
+        }
         BulkImportResult result = bulkDataImporter.importFromCsvContent(csvContent);
         return ResponseEntity.ok(result);
     }
@@ -127,19 +152,11 @@ public class InventoryController {
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'ENTRY_OPERATOR')")
     public ResponseEntity<InventoryItem> adjustStock(
             @PathVariable String sku,
-            @RequestBody Map<String, Object> adjustmentRequest) {
-        
-        int quantityChange = 0;
-        Object qtyObj = adjustmentRequest.get("quantityChange");
-        if (qtyObj instanceof Number num) {
-            quantityChange = num.intValue();
-        } else if (qtyObj instanceof String str) {
-            try {
-                quantityChange = Integer.parseInt(str);
-            } catch (NumberFormatException ignored) {}
-        }
-        String transactionType = adjustmentRequest.get("transactionType") != null ? String.valueOf(adjustmentRequest.get("transactionType")) : "ADJUSTMENT";
-        String referenceId = adjustmentRequest.get("referenceId") != null ? String.valueOf(adjustmentRequest.get("referenceId")) : "SYSTEM";
+            @Valid @RequestBody StockAdjustmentRequest req) {
+
+        int quantityChange = req.quantityChange() != null ? req.quantityChange() : 0;
+        String transactionType = req.transactionType() != null && !req.transactionType().isBlank() ? req.transactionType() : "ADJUSTMENT";
+        String referenceId = req.referenceId() != null && !req.referenceId().isBlank() ? req.referenceId() : "SYSTEM";
 
         log.info("POST /api/inventory/{}/adjust requested: qtyChange={}, type={}, ref={}",
                 sku, quantityChange, transactionType, referenceId);
@@ -164,11 +181,18 @@ public class InventoryController {
 
     @GetMapping("/{sku}/transactions")
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'ENTRY_OPERATOR', 'USER')")
-    public ResponseEntity<List<StockTransaction>> getTransactions(@PathVariable String sku) {
-        log.debug("GET /api/inventory/{}/transactions requested", sku);
+    public ResponseEntity<PagedResponse<StockTransaction>> getTransactions(
+            @PathVariable String sku,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        log.debug("GET /api/inventory/{}/transactions requested, page: {}, size: {}", sku, page, size);
         List<StockTransaction> transactions = inventoryService.getTransactionsForSku(sku);
-        log.trace("Found {} transactions for SKU: {}", transactions.size(), sku);
-        return ResponseEntity.ok(transactions);
+        int total = transactions.size();
+        int fromIndex = Math.min(page * size, total);
+        int toIndex = Math.min(fromIndex + size, total);
+        List<StockTransaction> paged = transactions.subList(fromIndex, toIndex);
+
+        return ResponseEntity.ok(PagedResponse.of(paged, page, size, total));
     }
 
     @GetMapping("/{sku}/locations")

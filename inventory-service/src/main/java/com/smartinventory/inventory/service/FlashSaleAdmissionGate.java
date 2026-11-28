@@ -18,6 +18,7 @@ package com.smartinventory.inventory.service;
 
 import com.smartinventory.inventory.model.InventoryItem;
 import com.smartinventory.inventory.repository.InventoryRepository;
+import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -43,7 +44,7 @@ public class FlashSaleAdmissionGate implements AdmissionGate {
     private final StringRedisTemplate redisTemplate;
     private final InventoryRepository inventoryRepository;
 
-    @Value("${app.gate.on-error:closed}")
+    @Value("${app.gate.on-error:open}")
     private String onErrorPolicy;
 
     @Autowired
@@ -62,12 +63,12 @@ public class FlashSaleAdmissionGate implements AdmissionGate {
 
         String key = REDIS_GATE_PREFIX + sku.toUpperCase();
         try {
-            Long currentTokens = redisTemplate.opsForValue().decrement(key, quantity);
-            if (currentTokens == null) {
+            Boolean hasKey = redisTemplate.hasKey(key);
+            if (!Boolean.TRUE.equals(hasKey)) {
                 syncTokensFromDatabase(sku);
-                currentTokens = redisTemplate.opsForValue().decrement(key, quantity);
             }
 
+            Long currentTokens = redisTemplate.opsForValue().decrement(key, quantity);
             if (currentTokens != null && currentTokens >= 0) {
                 log.debug("FlashSaleAdmissionGate granted admission for SKU: {}, tokens remaining: {}", sku, currentTokens);
                 return true;
@@ -84,7 +85,7 @@ public class FlashSaleAdmissionGate implements AdmissionGate {
     }
 
     private boolean handleFallback(String sku, String reason) {
-        boolean open = "open".equalsIgnoreCase(onErrorPolicy);
+        boolean open = !"closed".equalsIgnoreCase(onErrorPolicy);
         if (open) {
             log.warn("AdmissionGate error for SKU {} ({}) - Policy [OPEN]: Admitting request to DB.", sku, reason);
             return true;
@@ -112,6 +113,7 @@ public class FlashSaleAdmissionGate implements AdmissionGate {
     }
 
     @Scheduled(fixedRate = 30000)
+    @SchedulerLock(name = "FlashSaleAdmissionGate_reconcileAdmissionGateTokens", lockAtLeastFor = "5s", lockAtMostFor = "2m")
     public void reconcileAdmissionGateTokens() {
         if (redisTemplate == null) {
             return;

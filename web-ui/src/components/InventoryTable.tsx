@@ -40,7 +40,7 @@ export const InventoryTable: React.FC = () => {
     setLoading(true);
     try {
       const response = await axios.get('/api/inventory');
-      setData(response.data || []);
+      setData(Array.isArray(response.data) ? response.data : (response.data?.content || []));
     } catch (err) {
       console.error('Failed to load inventory', err);
     } finally {

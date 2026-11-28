@@ -27,6 +27,7 @@ import com.smartinventory.inventory.security.pii.PiiType;
 import com.smartinventory.inventory.security.sqli.NoSqlInjection;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -35,7 +36,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.web.util.HtmlUtils;
 
 import java.util.List;
 import java.util.Set;
@@ -70,7 +70,7 @@ public class UserManagementController {
     @PostMapping(value = "/users", produces = MediaType.APPLICATION_JSON_VALUE)
     @PreAuthorize("hasRole('ADMIN') or @userRepository.count() == 0")
     public ResponseEntity<UserResponseDto> createUser(@Valid @RequestBody CreateUserRequest request) {
-        String cleanUsername = HtmlUtils.htmlEscape(request.username().trim());
+        String cleanUsername = request.username().trim();
         log.debug("POST /api/admin/users requested for username: {}", PiiLogSanitizer.mask(cleanUsername));
         if (userRepository.existsByUsername(cleanUsername)) {
             return ResponseEntity.status(HttpStatus.CONFLICT).build();
@@ -99,6 +99,16 @@ public class UserManagementController {
             return ResponseEntity.notFound().build();
         }
 
+        boolean currentlyIsAdmin = user.isEnabled() && user.getRoles().stream()
+                .anyMatch(r -> "ROLE_ADMIN".equalsIgnoreCase(r.getName()) || "ADMIN".equalsIgnoreCase(r.getName()));
+        boolean willBeAdmin = roleNames.stream()
+                .anyMatch(r -> "ROLE_ADMIN".equalsIgnoreCase(r) || "ADMIN".equalsIgnoreCase(r));
+
+        if (currentlyIsAdmin && !willBeAdmin && countEnabledAdmins() <= 1) {
+            log.warn("Cannot demote the last active admin user: {}", PiiLogSanitizer.mask(user.getUsername()));
+            return ResponseEntity.status(HttpStatus.CONFLICT).build();
+        }
+
         Set<RoleEntity> roles = roleNames.stream()
                 .map(roleName -> roleRepository.findByName(roleName)
                         .orElseThrow(() -> new IllegalArgumentException("Role not found: " + roleName)))
@@ -119,6 +129,14 @@ public class UserManagementController {
             return ResponseEntity.notFound().build();
         }
 
+        boolean isAdmin = user.getRoles().stream()
+                .anyMatch(r -> "ROLE_ADMIN".equalsIgnoreCase(r.getName()) || "ADMIN".equalsIgnoreCase(r.getName()));
+
+        if (!enabled && user.isEnabled() && isAdmin && countEnabledAdmins() <= 1) {
+            log.warn("Cannot disable the last active admin user: {}", PiiLogSanitizer.mask(user.getUsername()));
+            return ResponseEntity.status(HttpStatus.CONFLICT).build();
+        }
+
         user.setEnabled(enabled);
         UserEntity updatedUser = userRepository.save(user);
         log.info("User status updated for {}: enabled={}", PiiLogSanitizer.mask(updatedUser.getUsername()), enabled);
@@ -132,11 +150,18 @@ public class UserManagementController {
         return ResponseEntity.ok(roleRepository.findAll());
     }
 
+    private long countEnabledAdmins() {
+        return userRepository.findAll().stream()
+                .filter(UserEntity::isEnabled)
+                .filter(u -> u.getRoles().stream().anyMatch(r -> "ROLE_ADMIN".equalsIgnoreCase(r.getName()) || "ADMIN".equalsIgnoreCase(r.getName())))
+                .count();
+    }
+
     private UserResponseDto toDto(UserEntity user) {
         Set<String> roleNames = user.getRoles().stream()
                 .map(RoleEntity::getName)
                 .collect(Collectors.toSet());
-        return new UserResponseDto(user.getId(), HtmlUtils.htmlEscape(user.getUsername()), user.isEnabled(), roleNames, user.getCreatedAt().toString());
+        return new UserResponseDto(user.getId(), user.getUsername(), user.isEnabled(), roleNames, user.getCreatedAt().toString());
     }
 
     public record CreateUserRequest(
@@ -144,6 +169,7 @@ public class UserManagementController {
             @NoSqlInjection
             String username,
             @NotBlank(message = "Password is mandatory")
+            @Size(min = 8, message = "Password must be at least 8 characters long")
             String password,
             Set<String> roles
     ) {}

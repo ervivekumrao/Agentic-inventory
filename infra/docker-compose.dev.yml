@@ -144,14 +144,18 @@ services:
     privileged: true
 
   mongo:
-    image: mongo:6
+    image: mongo:6.0
     container_name: mongo_db
     ports:
       - "27017:27017"
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_USER:-catalog}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD:-catalog123}
+      MONGO_INITDB_DATABASE: catalog
     volumes:
       - mongo_data:/data/db
     healthcheck:
-      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      test: ["CMD", "mongosh", "-u", "${MONGO_USER:-catalog}", "-p", "${MONGO_PASSWORD:-catalog123}", "--authenticationDatabase", "admin", "--eval", "db.adminCommand('ping')"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -299,10 +303,10 @@ services:
     restart: on-failure
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8081/actuator/health"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 40s
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
     networks:
       - inventory-net
 
@@ -314,7 +318,7 @@ services:
     ports:
       - "8082:8082"
     environment:
-      - SPRING_DATA_MONGODB_URI=mongodb://mongo:27017/catalog
+      - SPRING_DATA_MONGODB_URI=mongodb://${MONGO_USER:-catalog}:${MONGO_PASSWORD:-catalog123}@mongo:27017/catalog?authSource=admin
       - SPRING_DATA_REDIS_HOST=redis
       - SPRING_DATA_REDIS_PORT=6379
       - SPRING_DATA_REDIS_PASSWORD=${REDIS_PASSWORD:-redispassword}
@@ -326,10 +330,10 @@ services:
         required: false
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8082/actuator/health"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 40s
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
     networks:
       - inventory-net
 

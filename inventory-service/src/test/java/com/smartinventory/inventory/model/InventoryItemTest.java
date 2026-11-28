@@ -54,4 +54,13 @@ class InventoryItemTest {
         assertEquals("WH-SOUTH", item.getWarehouseLocation());
         assertNotNull(item.getUpdatedAt());
     }
+
+    @Test
+    void testIsOverstocked() {
+        InventoryItem normalItem = new InventoryItem("SKU-NORM", 45, 10, "WH-MAIN");
+        assertFalse(normalItem.isOverstocked(), "45 is less than 50 min quantity");
+
+        InventoryItem overstockedItem = new InventoryItem("SKU-OVER", 55, 10, "WH-MAIN");
+        assertTrue(overstockedItem.isOverstocked(), "55 > (10 * 5) and >= 50");
+    }
 }

@@ -89,7 +89,7 @@ class BulkDataImporterTest {
         assertTrue(result.isSuccess());
         assertEquals(2, result.getTotalRecords());
         assertEquals(2, result.getImportedRecords());
-        verify(preparedStatement, times(2)).addBatch();
+        verify(preparedStatement, times(6)).addBatch();
         verify(connection, times(1)).commit();
     }
 
