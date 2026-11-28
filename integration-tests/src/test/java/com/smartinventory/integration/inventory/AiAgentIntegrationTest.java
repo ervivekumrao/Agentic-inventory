@@ -19,6 +19,8 @@ package com.smartinventory.integration.inventory;
 import com.smartinventory.inventory.InventoryApplication;
 import com.smartinventory.inventory.dto.AiQueryRequest;
 import com.smartinventory.inventory.dto.AiQueryResponse;
+import com.smartinventory.inventory.dto.AuthRequest;
+import com.smartinventory.inventory.dto.AuthResponse;
 import com.smartinventory.inventory.model.InventoryItem;
 import com.smartinventory.inventory.repository.InventoryRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -26,11 +28,11 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-
-import java.util.List;
-import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -43,15 +45,19 @@ class AiAgentIntegrationTest {
     @Autowired
     private InventoryRepository inventoryRepository;
 
+    private String adminToken;
+
     @BeforeEach
     void setUp() {
         inventoryRepository.deleteAll();
-        Map<String, Object> userPayload = Map.of(
-                "username", "admin",
-                "password", "password",
-                "roles", List.of("ROLE_ADMIN")
+        ResponseEntity<AuthResponse> authResponse = restTemplate.postForEntity(
+                "/api/auth/login",
+                new AuthRequest("admin", "admin123"),
+                AuthResponse.class
         );
-        restTemplate.postForEntity("/api/admin/users", userPayload, Map.class);
+        assertEquals(HttpStatus.OK, authResponse.getStatusCode());
+        assertNotNull(authResponse.getBody());
+        adminToken = authResponse.getBody().getAccessToken();
     }
 
     @Test
@@ -62,10 +68,12 @@ class AiAgentIntegrationTest {
         inventoryRepository.save(item2);
 
         AiQueryRequest request = new AiQueryRequest("Which items are low in stock?");
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        headers.setBearerAuth(adminToken);
 
         ResponseEntity<AiQueryResponse> response = restTemplate
-                .withBasicAuth("admin", "password")
-                .postForEntity("/api/ai/agent/chat", request, AiQueryResponse.class);
+                .postForEntity("/api/ai/agent/chat", new HttpEntity<>(request, headers), AiQueryResponse.class);
 
         assertEquals(HttpStatus.OK, response.getStatusCode());
         assertNotNull(response.getBody());

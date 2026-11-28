@@ -16,7 +16,7 @@
 
 package com.smartinventory.inventory.service;
 
-import com.smartinventory.inventory.kafka.KafkaProducerService;
+import com.smartinventory.inventory.kafka.EventPublisher;
 import com.smartinventory.inventory.kafka.StockUpdateEvent;
 import com.smartinventory.inventory.model.InventoryItem;
 import com.smartinventory.inventory.model.StockTransaction;
@@ -41,19 +41,19 @@ public class InventoryService {
 
     private final InventoryRepository inventoryRepository;
     private final StockTransactionRepository transactionRepository;
-    private final KafkaProducerService kafkaProducerService;
+    private final EventPublisher eventPublisher;
     private final InventoryReservationUnitRepository unitRepository;
     private final OutboxEventRepository outboxEventRepository;
 
     @Autowired
     public InventoryService(InventoryRepository inventoryRepository,
                             StockTransactionRepository transactionRepository,
-                            KafkaProducerService kafkaProducerService,
+                            @Autowired(required = false) EventPublisher eventPublisher,
                             @Autowired(required = false) InventoryReservationUnitRepository unitRepository,
                             @Autowired(required = false) OutboxEventRepository outboxEventRepository) {
         this.inventoryRepository = inventoryRepository;
         this.transactionRepository = transactionRepository;
-        this.kafkaProducerService = kafkaProducerService;
+        this.eventPublisher = eventPublisher;
         this.unitRepository = unitRepository;
         this.outboxEventRepository = outboxEventRepository;
     }

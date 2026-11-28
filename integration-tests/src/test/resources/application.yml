@@ -18,6 +18,11 @@ spring:
     driver-class-name: org.h2.Driver
     username: sa
     password: password
+  flyway:
+    enabled: false
+  sql:
+    init:
+      mode: never
   jpa:
     database-platform: org.hibernate.dialect.H2Dialect
     hibernate:
@@ -28,7 +33,18 @@ spring:
       uri: mongodb://localhost:27017/catalog_test
   kafka:
     bootstrap-servers: localhost:9092
+    listener:
+      auto-startup: false
+    producer:
+      properties:
+        max.block.ms: 500
+        request.timeout.ms: 500
+        delivery.timeout.ms: 1000
 
 app:
+  messaging:
+    provider: in-memory
+  shedlock:
+    enabled: false
   jwt:
     secret: TestSuperSecretKeyForJwtTokenProviderUnitTesting1234567890!

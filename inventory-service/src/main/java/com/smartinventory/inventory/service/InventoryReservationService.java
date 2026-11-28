@@ -16,7 +16,7 @@
 
 package com.smartinventory.inventory.service;
 
-import com.smartinventory.inventory.kafka.KafkaProducerService;
+import com.smartinventory.inventory.kafka.EventPublisher;
 import com.smartinventory.inventory.kafka.StockUpdateEvent;
 import com.smartinventory.inventory.model.InventoryItem;
 import com.smartinventory.inventory.model.InventoryReservation;
@@ -60,7 +60,7 @@ public class InventoryReservationService {
     private final InventoryReservationRepository reservationRepository;
     private final InventoryRepository inventoryRepository;
     private final StockTransactionRepository transactionRepository;
-    private final KafkaProducerService kafkaProducerService;
+    private final EventPublisher eventPublisher;
     private final MeterRegistry meterRegistry;
 
     @Autowired
@@ -69,13 +69,13 @@ public class InventoryReservationService {
             InventoryReservationRepository reservationRepository,
             InventoryRepository inventoryRepository,
             StockTransactionRepository transactionRepository,
-            KafkaProducerService kafkaProducerService,
+            EventPublisher eventPublisher,
             @Autowired(required = false) MeterRegistry meterRegistry) {
         this.unitRepository = unitRepository;
         this.reservationRepository = reservationRepository;
         this.inventoryRepository = inventoryRepository;
         this.transactionRepository = transactionRepository;
-        this.kafkaProducerService = kafkaProducerService;
+        this.eventPublisher = eventPublisher;
         this.meterRegistry = meterRegistry;
     }
 
@@ -84,8 +84,8 @@ public class InventoryReservationService {
             InventoryReservationRepository reservationRepository,
             InventoryRepository inventoryRepository,
             StockTransactionRepository transactionRepository,
-            KafkaProducerService kafkaProducerService) {
-        this(unitRepository, reservationRepository, inventoryRepository, transactionRepository, kafkaProducerService, null);
+            EventPublisher eventPublisher) {
+        this(unitRepository, reservationRepository, inventoryRepository, transactionRepository, eventPublisher, null);
     }
 
     private void recordCounter(String metricName, String... tags) {
@@ -257,7 +257,7 @@ public class InventoryReservationService {
         InventoryItem item = inventoryRepository.findBySku(sku).orElse(null);
         int newQty = item != null ? item.getQuantity() : 0;
         transactionRepository.save(new StockTransaction(sku, -count, "RESERVATION_CLAIM", reservationId));
-        kafkaProducerService.sendStockUpdateEvent(new StockUpdateEvent(sku, newQty, "RESERVATION_CLAIMED"));
+        eventPublisher.sendStockUpdateEvent(new StockUpdateEvent(sku, newQty, "RESERVATION_CLAIMED"));
 
         if (headerOpt.isPresent()) {
             InventoryReservation header = headerOpt.get();
