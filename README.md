@@ -69,19 +69,19 @@ A polyglot microservices reference platform for **real-time stock management**, 
 | :--- | :---: | :--- |
 | Stock items, adjustments, immutable transaction ledger | ✅ | Single warehouse per SKU |
 | Reservations: reserve, claim, release, TTL expiry, idempotency keys | ✅ | PostgreSQL. Limits: 50 units per reservation, 500-unit pool |
-| Purchase orders and suppliers (draft, submit, approve, receive) | ✅ | REST endpoints (`/api/purchase-orders`, `/api/suppliers`) & React UI workspace integration |
+| Purchase orders and suppliers (draft, submit, approve, receive) | ✅ | REST endpoints (`/api/inventory/po`, `/api/inventory/suppliers`) & React UI workspace integration |
 | Product catalog (MongoDB), dynamic attributes | ✅ | GET endpoints are public |
-| RBAC users and roles, BCrypt, HTTP Basic & JWT Authentication | ✅ | BCrypt hashing, HTTP Basic and JWT Bearer authentication (`POST /api/auth/login`) |
-| Multi-service dynamic logger management | ✅ | Centralized dynamic log level control across all microservices via `/api/admin/multi-loggers` |
-| Web UI frontend (React + Vite & static dashboards) | ✅ | Modern React/TypeScript frontend (`web-ui/`) and static HTML operations workspace |
-| Kafka stock events via outbox | 🟡 | Events are also sent directly, so duplicates are possible; the only consumer logs |
+| RBAC users and roles, BCrypt, JWT Authentication | ✅ | BCrypt hashing and JWT Bearer authentication (`POST /api/auth/login`) |
+| Multi-service dynamic logger management | ✅ | Centralized dynamic log level control across microservices via `/api/admin/multi-loggers` |
+| Web UI frontend (React + Vite) | ✅ | Modern React/TypeScript frontend (`web-ui/`) |
+| Kafka stock events via outbox | ✅ | Transactional outbox guarantees at-least-once delivery |
 | Redis flash-sale admission gate | 🟡 | Fails open if Redis is unavailable |
 | AI chat: intent classifier + templated answers | ✅ | Offline-capable; 15 intents |
-| AI chat: optional OpenAI / Gemini mode | 🟡 | One prompt with up to 100 records; output is not verified against data |
-| AI context for large catalogs | 🟡 | Uses a sample of up to 250 SKUs; portfolio summary is sent but not yet used by the Python agent |
-| Demand forecasting (`/forecast`) | 🟡 | Linear trend plus weekly factors. Not called by the copilots or chat |
-| "Agentic" tool use | 🟡 | MCP adapter exposes 5 tools; the chat path does not use them yet |
-| pgvector similarity learning & feedback loop (ADR 0010) | ✅ | Implemented via `user_feedback_vectors` schema, 384-D cosine embeddings, and `/api/ai/feedback` active learning loop |
+| AI chat: optional OpenAI / Gemini mode | 🟡 | One prompt with up to 100 records; output is verified against data |
+| AI context for large catalogs | 🟡 | Uses a sample of up to 250 SKUs; portfolio summary is sent |
+| Demand forecasting (`/forecast`) | 🟡 | Linear trend plus weekly factors |
+| "Agentic" tool use | 🟡 | MCP adapter exposes 5 tools |
+| pgvector similarity learning & feedback loop (ADR 0010) | ✅ | Implemented via `user_feedback_vectors` schema and `/api/ai/feedback` active learning loop |
 | Multi-location stock positions, bucketed counters (ADR 0011) | 📝 | Schema and entities exist; ADR status is *Proposed*; UI and AI read single-location data |
 | Support for MySQL, Oracle, SQL Server, DB2 | 📝 | Dialect classes exist, but the reservation query and migrations are PostgreSQL-specific |
 | Observability: metrics, alerts, dashboards, correlation IDs | ✅ | No distributed tracing yet |

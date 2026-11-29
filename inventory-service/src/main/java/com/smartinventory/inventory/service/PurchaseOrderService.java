@@ -123,9 +123,9 @@ public class PurchaseOrderService {
             int qtyToReceive = item.getOrderedQuantity() - item.getReceivedQuantity();
             if (qtyToReceive > 0) {
                 item.setReceivedQuantity(item.getOrderedQuantity());
-                try {
+                if (inventoryService.getInventoryBySku(item.getSku()).isPresent()) {
                     inventoryService.adjustStock(item.getSku(), qtyToReceive, "PO_RECEIVING", po.getOrderNumber());
-                } catch (IllegalArgumentException e) {
+                } else {
                     log.info("Creating new item for SKU {} during PO receiving", item.getSku());
                     com.smartinventory.inventory.model.InventoryItem newItem =
                             new com.smartinventory.inventory.model.InventoryItem(item.getSku(), qtyToReceive, 10, "MAIN_WH");

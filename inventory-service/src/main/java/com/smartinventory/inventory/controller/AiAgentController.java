@@ -93,12 +93,4 @@ public class AiAgentController {
         var report = deadStockAdvisorService.analyzeDeadStock();
         return ResponseEntity.ok(report);
     }
-
-    @PostMapping("/inventory-assistant")
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'ENTRY_OPERATOR', 'USER')")
-    @Operation(summary = "Legacy Inventory Assistant Endpoint", description = "Delegates to AI Agent for RAG inventory insights.")
-    public ResponseEntity<AiQueryResponse> inventoryAssistant(@Valid @RequestBody AiQueryRequest request) {
-        log.debug("Legacy /inventory-assistant endpoint called, delegating to chatWithAgent");
-        return chatWithAgent(request);
-    }
 }

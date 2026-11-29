@@ -15,13 +15,19 @@
 
 set -euo pipefail
 
-# Validates CDS archive structure and checksum.
 ARCHIVE_PATH=${1:-"/app/cds/app.jsa"}
 
 if [ ! -f "${ARCHIVE_PATH}" ]; then
-  echo "⚠️ AppCDS archive file not found at ${ARCHIVE_PATH}."
+  echo "❌ AppCDS archive file not found at ${ARCHIVE_PATH}."
   exit 1
 fi
 
-SIZE=$(wc -c < "${ARCHIVE_PATH}")
+SIZE=$(wc -c < "${ARCHIVE_PATH}" | tr -d ' ')
+MIN_SIZE=1048576 # 1 MB minimum valid CDS size
+
+if [ "${SIZE}" -lt "${MIN_SIZE}" ]; then
+  echo "❌ AppCDS archive at ${ARCHIVE_PATH} is too small or corrupt (${SIZE} bytes < ${MIN_SIZE} bytes)."
+  exit 1
+fi
+
 echo "✅ AppCDS archive validated: ${ARCHIVE_PATH} (${SIZE} bytes)."

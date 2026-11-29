@@ -1,4 +1,4 @@
-# ADR 0012: Actuator Management Endpoint Isolation and CORS Origin Hardening
+# ADR 0020: Actuator Management Endpoint Isolation and CORS Origin Hardening
 
 ## Status
 Proposed (GATE - Awaiting Approval)

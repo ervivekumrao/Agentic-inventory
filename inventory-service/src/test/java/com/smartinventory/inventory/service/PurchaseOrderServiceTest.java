@@ -81,6 +81,8 @@ class PurchaseOrderServiceTest {
         po.setStatus(PurchaseOrder.STATUS_APPROVED);
         po.addItem(new PurchaseOrderItem("SKU-001", 50, 12.5));
 
+        when(inventoryService.getInventoryBySku("SKU-001"))
+                .thenReturn(Optional.of(new com.smartinventory.inventory.model.InventoryItem("SKU-001", 100, 10, "MAIN_WH")));
         when(purchaseOrderRepository.findByOrderNumber("PO-1001")).thenReturn(Optional.of(po));
         when(purchaseOrderRepository.save(any(PurchaseOrder.class))).thenAnswer(inv -> inv.getArgument(0));
 

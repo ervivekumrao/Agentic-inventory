@@ -222,11 +222,12 @@ def query_inventory_agent(
     """
     Delegates natural language query processing to InventoryAIAgent.
     """
-    return agent.process_query(
+    import asyncio
+    return asyncio.run(agent.process_query(
         query=query,
         inventory_context=inventory_context or [],
         catalog_context=catalog_context or []
-    )
+    ))
 
 
 def create_purchase_order_draft(

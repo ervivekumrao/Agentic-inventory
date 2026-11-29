@@ -236,10 +236,26 @@ public class BulkDataImporter {
                     continue;
                 }
 
-                int qty = (qtyIdx != -1 && tokens.length > qtyIdx && !tokens[qtyIdx].trim().isEmpty())
-                        ? Integer.parseInt(tokens[qtyIdx].trim()) : 0;
-                int threshold = (thresholdIdx != -1 && tokens.length > thresholdIdx && !tokens[thresholdIdx].trim().isEmpty())
-                        ? Integer.parseInt(tokens[thresholdIdx].trim()) : 10;
+                int qty = 0;
+                try {
+                    qty = (qtyIdx != -1 && tokens.length > qtyIdx && !tokens[qtyIdx].trim().isEmpty())
+                            ? Integer.parseInt(tokens[qtyIdx].trim()) : 0;
+                } catch (NumberFormatException e) {
+                    result.addError("Line " + lineNumber + ": Invalid quantity format: " + tokens[qtyIdx]);
+                    continue;
+                }
+
+                if (qty < 0) {
+                    result.addError("Line " + lineNumber + ": Quantity cannot be negative: " + qty);
+                    continue;
+                }
+
+                int threshold = 10;
+                try {
+                    threshold = (thresholdIdx != -1 && tokens.length > thresholdIdx && !tokens[thresholdIdx].trim().isEmpty())
+                            ? Integer.parseInt(tokens[thresholdIdx].trim()) : 10;
+                } catch (NumberFormatException ignored) {}
+
                 String warehouse = (warehouseIdx != -1 && tokens.length > warehouseIdx && !tokens[warehouseIdx].trim().isEmpty())
                         ? tokens[warehouseIdx].trim() : "Central-Hub";
 

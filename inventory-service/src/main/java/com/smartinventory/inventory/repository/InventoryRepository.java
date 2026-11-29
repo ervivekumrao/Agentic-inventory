@@ -42,6 +42,9 @@ public interface InventoryRepository extends JpaRepository<InventoryItem, Long> 
     @Query("SELECT i FROM InventoryItem i WHERE i.quantity <= i.reorderThreshold")
     List<InventoryItem> findLowStockItems();
 
+    @Query("SELECT i FROM InventoryItem i WHERE i.quantity <= i.reorderThreshold")
+    org.springframework.data.domain.Page<InventoryItem> findLowStockItems(org.springframework.data.domain.Pageable pageable);
+
     List<InventoryItem> findTop250By();
 
     boolean existsBySku(String sku);

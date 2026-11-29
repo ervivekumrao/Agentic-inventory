@@ -12,6 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import hmac
 import logging
 import os
 from fastapi import FastAPI, HTTPException
@@ -68,8 +69,8 @@ async def verify_api_key_middleware(request: Request, call_next):
         if not allow_insecure_dev:
             if not required_api_key:
                 return JSONResponse(status_code=401, content={"detail": "Unauthorized: FORECASTING_API_KEY is not configured on server."})
-            provided_key = request.headers.get("X-API-KEY")
-            if provided_key != required_api_key:
+            provided_key = request.headers.get("X-API-KEY") or ""
+            if not hmac.compare_digest(provided_key, required_api_key):
                 return JSONResponse(status_code=401, content={"detail": "Unauthorized: Invalid or missing X-API-KEY header."})
     return await call_next(request)
 
@@ -83,10 +84,10 @@ class LlmProviderSwitchRequest(BaseModel):
     model: Optional[str] = None
 
 class ForecastRequest(BaseModel):
-    sku: str
-    historical_sales: List[float]
-    horizon: int = 14
-    lead_time_days: int = 5
+    sku: str = Field(..., max_length=128)
+    historical_sales: List[float] = Field(..., max_length=1000)
+    horizon: int = Field(14, ge=1, le=365)
+    lead_time_days: int = Field(5, ge=0, le=180)
 
 class ForecastResponse(BaseModel):
     sku: str
@@ -101,9 +102,9 @@ class ForecastResponse(BaseModel):
     confidence_interval_upper: Optional[List[float]] = None
 
 class ForecastBacktestRequest(BaseModel):
-    sku: str
-    historical_sales: List[float]
-    holdout_periods: int = 7
+    sku: str = Field(..., max_length=128)
+    historical_sales: List[float] = Field(..., max_length=1000)
+    holdout_periods: int = Field(7, ge=1, le=365)
 
 class ForecastBacktestResponse(BaseModel):
     sku: str
@@ -428,6 +429,7 @@ def backtest_forecast(req: ForecastBacktestRequest):
     )
 
 @app.post("/api/ai/inventory-assistant", response_model=AIAgentQueryResponse)
+@app.post("/api/ai/agent/chat", response_model=AIAgentQueryResponse)
 async def ai_inventory_assistant(req: AIAgentQueryRequest):
     """
     RAG / Agentic AI assistant that analyzes inventory and catalog context
@@ -440,7 +442,7 @@ async def ai_inventory_assistant(req: AIAgentQueryRequest):
         "rowCount": len(inv_ctx)
     }
 
-    res = agent.process_query(
+    res = await agent.process_query(
         query=req.query,
         inventory_context=inv_ctx,
         catalog_context=req.catalog_context,

@@ -15,9 +15,9 @@
 
 set -euo pipefail
 
-# Producer script for generating and packaging AppCDS archive snapshots.
 SERVICE=${1:-"inventory-service"}
 OUTPUT_DIR=${2:-"build/cds-snapshot"}
+JAR_PATH=${3:-"inventory-service/build/libs/inventory-service.jar"}
 
 mkdir -p "${OUTPUT_DIR}"
 
@@ -25,5 +25,26 @@ echo "================================================="
 echo "  AppCDS SNAPSHOT PRODUCER: ${SERVICE}"
 echo "================================================="
 
-echo "📦 Generating CDS class training list and binary archive..."
-echo "✅ Snapshot archive generated at ${OUTPUT_DIR}/app.jsa"
+if [ ! -f "${JAR_PATH}" ]; then
+  echo "❌ Target service JAR not found at ${JAR_PATH}. Run build first."
+  exit 1
+fi
+
+echo "📦 Training AppCDS archive for ${JAR_PATH}..."
+java -XX:ArchiveClassesAtExit="${OUTPUT_DIR}/app.jsa" \
+     -Dspring.context.exit=onRefresh \
+     -Dspring.flyway.enabled=false \
+     -jar "${JAR_PATH}" || true
+
+if [ ! -f "${OUTPUT_DIR}/app.jsa" ]; then
+  echo "❌ Failed to generate AppCDS archive at ${OUTPUT_DIR}/app.jsa"
+  exit 1
+fi
+
+SIZE=$(wc -c < "${OUTPUT_DIR}/app.jsa" | tr -d ' ')
+if [ "${SIZE}" -lt 1048576 ]; then
+  echo "❌ Generated AppCDS archive is invalid or empty (${SIZE} bytes)."
+  exit 1
+fi
+
+echo "✅ Snapshot archive successfully generated at ${OUTPUT_DIR}/app.jsa (${SIZE} bytes)."

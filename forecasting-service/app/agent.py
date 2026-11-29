@@ -138,7 +138,7 @@ class InventoryAIAgent:
         else:
             logger.debug("No ML intent classifier artifact found at %s. Using semantic rule classifier.", model_path)
 
-    def process_query(
+    async def process_query(
         self,
         query: str,
         inventory_context: List[Dict[str, Any]],
@@ -184,8 +184,7 @@ class InventoryAIAgent:
             logger.debug("Attempting LLM generation via configured LLM provider port")
             sanitized_instruction = self._sanitize_system_instruction(system_instruction)
             try:
-                import asyncio
-                llm_result = asyncio.run(self._try_llm_generation(query, metrics, inventory_context, catalog_ctx, sanitized_instruction))
+                llm_result = await self._try_llm_generation(query, metrics, inventory_context, catalog_ctx, sanitized_instruction)
             except Exception as e:
                 logger.warning("Async LLM execution failed: %s", e)
                 llm_result = None

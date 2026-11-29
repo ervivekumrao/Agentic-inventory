@@ -266,7 +266,7 @@ services:
     ports:
       - "8081:8081"
     environment:
-      - APP_JWT_SECRET=${APP_JWT_SECRET:-SmartInventoryDevJwtSecretKeyWithMinimum256BitsLength123456}
+      - "APP_JWT_SECRET=${APP_JWT_SECRET:?Error: APP_JWT_SECRET environment variable is required. Run ./scripts/setup.sh}"
       - SPRING_DATASOURCE_URL=${SPRING_DATASOURCE_URL:-jdbc:postgresql://postgres:5432/inventory}
       - SPRING_DATASOURCE_USERNAME=${SPRING_DATASOURCE_USERNAME:-inventory}
       - SPRING_DATASOURCE_PASSWORD=${SPRING_DATASOURCE_PASSWORD:-inventory}
@@ -275,6 +275,7 @@ services:
       - INVENTORY_DB_TYPE=${INVENTORY_DB_TYPE:-POSTGRESQL}
       - SPRING_KAFKA_BOOTSTRAP_SERVERS=kafka:29092
       - FORECASTING_SERVICE_URL=http://forecasting-service:8083
+      - FORECASTING_API_KEY=${FORECASTING_API_KEY:-dev-forecasting-api-key-32-chars-long}
       - CATALOG_SERVICE_URL=http://catalog-service:8082
       - SPRING_DATA_REDIS_HOST=redis
       - SPRING_DATA_REDIS_PORT=6379
@@ -344,6 +345,9 @@ services:
     container_name: forecasting-service
     ports:
       - "8083:8083"
+    environment:
+      - FORECASTING_API_KEY=${FORECASTING_API_KEY:-dev-forecasting-api-key-32-chars-long}
+      - ALLOW_INSECURE_DEV=${ALLOW_INSECURE_DEV:-true}
     depends_on:
       - inventory-service
       - catalog-service

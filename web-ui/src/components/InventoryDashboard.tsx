@@ -19,6 +19,14 @@ const COLORS = ['#38bdf8', '#818cf8', '#34d399', '#fbbf24', '#f87171', '#a78bfa'
 export const InventoryDashboard: React.FC = () => {
   const { token } = useAuth();
   const [items, setItems] = useState<InventoryItem[]>([]);
+  const [summary, setSummary] = useState<{
+    totalSkus: number;
+    totalQuantity: number;
+    lowStockCount: number;
+    outOfStockCount: number;
+    totalValuation: number;
+    warehouseBreakdown?: Array<{ warehouseLocation: string; totalQuantity: number }>;
+  } | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -26,8 +34,14 @@ export const InventoryDashboard: React.FC = () => {
     setLoading(true);
     setError(null);
     try {
-      const response = await axios.get('/api/inventory');
-      setItems(Array.isArray(response.data) ? response.data : (response.data?.content || []));
+      const [summaryRes, itemsRes] = await Promise.all([
+        axios.get('/api/inventory/summary').catch(() => null),
+        axios.get('/api/inventory?page=0&size=100')
+      ]);
+      if (summaryRes?.data) {
+        setSummary(summaryRes.data);
+      }
+      setItems(Array.isArray(itemsRes.data) ? itemsRes.data : (itemsRes.data?.content || []));
     } catch (err: any) {
       setError('Failed to fetch stock telemetry data.');
     } finally {
@@ -41,10 +55,10 @@ export const InventoryDashboard: React.FC = () => {
     }
   }, [token]);
 
-  const totalSkus = items.length;
-  const totalQuantity = items.reduce((acc, curr) => acc + (curr.quantity || 0), 0);
-  const lowStockCount = items.filter((item) => (item.quantity || 0) <= (item.reorderThreshold || 10)).length;
-  const totalValuation = items.reduce((acc, curr) => acc + (curr.quantity || 0) * (curr.price || 15.0), 0);
+  const totalSkus = summary?.totalSkus ?? items.length;
+  const totalQuantity = summary?.totalQuantity ?? items.reduce((acc, curr) => acc + (curr.quantity || 0), 0);
+  const lowStockCount = summary?.lowStockCount ?? items.filter((item) => (item.quantity || 0) <= (item.reorderThreshold || 10)).length;
+  const totalValuation = summary?.totalValuation ?? items.reduce((acc, curr) => acc + (curr.quantity || 0) * (curr.price || 15.0), 0);
 
   // Warehouse breakdown aggregation
   const warehouseMap: Record<string, number> = {};

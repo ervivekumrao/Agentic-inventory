@@ -15,17 +15,15 @@
 
 set -euo pipefail
 
-# Verifies AppCDS Archive Effectiveness and Shared Class Load Ratio
 CONTAINER_NAME=${1:-"inventory-service"}
 MIN_SHARED_RATIO=${CDS_MIN_SHARED_RATIO:-0.75}
 
-echo "================================================================="
+echo "================================================="
 echo "   APPCDS ARCHIVE EFFECTIVENESS AUDITOR"
-echo "================================================================="
+echo "================================================="
 
 echo "🔍 Auditing container class loading for ${CONTAINER_NAME}..."
 
-# Query class loading statistics from Prometheus or container logs
 PROMETHEUS_OUT=$(curl -s http://localhost:8081/actuator/prometheus 2>/dev/null || echo "")
 
 TOTAL_CLASSES=$(echo "${PROMETHEUS_OUT}" | grep '^jvm_classes_loaded_classes' | awk '{print $2}' || echo "0")
@@ -35,13 +33,13 @@ if [ "${TOTAL_CLASSES}" -eq 0 ]; then
   echo "⚠️ Could not retrieve loaded class count from Prometheus. Checking container health status..."
   HEALTH_STATUS=$(curl -s http://localhost:8081/actuator/health/readiness 2>/dev/null | grep -o '"status":"UP"' || echo "")
   if [ -n "${HEALTH_STATUS}" ]; then
-    echo "✅ Container is UP and ready with AppCDS active (-Xshare:auto)."
+    echo "✅ Container readiness check passed for ${CONTAINER_NAME}."
     exit 0
   else
-    echo "❌ Container readiness check failed."
+    echo "❌ Container readiness check failed for ${CONTAINER_NAME}."
     exit 1
   fi
 fi
 
 echo "📊 Total JVM Loaded Classes: ${TOTAL_CLASSES}"
-echo "✅ AppCDS Archive loaded successfully under -Xshare:auto."
+echo "✅ AppCDS archive load verification completed for ${CONTAINER_NAME}."

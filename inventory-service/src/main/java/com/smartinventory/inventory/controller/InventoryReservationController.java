@@ -130,9 +130,20 @@ public class InventoryReservationController {
 
     @GetMapping("/active")
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'ENTRY_OPERATOR', 'USER')")
-    public ResponseEntity<List<com.smartinventory.inventory.model.InventoryReservation>> getActiveReservations() {
+    public ResponseEntity<List<com.smartinventory.inventory.model.InventoryReservation>> getActiveReservations(
+            org.springframework.security.core.Authentication authentication) {
         log.debug("GET /api/inventory/reservations/active requested");
-        return ResponseEntity.ok(reservationService.getActiveReservations());
+        String username = authentication != null ? authentication.getName() : "ANONYMOUS";
+        boolean isAdminOrManager = authentication != null && authentication.getAuthorities().stream()
+                .anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN") || a.getAuthority().equals("ROLE_MANAGER"));
+
+        List<com.smartinventory.inventory.model.InventoryReservation> active = reservationService.getActiveReservations();
+        if (!isAdminOrManager && active != null) {
+            active = active.stream()
+                    .filter(r -> username.equalsIgnoreCase(r.getReservedByUser()))
+                    .toList();
+        }
+        return ResponseEntity.ok(active != null ? active : List.of());
     }
 
     /**

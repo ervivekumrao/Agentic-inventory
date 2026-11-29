@@ -58,12 +58,16 @@ class InventoryControllerTest {
     @MockitoBean
     private com.smartinventory.inventory.importer.BulkDataImporter bulkDataImporter;
 
+    @MockitoBean
+    private com.smartinventory.inventory.repository.InventoryRepository inventoryRepository;
+
     @Test
     @WithMockUser
     void getAllInventory_shouldReturnList() throws Exception {
         InventoryItem item = new InventoryItem("SKU-001", 100, 10, "WH-1");
         item.setId(1L);
-        when(inventoryService.getAllInventory()).thenReturn(List.of(item));
+        org.springframework.data.domain.Page<InventoryItem> paged = new org.springframework.data.domain.PageImpl<>(List.of(item));
+        when(inventoryService.getAllInventoryPaged(eq(false), any(org.springframework.data.domain.Pageable.class))).thenReturn(paged);
 
         mockMvc.perform(get("/api/inventory"))
                 .andExpect(status().isOk())

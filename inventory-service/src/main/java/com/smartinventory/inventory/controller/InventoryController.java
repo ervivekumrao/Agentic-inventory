@@ -24,11 +24,17 @@ import com.smartinventory.inventory.dto.StockAdjustmentRequest;
 import com.smartinventory.inventory.importer.BulkDataImporter;
 import com.smartinventory.inventory.model.InventoryItem;
 import com.smartinventory.inventory.model.StockTransaction;
+import com.smartinventory.inventory.repository.InventoryRepository;
+import com.smartinventory.inventory.repository.InventorySummaryProjection;
+import com.smartinventory.inventory.repository.WarehouseSummaryProjection;
 import com.smartinventory.inventory.service.InventoryService;
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -42,6 +48,7 @@ import java.util.Map;
 
 @RestController
 @RequestMapping(value = "/api/inventory", produces = MediaType.APPLICATION_JSON_VALUE)
+
 public class InventoryController {
 
     private static final Logger log = LoggerFactory.getLogger(InventoryController.class);
@@ -51,16 +58,19 @@ public class InventoryController {
     private final InventoryService inventoryService;
     private final QueryDialect queryDialect;
     private final BulkDataImporter bulkDataImporter;
+    private final InventoryRepository inventoryRepository;
     private final com.smartinventory.inventory.repository.StockPositionRepository stockPositionRepository;
 
     public InventoryController(
             InventoryService inventoryService,
             QueryDialect queryDialect,
             BulkDataImporter bulkDataImporter,
+            InventoryRepository inventoryRepository,
             @org.springframework.beans.factory.annotation.Autowired(required = false) com.smartinventory.inventory.repository.StockPositionRepository stockPositionRepository) {
         this.inventoryService = inventoryService;
         this.queryDialect = queryDialect;
         this.bulkDataImporter = bulkDataImporter;
+        this.inventoryRepository = inventoryRepository;
         this.stockPositionRepository = stockPositionRepository;
     }
 
@@ -70,17 +80,44 @@ public class InventoryController {
             @RequestParam(required = false) Boolean lowStock,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
-        log.debug("GET /api/inventory requested with lowStock filter: {}, page: {}, size: {}", lowStock, page, size);
-        List<InventoryItem> items = Boolean.TRUE.equals(lowStock)
-                ? inventoryService.getLowStockItems()
-                : inventoryService.getAllInventory();
+        int validPage = Math.max(0, page);
+        int validSize = Math.min(Math.max(1, size), 200);
+        log.debug("GET /api/inventory requested with lowStock filter: {}, page: {}, size: {}", lowStock, validPage, validSize);
 
-        int total = items.size();
-        int fromIndex = Math.min(page * size, total);
-        int toIndex = Math.min(fromIndex + size, total);
-        List<InventoryItem> paged = items.subList(fromIndex, toIndex);
+        Pageable pageable = PageRequest.of(validPage, validSize);
+        Page<InventoryItem> pagedResult = inventoryService.getAllInventoryPaged(Boolean.TRUE.equals(lowStock), pageable);
 
-        return ResponseEntity.ok(PagedResponse.of(paged, page, size, total));
+        return ResponseEntity.ok(PagedResponse.of(
+                pagedResult.getContent(),
+                pagedResult.getNumber(),
+                pagedResult.getSize(),
+                (int) pagedResult.getTotalElements()
+        ));
+    }
+
+    @GetMapping("/summary")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'ENTRY_OPERATOR', 'USER')")
+    public ResponseEntity<Map<String, Object>> getInventorySummary() {
+        log.debug("GET /api/inventory/summary requested");
+        InventorySummaryProjection summary = inventoryRepository.getPortfolioSummaryProjection();
+        List<WarehouseSummaryProjection> warehouseSummary = inventoryRepository.getWarehouseSummaryProjections();
+        long totalSkus = summary != null && summary.getTotalSkus() != null ? summary.getTotalSkus() : 0L;
+        long totalQuantity = summary != null && summary.getTotalQuantity() != null ? summary.getTotalQuantity() : 0L;
+        long lowStockCount = summary != null && summary.getLowStockCount() != null ? summary.getLowStockCount() : 0L;
+        long outOfStockCount = summary != null && summary.getOutOfStockCount() != null ? summary.getOutOfStockCount() : 0L;
+        long overstockedCount = summary != null && summary.getOverstockedCount() != null ? summary.getOverstockedCount() : 0L;
+
+        double totalValuation = totalQuantity * 15.0;
+
+        return ResponseEntity.ok(Map.of(
+                "totalSkus", totalSkus,
+                "totalQuantity", totalQuantity,
+                "lowStockCount", lowStockCount,
+                "outOfStockCount", outOfStockCount,
+                "overstockedCount", overstockedCount,
+                "totalValuation", totalValuation,
+                "warehouseBreakdown", warehouseSummary != null ? warehouseSummary : List.of()
+        ));
     }
 
     @GetMapping("/{sku}")

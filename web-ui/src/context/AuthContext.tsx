@@ -14,16 +14,22 @@ interface AuthContextType {
   isAuthenticated: boolean;
 }
 
-// Synchronously configure axios defaults on initial module evaluation
-const initialSavedToken = localStorage.getItem('smart_inventory_jwt');
-if (initialSavedToken) {
-  axios.defaults.headers.common['Authorization'] = `Bearer ${initialSavedToken}`;
-}
+// Synchronously configure axios request interceptor to attach JWT token
+axios.interceptors.request.use(
+  (config) => {
+    const savedToken = localStorage.getItem('smart_inventory_jwt');
+    if (savedToken && config.headers) {
+      config.headers['Authorization'] = `Bearer ${savedToken}`;
+    }
+    return config;
+  },
+  (error) => Promise.reject(error)
+);
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [token, setToken] = useState<string | null>(initialSavedToken);
+  const [token, setToken] = useState<string | null>(() => localStorage.getItem('smart_inventory_jwt'));
   const [user, setUser] = useState<User | null>(() => {
     const saved = localStorage.getItem('smart_inventory_user');
     return saved ? JSON.parse(saved) : null;

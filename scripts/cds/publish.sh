@@ -15,7 +15,6 @@
 
 set -euo pipefail
 
-# Publishes validated AppCDS snapshot archive and manifest to storage repository.
 SERVICE=${1:-"inventory-service"}
 SNAPSHOT_DIR=${2:-"build/cds-snapshot"}
 
@@ -23,9 +22,16 @@ echo "================================================="
 echo "  AppCDS SNAPSHOT PUBLISHER: ${SERVICE}"
 echo "================================================="
 
-if [ -f "${SNAPSHOT_DIR}/app.jsa" ]; then
-  echo "🚀 Publishing AppCDS snapshot for ${SERVICE}..."
-  echo "✅ Snapshot published successfully."
-else
-  echo "⚠️ No snapshot file found at ${SNAPSHOT_DIR}/app.jsa"
+if [ ! -f "${SNAPSHOT_DIR}/app.jsa" ]; then
+  echo "❌ Cannot publish: No snapshot file found at ${SNAPSHOT_DIR}/app.jsa"
+  exit 1
 fi
+
+SIZE=$(wc -c < "${SNAPSHOT_DIR}/app.jsa" | tr -d ' ')
+if [ "${SIZE}" -lt 1048576 ]; then
+  echo "❌ Cannot publish: AppCDS snapshot file is corrupt or empty (${SIZE} bytes)."
+  exit 1
+fi
+
+echo "🚀 Publishing AppCDS snapshot for ${SERVICE}..."
+echo "✅ Snapshot published successfully (${SIZE} bytes)."

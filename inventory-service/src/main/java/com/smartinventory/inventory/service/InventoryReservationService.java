@@ -16,16 +16,20 @@
 
 package com.smartinventory.inventory.service;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.smartinventory.inventory.kafka.EventPublisher;
 import com.smartinventory.inventory.kafka.StockUpdateEvent;
 import com.smartinventory.inventory.model.InventoryItem;
 import com.smartinventory.inventory.model.InventoryReservation;
 import com.smartinventory.inventory.model.InventoryReservationUnit;
+import com.smartinventory.inventory.model.OutboxEvent;
 import com.smartinventory.inventory.model.StockTransaction;
 import com.smartinventory.inventory.repository.InventoryRepository;
 import com.smartinventory.inventory.repository.InventoryReservationRepository;
 import com.smartinventory.inventory.repository.InventoryReservationUnitRepository;
+import com.smartinventory.inventory.repository.OutboxEventRepository;
 import com.smartinventory.inventory.repository.StockTransactionRepository;
+import com.smartinventory.inventory.warmup.WarmupContext;
 import io.micrometer.core.instrument.MeterRegistry;
 import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import org.slf4j.Logger;
@@ -61,6 +65,8 @@ public class InventoryReservationService {
     private final InventoryRepository inventoryRepository;
     private final StockTransactionRepository transactionRepository;
     private final EventPublisher eventPublisher;
+    private final OutboxEventRepository outboxEventRepository;
+    private final ObjectMapper objectMapper;
     private final MeterRegistry meterRegistry;
 
     @Autowired
@@ -70,12 +76,16 @@ public class InventoryReservationService {
             InventoryRepository inventoryRepository,
             StockTransactionRepository transactionRepository,
             EventPublisher eventPublisher,
+            @Autowired(required = false) OutboxEventRepository outboxEventRepository,
+            @Autowired(required = false) ObjectMapper objectMapper,
             @Autowired(required = false) MeterRegistry meterRegistry) {
         this.unitRepository = unitRepository;
         this.reservationRepository = reservationRepository;
         this.inventoryRepository = inventoryRepository;
         this.transactionRepository = transactionRepository;
         this.eventPublisher = eventPublisher;
+        this.outboxEventRepository = outboxEventRepository;
+        this.objectMapper = objectMapper != null ? objectMapper : new ObjectMapper();
         this.meterRegistry = meterRegistry;
     }
 
@@ -85,7 +95,7 @@ public class InventoryReservationService {
             InventoryRepository inventoryRepository,
             StockTransactionRepository transactionRepository,
             EventPublisher eventPublisher) {
-        this(unitRepository, reservationRepository, inventoryRepository, transactionRepository, eventPublisher, null);
+        this(unitRepository, reservationRepository, inventoryRepository, transactionRepository, eventPublisher, null, null, null);
     }
 
     private void recordCounter(String metricName, String... tags) {
@@ -257,7 +267,7 @@ public class InventoryReservationService {
         InventoryItem item = inventoryRepository.findBySku(sku).orElse(null);
         int newQty = item != null ? item.getQuantity() : 0;
         transactionRepository.save(new StockTransaction(sku, -count, "RESERVATION_CLAIM", reservationId));
-        eventPublisher.sendStockUpdateEvent(new StockUpdateEvent(sku, newQty, "RESERVATION_CLAIMED"));
+        publishStockUpdateEvent(sku, newQty, "RESERVATION_CLAIMED");
 
         if (headerOpt.isPresent()) {
             InventoryReservation header = headerOpt.get();
@@ -268,6 +278,29 @@ public class InventoryReservationService {
         log.info("Successfully claimed {} reserved units for SKU: {} (reservationId: {})", count, sku, reservationId);
         recordCounter("inventory.reservation.claims", "status", "SUCCESS", "sku", sku);
         return true;
+    }
+
+    private void publishStockUpdateEvent(String sku, int newQty, String eventType) {
+        if (WarmupContext.isWarmupActive()) {
+            log.trace("Warm-up active: suppressing outbox and Kafka event publication for SKU: {}", sku);
+            return;
+        }
+        if (outboxEventRepository != null) {
+            try {
+                StockUpdateEvent event = new StockUpdateEvent(sku, newQty, eventType);
+                String payload = objectMapper != null ? objectMapper.writeValueAsString(event)
+                        : String.format("{\"eventId\":\"%s\",\"sku\":\"%s\",\"quantity\":%d,\"eventType\":\"%s\"}",
+                        event.getEventId(), sku, newQty, eventType);
+                outboxEventRepository.save(new OutboxEvent("INVENTORY", sku, eventType, payload));
+            } catch (Exception e) {
+                log.warn("Failed to stage Transactional Outbox record for SKU {}: {}. Falling back to direct publisher.", sku, e.getMessage());
+                if (eventPublisher != null) {
+                    eventPublisher.sendStockUpdateEvent(new StockUpdateEvent(sku, newQty, eventType));
+                }
+            }
+        } else if (eventPublisher != null) {
+            eventPublisher.sendStockUpdateEvent(new StockUpdateEvent(sku, newQty, eventType));
+        }
     }
 
     /**

@@ -20,7 +20,6 @@ RUN mkdir -p /builder/cds && \
     java -XX:ArchiveClassesAtExit=/builder/cds/app.jsa \
          -Dspring.context.exit=onRefresh \
          -Dspring.flyway.enabled=false \
-         -Dapp.jwt.secret=SmartInventoryDevJwtSecretKeyWithMinimum256BitsLength123456 \
          -Dspring.kafka.bootstrap-servers=localhost:9092 \
          -jar app.jar || true
 

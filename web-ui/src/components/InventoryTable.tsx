@@ -39,7 +39,7 @@ export const InventoryTable: React.FC = () => {
   const fetchInventory = async () => {
     setLoading(true);
     try {
-      const response = await axios.get('/api/inventory');
+      const response = await axios.get('/api/inventory?page=0&size=100');
       setData(Array.isArray(response.data) ? response.data : (response.data?.content || []));
     } catch (err) {
       console.error('Failed to load inventory', err);
@@ -70,11 +70,10 @@ export const InventoryTable: React.FC = () => {
     if (!reserveModalItem) return;
     setReserveMsg(null);
     try {
-      const response = await axios.post(`/api/inventory/reservations/reserve`, null, {
-        params: {
-          sku: reserveModalItem.sku,
-          quantity: reserveQty,
-        },
+      const response = await axios.post(`/api/inventory/reservations/reserve`, {
+        sku: reserveModalItem.sku,
+        quantity: reserveQty,
+        reservationId: `RES-UI-${Date.now()}`
       });
       setReserveMsg(`Successfully reserved ${reserveQty} units! Reservation ID: ${response.data.reservationId || 'CONFIRMED'}`);
       fetchInventory();

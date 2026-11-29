@@ -63,6 +63,14 @@ public class InventoryService {
         return inventoryRepository.findAll();
     }
 
+    public org.springframework.data.domain.Page<InventoryItem> getAllInventoryPaged(boolean lowStockOnly, org.springframework.data.domain.Pageable pageable) {
+        log.trace("Fetching paged inventory items (lowStockOnly={})", lowStockOnly);
+        if (lowStockOnly) {
+            return inventoryRepository.findLowStockItems(pageable);
+        }
+        return inventoryRepository.findAll(pageable);
+    }
+
     public Optional<InventoryItem> getInventoryBySku(String sku) {
         log.trace("Fetching inventory item by SKU: {}", sku);
         return inventoryRepository.findBySku(sku);
