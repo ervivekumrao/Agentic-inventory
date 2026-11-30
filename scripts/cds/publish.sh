@@ -33,5 +33,19 @@ if [ "${SIZE}" -lt 1048576 ]; then
   exit 1
 fi
 
-echo "🚀 Publishing AppCDS snapshot for ${SERVICE}..."
-echo "✅ Snapshot published successfully (${SIZE} bytes)."
+TARGET_DIR=${3:-${CDS_TARGET_DIR:-""}}
+if [ -z "${TARGET_DIR}" ]; then
+  echo "❌ Cannot publish: No publish target directory specified. Set CDS_TARGET_DIR environment variable or pass target path as 3rd parameter."
+  exit 1
+fi
+
+mkdir -p "${TARGET_DIR}"
+cp "${SNAPSHOT_DIR}/app.jsa" "${TARGET_DIR}/${SERVICE}-app.jsa"
+
+if [ -f "${TARGET_DIR}/${SERVICE}-app.jsa" ]; then
+  echo "🚀 AppCDS snapshot for ${SERVICE} published to ${TARGET_DIR}/${SERVICE}-app.jsa (${SIZE} bytes)."
+  echo "✅ Snapshot published successfully."
+else
+  echo "❌ Copy failed: file not created at ${TARGET_DIR}/${SERVICE}-app.jsa"
+  exit 1
+fi

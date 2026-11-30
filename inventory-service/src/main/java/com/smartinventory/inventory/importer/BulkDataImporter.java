@@ -43,6 +43,8 @@ public class BulkDataImporter {
 
     private static final Logger log = LoggerFactory.getLogger(BulkDataImporter.class);
     private static final int DEFAULT_BATCH_SIZE = 1000;
+    private static final com.fasterxml.jackson.databind.ObjectMapper OBJECT_MAPPER = new com.fasterxml.jackson.databind.ObjectMapper()
+            .registerModule(new com.fasterxml.jackson.datatype.jsr310.JavaTimeModule());
 
     private final DataSource dataSource;
 
@@ -119,7 +121,12 @@ public class BulkDataImporter {
                     txPstmt.setInt(2, qty);
                     txPstmt.addBatch();
 
-                    String payload = String.format("{\"sku\":\"%s\",\"quantity\":%d,\"eventType\":\"IMPORTED\"}", item.getSku(), qty);
+                    String payload;
+                    try {
+                        payload = OBJECT_MAPPER.writeValueAsString(new com.smartinventory.inventory.kafka.StockUpdateEvent(item.getSku(), qty, "IMPORTED"));
+                    } catch (Exception e) {
+                        payload = String.format("{\"sku\":\"%s\",\"quantity\":%d,\"eventType\":\"IMPORTED\"}", item.getSku(), qty);
+                    }
                     outboxPstmt.setString(1, item.getSku());
                     outboxPstmt.setString(2, payload);
                     outboxPstmt.addBatch();
@@ -254,7 +261,10 @@ public class BulkDataImporter {
                 try {
                     threshold = (thresholdIdx != -1 && tokens.length > thresholdIdx && !tokens[thresholdIdx].trim().isEmpty())
                             ? Integer.parseInt(tokens[thresholdIdx].trim()) : 10;
-                } catch (NumberFormatException ignored) {}
+                } catch (NumberFormatException e) {
+                    result.addError("Line " + lineNumber + ": Invalid reorder threshold format: " + tokens[thresholdIdx]);
+                    continue;
+                }
 
                 String warehouse = (warehouseIdx != -1 && tokens.length > warehouseIdx && !tokens[warehouseIdx].trim().isEmpty())
                         ? tokens[warehouseIdx].trim() : "Central-Hub";

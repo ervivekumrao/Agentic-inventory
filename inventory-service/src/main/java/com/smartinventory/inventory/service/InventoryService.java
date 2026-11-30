@@ -63,12 +63,23 @@ public class InventoryService {
         return inventoryRepository.findAll();
     }
 
+    private static final com.fasterxml.jackson.databind.ObjectMapper OBJECT_MAPPER = new com.fasterxml.jackson.databind.ObjectMapper()
+            .registerModule(new com.fasterxml.jackson.datatype.jsr310.JavaTimeModule());
+
     public org.springframework.data.domain.Page<InventoryItem> getAllInventoryPaged(boolean lowStockOnly, org.springframework.data.domain.Pageable pageable) {
         log.trace("Fetching paged inventory items (lowStockOnly={})", lowStockOnly);
-        if (lowStockOnly) {
-            return inventoryRepository.findLowStockItems(pageable);
+        org.springframework.data.domain.Pageable sortedPageable = pageable;
+        if (pageable.getSort().isUnsorted()) {
+            sortedPageable = org.springframework.data.domain.PageRequest.of(
+                    pageable.getPageNumber(),
+                    pageable.getPageSize(),
+                    org.springframework.data.domain.Sort.by("sku")
+            );
         }
-        return inventoryRepository.findAll(pageable);
+        if (lowStockOnly) {
+            return inventoryRepository.findLowStockItems(sortedPageable);
+        }
+        return inventoryRepository.findAll(sortedPageable);
     }
 
     public Optional<InventoryItem> getInventoryBySku(String sku) {
@@ -89,8 +100,7 @@ public class InventoryService {
         }
         try {
             StockUpdateEvent event = new StockUpdateEvent(sku, quantity, eventType);
-            String payload = String.format("{\"eventId\":\"%s\",\"sku\":\"%s\",\"quantity\":%d,\"eventType\":\"%s\"}",
-                    event.getEventId(), sku, quantity, eventType);
+            String payload = OBJECT_MAPPER.writeValueAsString(event);
             return outboxEventRepository.save(new OutboxEvent("INVENTORY", sku, eventType, payload));
         } catch (Exception e) {
             log.warn("Failed to persist Transactional Outbox record for SKU {}: {}", sku, e.getMessage());

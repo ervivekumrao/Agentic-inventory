@@ -33,7 +33,7 @@
       "collapsed": false,
       "gridPos": { "h": 1, "w": 24, "x": 0, "y": 0 },
       "id": 10,
-      "title": "📌 Executive Health & Performance Overview",
+      "title": "Executive Health & Performance Overview",
       "type": "row"
     },
     {
@@ -179,7 +179,7 @@
       "collapsed": false,
       "gridPos": { "h": 1, "w": 24, "x": 0, "y": 5 },
       "id": 20,
-      "title": "🚀 Application Traffic, Latency & Error Rates (RED Method)",
+      "title": "Application Traffic, Latency & Error Rates (RED Method)",
       "type": "row"
     },
     {
@@ -232,7 +232,7 @@
         },
         {
           "datasource": { "type": "prometheus", "uid": "Prometheus" },
-          "expr": "histogram_quantile(0.95, sum(rate(http_server_requests_seconds_bucket[1m])) by (le)) * 1000",
+          "expr": "histogram_quantile(0.95, sum(rate(http_server_requests_seconds_bucket{job=~\"$job\"}[1m])) by (le)) * 1000",
           "legendFormat": "P95 Latency (ms)",
           "refId": "B"
         },
@@ -248,7 +248,7 @@
       "collapsed": false,
       "gridPos": { "h": 1, "w": 24, "x": 0, "y": 14 },
       "id": 30,
-      "title": "🗄️ Database & Connection Pool Metrics (HikariCP / Postgres)",
+      "title": "Database & Connection Pool Metrics (HikariCP / Postgres)",
       "type": "row"
     },
     {
@@ -334,7 +334,7 @@
       "collapsed": false,
       "gridPos": { "h": 1, "w": 24, "x": 0, "y": 23 },
       "id": 40,
-      "title": "☕ JVM Memory Runtime & Garbage Collection (GC)",
+      "title": "JVM Memory Runtime & Garbage Collection (GC)",
       "type": "row"
     },
     {
@@ -407,7 +407,7 @@
       "collapsed": false,
       "gridPos": { "h": 1, "w": 24, "x": 0, "y": 32 },
       "id": 50,
-      "title": "🧵 Thread Management & Concurrency",
+      "title": "Thread Management & Concurrency",
       "type": "row"
     },
     {
@@ -474,7 +474,7 @@
       "collapsed": false,
       "gridPos": { "h": 1, "w": 24, "x": 0, "y": 41 },
       "id": 60,
-      "title": "🖥️ System Resources, File I/O & Application Logs",
+      "title": "System Resources, File I/O & Application Logs",
       "type": "row"
     },
     {
@@ -535,7 +535,7 @@
       "collapsed": false,
       "gridPos": { "h": 1, "w": 24, "x": 0, "y": 50 },
       "id": 70,
-      "title": "📦 Business Operations & Event Streaming Telemetry",
+      "title": "Business Operations & Event Streaming Telemetry",
       "type": "row"
     },
     {
@@ -556,8 +556,8 @@
       "targets": [
         {
           "datasource": { "type": "prometheus", "uid": "Prometheus" },
-          "expr": "rate(inventory_reservation_requests_total[1m])",
-          "legendFormat": "{{status}} - {{sku}}",
+          "expr": "sum(rate(inventory_reservation_requests_total[1m])) by (status)",
+          "legendFormat": "Status: {{status}}",
           "refId": "A"
         }
       ]

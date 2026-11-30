@@ -108,3 +108,4 @@ ingress:
 
 security:
   jwtSecret: ""
+  forecastingApiKey: ""

@@ -13,29 +13,46 @@
 # limitations under the License.
 
 FROM eclipse-temurin:21-jre-jammy AS builder
-WORKDIR /builder
+WORKDIR /app
 ARG JAR_FILE=build/libs/*.jar
+ARG BUILD_JWT_SECRET=build-time-training-secret-key-64-bytes-min-length-0123456789abcdef
+
 COPY ${JAR_FILE} app.jar
-RUN mkdir -p /builder/cds && \
-    java -XX:ArchiveClassesAtExit=/builder/cds/app.jsa \
+COPY entrypoint.sh /app/entrypoint.sh
+
+RUN mkdir -p /app/cds && \
+    java -XX:ArchiveClassesAtExit=/app/cds/app.jsa \
+         -Dapp.jwt.secret=${BUILD_JWT_SECRET} \
+         -Dforecasting.api.key=build-forecasting-api-key-32-chars-long \
          -Dspring.context.exit=onRefresh \
          -Dspring.flyway.enabled=false \
-         -Dspring.kafka.bootstrap-servers=localhost:9092 \
-         -jar app.jar || true
+         -Dspring.sql.init.mode=never \
+         -Dspring.datasource.url="jdbc:h2:mem:cds_training;DB_CLOSE_DELAY=-1" \
+         -Dspring.datasource.driver-class-name="org.h2.Driver" \
+         -Dspring.jpa.database-platform="org.hibernate.dialect.H2Dialect" \
+         -Dspring.jpa.hibernate.ddl-auto="create-drop" \
+         -Dspring.kafka.bootstrap-servers="localhost:9092" \
+         -jar app.jar && \
+    test -s /app/cds/app.jsa
 
 FROM eclipse-temurin:21-jre-jammy
 RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
 RUN groupadd -r appgroup && useradd -r -u 10001 -g appgroup appuser
 WORKDIR /app
 
-COPY --from=builder /builder/app.jar /app/app.jar
-COPY --from=builder /builder/cds/app.jsa /app/cds/app.jsa
+COPY --from=builder /app/app.jar /app/app.jar
+COPY --from=builder /app/cds/app.jsa /app/cds/app.jsa
+COPY --from=builder /app/entrypoint.sh /app/entrypoint.sh
 
-RUN chown -R appuser:appgroup /app
+RUN chmod +x /app/entrypoint.sh && \
+    chown -R root:root /app && \
+    chmod -R 555 /app && \
+    chmod 444 /app/cds/app.jsa
+
 USER 10001
 EXPOSE 8081
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=10 \
   CMD curl -f http://localhost:8081/actuator/health/readiness || exit 1
 
-ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75.0", "-XX:InitialRAMPercentage=50.0", "-XX:SharedArchiveFile=/app/cds/app.jsa", "-Xshare:auto", "-jar", "/app/app.jar"]
+ENTRYPOINT ["/app/entrypoint.sh"]

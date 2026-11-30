@@ -72,7 +72,7 @@ for i in $(seq 1 "${RUNS}"); do
   if [ -n "${TOKEN}" ]; then
     NOW_TIME=$(date +%s%N)
     RES_CODE=$(python3 -c "import urllib.request, json; req=urllib.request.Request('http://localhost:8081/api/inventory/reservations/reserve', data=json.dumps({'sku':'LAPTOP-PRO-15','quantity':1,'reservationId':'BENCH-FIRST-${i}','ttlSeconds':60}).encode(), headers={'Content-Type':'application/json','Authorization':'Bearer ${TOKEN}'}, method='POST'); print(urllib.request.urlopen(req).status)" 2>/dev/null || echo "500")
-    if [ "${RES_CODE}" == "201" ]; then
+    if [ "${RES_CODE}" == "200" ] || [ "${RES_CODE}" == "201" ]; then
       FIRST_RES_TIME=$(date +%s%N)
       TIME_TO_FIRST_RES_SEC=$(python3 -c "print(f'{(${FIRST_RES_TIME} - ${START_TIME}) / 1e9:.3f}')")
     fi
@@ -119,7 +119,12 @@ else:
   CLASSES_LOADED=${CLASSES_LOADED%.*}
 
   # 6. Memory RSS (MB)
-  RSS_RAW=$(podman stats --no-stream --format "{{.MemUsage}}" inventory-service 2>/dev/null | awk '{print $1}' || echo "0MiB")
+  RSS_RAW=""
+  if command -v podman &>/dev/null && podman ps --format '{{.Names}}' 2>/dev/null | grep -q 'inventory-service'; then
+    RSS_RAW=$(podman stats --no-stream --format "{{.MemUsage}}" inventory-service 2>/dev/null | awk '{print $1}' || echo "0MiB")
+  elif command -v docker &>/dev/null && docker ps --format '{{.Names}}' 2>/dev/null | grep -q 'inventory-service'; then
+    RSS_RAW=$(docker stats --no-stream --format "{{.MemUsage}}" inventory-service 2>/dev/null | awk '{print $1}' || echo "0MiB")
+  fi
   RSS_MB=$(python3 -c "
 raw = '${RSS_RAW}'.strip()
 if 'GiB' in raw:

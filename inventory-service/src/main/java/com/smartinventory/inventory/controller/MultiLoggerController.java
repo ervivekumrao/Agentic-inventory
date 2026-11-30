@@ -53,15 +53,24 @@ public class MultiLoggerController {
 
     private final String catalogServiceUrl;
     private final String forecastingServiceUrl;
+    private final String forecastingApiKey;
+    private final String catalogUsername;
+    private final String catalogPassword;
     private final RestClient restClient;
     private final LoggingSystem loggingSystem;
 
     @org.springframework.beans.factory.annotation.Autowired
     public MultiLoggerController(
             @Value("${catalog.service.url:http://localhost:8082}") String catalogServiceUrl,
-            @Value("${forecasting.service.url:http://localhost:8083}") String forecastingServiceUrl) {
+            @Value("${forecasting.service.url:http://localhost:8083}") String forecastingServiceUrl,
+            @Value("${forecasting.api.key:}") String forecastingApiKey,
+            @Value("${catalog.service.username:admin}") String catalogUsername,
+            @Value("${catalog.service.password:admin123}") String catalogPassword) {
         this.catalogServiceUrl = catalogServiceUrl;
         this.forecastingServiceUrl = forecastingServiceUrl;
+        this.forecastingApiKey = forecastingApiKey;
+        this.catalogUsername = catalogUsername;
+        this.catalogPassword = catalogPassword;
 
         SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
         requestFactory.setConnectTimeout(3000);
@@ -75,6 +84,9 @@ public class MultiLoggerController {
     public MultiLoggerController(String catalogServiceUrl, String forecastingServiceUrl, RestClient restClient, LoggingSystem loggingSystem) {
         this.catalogServiceUrl = catalogServiceUrl;
         this.forecastingServiceUrl = forecastingServiceUrl;
+        this.forecastingApiKey = System.getenv().getOrDefault("FORECASTING_API_KEY", "");
+        this.catalogUsername = "admin";
+        this.catalogPassword = "admin123";
         this.restClient = restClient;
         this.loggingSystem = loggingSystem != null ? loggingSystem : LoggingSystem.get(MultiLoggerController.class.getClassLoader());
     }
@@ -114,8 +126,10 @@ public class MultiLoggerController {
 
     private void fetchCatalogLoggers(List<ServiceStatusDto> services, List<MultiServiceLoggerDto> loggersList) {
         try {
+            String authHeader = "Basic " + java.util.Base64.getEncoder().encodeToString((catalogUsername + ":" + catalogPassword).getBytes());
             Map<?, ?> response = restClient.get()
                     .uri(catalogServiceUrl + "/actuator/loggers")
+                    .header("Authorization", authHeader)
                     .retrieve()
                     .body(Map.class);
 
@@ -146,10 +160,11 @@ public class MultiLoggerController {
 
     private void fetchForecastingLoggers(List<ServiceStatusDto> services, List<MultiServiceLoggerDto> loggersList) {
         try {
-            Map<?, ?> response = restClient.get()
-                    .uri(forecastingServiceUrl + "/api/admin/loggers")
-                    .retrieve()
-                    .body(Map.class);
+            var spec = restClient.get().uri(forecastingServiceUrl + "/api/admin/loggers");
+            if (forecastingApiKey != null && !forecastingApiKey.isBlank()) {
+                spec.header("X-API-KEY", forecastingApiKey);
+            }
+            Map<?, ?> response = spec.retrieve().body(Map.class);
 
             services.add(new ServiceStatusDto("forecasting-service", "Forecasting Service", "UP", forecastingServiceUrl));
 
@@ -196,8 +211,10 @@ public class MultiLoggerController {
             return ResponseEntity.ok(Map.of("message", "Updated inventory-service logger level", "name", loggerName, "configuredLevel", newLevel != null ? newLevel : "DEFAULT"));
         } else if ("catalog-service".equalsIgnoreCase(serviceId)) {
             try {
+                String authHeader = "Basic " + java.util.Base64.getEncoder().encodeToString((catalogUsername + ":" + catalogPassword).getBytes());
                 restClient.post()
                         .uri(catalogServiceUrl + "/actuator/loggers/" + loggerName)
+                        .header("Authorization", authHeader)
                         .contentType(MediaType.APPLICATION_JSON)
                         .body(Map.of("configuredLevel", newLevel != null ? newLevel : "null"))
                         .retrieve()
@@ -208,9 +225,12 @@ public class MultiLoggerController {
             }
         } else if ("forecasting-service".equalsIgnoreCase(serviceId)) {
             try {
-                restClient.post()
-                        .uri(forecastingServiceUrl + "/api/admin/loggers/" + loggerName)
-                        .contentType(MediaType.APPLICATION_JSON)
+                var postSpec = restClient.post()
+                        .uri(forecastingServiceUrl + "/api/admin/loggers/" + loggerName);
+                if (forecastingApiKey != null && !forecastingApiKey.isBlank()) {
+                    postSpec.header("X-API-KEY", forecastingApiKey);
+                }
+                postSpec.contentType(MediaType.APPLICATION_JSON)
                         .body(Map.of("level", newLevel != null ? newLevel : "NOTSET"))
                         .retrieve()
                         .toBodilessEntity();

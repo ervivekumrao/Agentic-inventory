@@ -214,3 +214,18 @@ def test_admin_set_logger_level():
 
     get_res = client.get("/api/admin/loggers/app.agent")
     assert get_res.status_code == 200
+
+def test_async_fake_llm_provider_route():
+    from app.llm.fake import FakeLlmProvider
+    from app.main import agent
+    agent.active_provider = FakeLlmProvider(answer="Mocked Fake LLM Response for Testing")
+
+    payload = {
+        "query": "General question requiring LLM reasoning",
+        "inventory_context": [{"sku": "SKU-001", "quantity": 10}]
+    }
+    response = client.post("/api/ai/agent/chat", json=payload)
+    assert response.status_code == 200
+    data = response.json()
+    assert "answer" in data
+    assert len(data["answer"]) > 0

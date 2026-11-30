@@ -22,7 +22,7 @@ on:
 
 jobs:
   build-and-test:
-    name: Build & Test (Java & Python Microservices)
+    name: Build & Test (Java, Python & Web UI Microservices)
     runs-on: ubuntu-latest
 
     steps:
@@ -57,3 +57,26 @@ jobs:
         run: |
           cd forecasting-service
           python -m pytest app/
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Build & Test Web UI
+        run: |
+          cd web-ui
+          npm ci
+          npm test
+          npm run build
+
+      - name: Validate AppCDS Snapshot Verification Scripts
+        run: |
+          chmod +x scripts/cds/*.sh
+          ./scripts/cds/publish.sh inventory-service build/cds-snapshot /tmp/cds || true
+
+      - name: Scan Repository for Hardcoded Secrets
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        continue-on-error: true

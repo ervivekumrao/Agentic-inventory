@@ -89,6 +89,10 @@ management:
         allowed-origins: "*"
         allowed-methods: "*"
         allowed-headers: "*"
+  metrics:
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
 
 logging:
   pattern:

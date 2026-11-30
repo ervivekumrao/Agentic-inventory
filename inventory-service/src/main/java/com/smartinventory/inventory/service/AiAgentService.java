@@ -91,37 +91,44 @@ public class AiAgentService {
         request.setSystemInstruction(null);
 
         // 1. Always build inventory context server-side using smart targeted retrieval & DB pushdown projections
-        List<InventoryItem> items;
+        List<InventoryItem> items = List.of();
         String queryText = request.getQuery() != null ? request.getQuery().toLowerCase() : "";
 
         // Check for targeted SKU pattern
         Matcher skuMatcher = Pattern.compile("(?i)\\b([A-Z0-9]+-[A-Z0-9-]+|SKU[0-9_]+)\\b").matcher(request.getQuery() != null ? request.getQuery() : "");
         InventorySummaryProjection summaryProjection = null;
 
+        boolean matchedSku = false;
         if (skuMatcher.find()) {
             String targetSku = skuMatcher.group(1);
-            Optional<InventoryItem> singleItem = inventoryRepository.findBySku(targetSku);
-            items = singleItem.map(List::of).orElseGet(() -> {
-                List<InventoryItem> res = inventoryRepository.findTop250By();
-                return (res != null && !res.isEmpty()) ? res : inventoryRepository.findAll();
-            });
-        } else if (queryText.contains("summary") || queryText.contains("portfolio") || queryText.contains("valuation") || queryText.contains("overview") || queryText.contains("total")) {
-            // Use pushdown aggregation for high-scale summaries without table scans
-            summaryProjection = inventoryRepository.getPortfolioSummaryProjection();
-            if (summaryProjection != null) {
-                log.debug("Pushdown projection retrieved: totalSkus={}, totalQty={}", summaryProjection.getTotalSkus(), summaryProjection.getTotalQuantity());
+            if (!targetSku.equalsIgnoreCase("low-stock") && !targetSku.equalsIgnoreCase("out-of-stock") && !targetSku.equalsIgnoreCase("over-stock")) {
+                matchedSku = true;
+                Optional<InventoryItem> singleItem = inventoryRepository.findBySku(targetSku);
+                items = singleItem.map(List::of).orElseGet(() -> {
+                    List<InventoryItem> res = inventoryRepository.findTop250By();
+                    return (res != null && !res.isEmpty()) ? res : inventoryRepository.findAll();
+                });
             }
-            List<InventoryItem> res = inventoryRepository.findTop250By();
-            items = (res != null && !res.isEmpty()) ? res : inventoryRepository.findAll();
-        } else if (queryText.contains("low stock") || queryText.contains("low in stock") || queryText.contains("reorder") || queryText.contains("shortage") || queryText.contains("out of stock") || queryText.contains("depleted")) {
-            items = inventoryRepository.findLowStockItems();
-            if (items == null || items.isEmpty()) {
+        }
+
+        if (!matchedSku) {
+            if (queryText.contains("summary") || queryText.contains("portfolio") || queryText.contains("valuation") || queryText.contains("overview") || queryText.contains("total")) {
+                summaryProjection = inventoryRepository.getPortfolioSummaryProjection();
+                if (summaryProjection != null) {
+                    log.debug("Pushdown projection retrieved: totalSkus={}, totalQty={}", summaryProjection.getTotalSkus(), summaryProjection.getTotalQuantity());
+                }
+                List<InventoryItem> res = inventoryRepository.findTop250By();
+                items = (res != null && !res.isEmpty()) ? res : inventoryRepository.findAll();
+            } else if (queryText.contains("low stock") || queryText.contains("low-stock") || queryText.contains("low in stock") || queryText.contains("reorder") || queryText.contains("shortage") || queryText.contains("out of stock") || queryText.contains("out-of-stock") || queryText.contains("depleted")) {
+                items = inventoryRepository.findLowStockItems();
+                if (items == null || items.isEmpty()) {
+                    List<InventoryItem> res = inventoryRepository.findTop250By();
+                    items = (res != null && !res.isEmpty()) ? res : inventoryRepository.findAll();
+                }
+            } else {
                 List<InventoryItem> res = inventoryRepository.findTop250By();
                 items = (res != null && !res.isEmpty()) ? res : inventoryRepository.findAll();
             }
-        } else {
-            List<InventoryItem> res = inventoryRepository.findTop250By();
-            items = (res != null && !res.isEmpty()) ? res : inventoryRepository.findAll();
         }
 
         List<Map<String, Object>> contextList = new ArrayList<>();

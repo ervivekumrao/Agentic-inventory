@@ -435,7 +435,8 @@ async def ai_inventory_assistant(req: AIAgentQueryRequest):
     RAG / Agentic AI assistant that analyzes inventory and catalog context
     to answer operational questions, handle complex requests, and generate natural, human-like replies.
     """
-    logger.info("AI inventory assistant query received: '%s'", req.query)
+    logger.info("AI inventory assistant query received (len: %d)", len(req.query) if req.query else 0)
+    logger.debug("AI query raw content: '%s'", req.query)
     inv_ctx = req.inventory_context or []
     data_scope = {
         "scope": "SAMPLED" if len(inv_ctx) >= 250 else "FULL",
@@ -464,14 +465,6 @@ async def ai_inventory_assistant(req: AIAgentQueryRequest):
         dataScope=data_scope,
         unverified=unverified
     )
-
-@app.post("/api/ai/agent/chat", response_model=AIAgentQueryResponse)
-async def ai_agent_chat(req: AIAgentQueryRequest):
-    """
-    Interactive chat interface for the AI Agent.
-    """
-    logger.debug("Routing chat request to ai_inventory_assistant")
-    return await ai_inventory_assistant(req)
 
 @app.post("/api/ai/feedback")
 def process_user_feedback(req: UserFeedbackRequest):

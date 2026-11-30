@@ -171,6 +171,16 @@ generate_jwt_secret() {
     fi
 }
 
+generate_forecasting_key() {
+    if command -v openssl &> /dev/null; then
+        openssl rand -hex 16
+    elif command -v python3 &> /dev/null; then
+        python3 -c "import secrets; print(secrets.token_hex(16))"
+    else
+        tr -dc A-Za-z0-9 </dev/urandom | head -c 32
+    fi
+}
+
 configure_env() {
     local db_type=$1
     if [ -z "$db_type" ]; then
@@ -178,6 +188,7 @@ configure_env() {
     fi
 
     local jwt_secret="${APP_JWT_SECRET:-$(generate_jwt_secret)}"
+    local forecasting_key="${FORECASTING_API_KEY:-$(generate_forecasting_key)}"
 
     echo "⚙️ Configuring environment for DB: $db_type..."
 
@@ -187,6 +198,8 @@ configure_env() {
 COMPOSE_PROFILES=postgres
 INVENTORY_DB_TYPE=POSTGRESQL
 APP_JWT_SECRET=$jwt_secret
+FORECASTING_API_KEY=$forecasting_key
+ALLOW_INSECURE_DEV=false
 SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/inventory
 SPRING_DATASOURCE_USERNAME=${DB_USER:-inventory}
 SPRING_DATASOURCE_PASSWORD=${DB_PASSWORD:-inventory}
@@ -203,6 +216,8 @@ EOF
 COMPOSE_PROFILES=mssql
 INVENTORY_DB_TYPE=MSSQL
 APP_JWT_SECRET=$jwt_secret
+FORECASTING_API_KEY=$forecasting_key
+ALLOW_INSECURE_DEV=false
 SPRING_DATASOURCE_URL=jdbc:sqlserver://mssql:${DB_PORT:-1433};databaseName=master;trustServerCertificate=true;encrypt=true
 SPRING_DATASOURCE_USERNAME=${DB_USER:-sa}
 SPRING_DATASOURCE_PASSWORD=${DB_PASSWORD:-Password123!}
@@ -218,6 +233,8 @@ EOF
 COMPOSE_PROFILES=mysql
 INVENTORY_DB_TYPE=MYSQL
 APP_JWT_SECRET=$jwt_secret
+FORECASTING_API_KEY=$forecasting_key
+ALLOW_INSECURE_DEV=false
 SPRING_DATASOURCE_URL=jdbc:mysql://mysql:${DB_PORT:-3306}/inventory?useSSL=false&allowPublicKeyRetrieval=true
 SPRING_DATASOURCE_USERNAME=${DB_USER:-inventory}
 SPRING_DATASOURCE_PASSWORD=${DB_PASSWORD:-inventory}
@@ -233,6 +250,8 @@ EOF
 COMPOSE_PROFILES=oracle
 INVENTORY_DB_TYPE=ORACLE
 APP_JWT_SECRET=$jwt_secret
+FORECASTING_API_KEY=$forecasting_key
+ALLOW_INSECURE_DEV=false
 SPRING_DATASOURCE_URL=jdbc:oracle:thin:@oracle:${DB_PORT:-1521}/FREEPDB1
 SPRING_DATASOURCE_USERNAME=${DB_USER:-inventory}
 SPRING_DATASOURCE_PASSWORD=${DB_PASSWORD:-inventory}
@@ -248,6 +267,8 @@ EOF
 COMPOSE_PROFILES=db2
 INVENTORY_DB_TYPE=DB2
 APP_JWT_SECRET=$jwt_secret
+FORECASTING_API_KEY=$forecasting_key
+ALLOW_INSECURE_DEV=false
 SPRING_DATASOURCE_URL=jdbc:db2://db2:${DB_PORT:-50000}/invdb
 SPRING_DATASOURCE_USERNAME=${DB_USER:-db2inst1}
 SPRING_DATASOURCE_PASSWORD=${DB_PASSWORD:-Password123!}

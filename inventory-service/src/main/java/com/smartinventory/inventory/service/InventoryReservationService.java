@@ -85,7 +85,9 @@ public class InventoryReservationService {
         this.transactionRepository = transactionRepository;
         this.eventPublisher = eventPublisher;
         this.outboxEventRepository = outboxEventRepository;
-        this.objectMapper = objectMapper != null ? objectMapper : new ObjectMapper();
+        ObjectMapper om = objectMapper != null ? objectMapper.copy() : new ObjectMapper();
+        om.registerModule(new com.fasterxml.jackson.datatype.jsr310.JavaTimeModule());
+        this.objectMapper = om;
         this.meterRegistry = meterRegistry;
     }
 
@@ -288,15 +290,10 @@ public class InventoryReservationService {
         if (outboxEventRepository != null) {
             try {
                 StockUpdateEvent event = new StockUpdateEvent(sku, newQty, eventType);
-                String payload = objectMapper != null ? objectMapper.writeValueAsString(event)
-                        : String.format("{\"eventId\":\"%s\",\"sku\":\"%s\",\"quantity\":%d,\"eventType\":\"%s\"}",
-                        event.getEventId(), sku, newQty, eventType);
+                String payload = objectMapper.writeValueAsString(event);
                 outboxEventRepository.save(new OutboxEvent("INVENTORY", sku, eventType, payload));
             } catch (Exception e) {
-                log.warn("Failed to stage Transactional Outbox record for SKU {}: {}. Falling back to direct publisher.", sku, e.getMessage());
-                if (eventPublisher != null) {
-                    eventPublisher.sendStockUpdateEvent(new StockUpdateEvent(sku, newQty, eventType));
-                }
+                log.warn("Failed to stage Transactional Outbox record for SKU {}: {}", sku, e.getMessage());
             }
         } else if (eventPublisher != null) {
             eventPublisher.sendStockUpdateEvent(new StockUpdateEvent(sku, newQty, eventType));

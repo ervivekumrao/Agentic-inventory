@@ -35,7 +35,10 @@ export const InventoryDashboard: React.FC = () => {
     setError(null);
     try {
       const [summaryRes, itemsRes] = await Promise.all([
-        axios.get('/api/inventory/summary').catch(() => null),
+        axios.get('/api/inventory/summary').catch((e) => {
+          console.warn('Summary API fetch failed:', e);
+          return null;
+        }),
         axios.get('/api/inventory?page=0&size=100')
       ]);
       if (summaryRes?.data) {
@@ -43,7 +46,8 @@ export const InventoryDashboard: React.FC = () => {
       }
       setItems(Array.isArray(itemsRes.data) ? itemsRes.data : (itemsRes.data?.content || []));
     } catch (err: any) {
-      setError('Failed to fetch stock telemetry data.');
+      const detail = err.response?.data?.error || err.response?.data?.message || err.message || 'Network or authentication error';
+      setError(`Failed to fetch stock telemetry data: ${detail}`);
     } finally {
       setLoading(false);
     }

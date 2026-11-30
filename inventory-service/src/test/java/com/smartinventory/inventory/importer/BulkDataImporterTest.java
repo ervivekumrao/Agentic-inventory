@@ -107,4 +107,24 @@ class BulkDataImporterTest {
         assertFalse(result.isSuccess());
         assertFalse(result.getErrors().isEmpty());
     }
+
+    @Test
+    @DisplayName("Should report error for lines with bad number format or negative quantity or bad threshold")
+    void importFromCsvStream_InvalidNumericLines() {
+        String invalidCsv = """
+                sku,quantity,reorder_threshold,warehouse_location
+                SKU-BAD-1,abc,10,Warehouse-North
+                SKU-BAD-2,-15,10,Warehouse-North
+                SKU-BAD-3,50,invalidThreshold,Warehouse-North
+                """;
+
+        InputStream stream = new ByteArrayInputStream(invalidCsv.getBytes(StandardCharsets.UTF_8));
+        BulkImportResult result = bulkDataImporter.importFromCsvStream(stream);
+
+        assertFalse(result.isSuccess());
+        assertEquals(3, result.getErrors().size());
+        assertTrue(result.getErrors().get(0).contains("Invalid quantity format"));
+        assertTrue(result.getErrors().get(1).contains("Quantity cannot be negative"));
+        assertTrue(result.getErrors().get(2).contains("Invalid reorder threshold format"));
+    }
 }

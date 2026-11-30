@@ -107,7 +107,7 @@ public class InventoryController {
         long outOfStockCount = summary != null && summary.getOutOfStockCount() != null ? summary.getOutOfStockCount() : 0L;
         long overstockedCount = summary != null && summary.getOverstockedCount() != null ? summary.getOverstockedCount() : 0L;
 
-        double totalValuation = totalQuantity * 15.0;
+        double totalValuation = 0.0;
 
         return ResponseEntity.ok(Map.of(
                 "totalSkus", totalSkus,

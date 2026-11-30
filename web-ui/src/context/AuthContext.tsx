@@ -56,7 +56,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const interceptor = axios.interceptors.response.use(
       (response) => response,
       (error) => {
-        if (error.response && error.response.status === 401) {
+        if (error.response && (error.response.status === 401 || (error.response.status === 403 && localStorage.getItem('smart_inventory_jwt') == null))) {
           logout();
         }
         return Promise.reject(error);

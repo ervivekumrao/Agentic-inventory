@@ -74,10 +74,10 @@ A polyglot microservices reference platform for **real-time stock management**, 
 | RBAC users and roles, BCrypt, JWT Authentication | ✅ | BCrypt hashing and JWT Bearer authentication (`POST /api/auth/login`) |
 | Multi-service dynamic logger management | ✅ | Centralized dynamic log level control across microservices via `/api/admin/multi-loggers` |
 | Web UI frontend (React + Vite) | ✅ | Modern React/TypeScript frontend (`web-ui/`) |
-| Kafka stock events via outbox | ✅ | Transactional outbox guarantees at-least-once delivery |
+| Kafka stock events via outbox | ✅ | Transactional outbox guarantees at-least-once delivery (dead-lettered after 5 failed retries) |
 | Redis flash-sale admission gate | 🟡 | Fails open if Redis is unavailable |
 | AI chat: intent classifier + templated answers | ✅ | Offline-capable; 15 intents |
-| AI chat: optional OpenAI / Gemini mode | 🟡 | One prompt with up to 100 records; output is verified against data |
+| AI chat: optional OpenAI / Gemini mode | 🟡 | One prompt with up to 250 records; response parsed and verified with numeric heuristics |
 | AI context for large catalogs | 🟡 | Uses a sample of up to 250 SKUs; portfolio summary is sent |
 | Demand forecasting (`/forecast`) | 🟡 | Linear trend plus weekly factors |
 | "Agentic" tool use | 🟡 | MCP adapter exposes 5 tools |

@@ -30,8 +30,8 @@ local.properties
 .gradle/
 build/
 **/build/
-out/
-bin/
+/out/
+/bin/
 *.class
 .gradletasknamecache
 

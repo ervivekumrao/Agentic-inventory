@@ -23,6 +23,10 @@ spring:
 server:
   port: ${SERVER_PORT:8082}
 management:
+  metrics:
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
   endpoints:
     web:
       exposure:
