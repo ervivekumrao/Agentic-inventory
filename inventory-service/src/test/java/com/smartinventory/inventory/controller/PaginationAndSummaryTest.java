@@ -105,6 +105,6 @@ class PaginationAndSummaryTest {
         assertNotNull(body);
         assertEquals(10L, body.get("totalSkus"));
         assertEquals(500L, body.get("totalQuantity"));
-        assertEquals(0.0, body.get("totalValuation"));
+        assertNull(body.get("totalValuation"));
     }
 }

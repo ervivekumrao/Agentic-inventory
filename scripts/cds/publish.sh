@@ -23,19 +23,19 @@ echo "  AppCDS SNAPSHOT PUBLISHER: ${SERVICE}"
 echo "================================================="
 
 if [ ! -f "${SNAPSHOT_DIR}/app.jsa" ]; then
-  echo "❌ Cannot publish: No snapshot file found at ${SNAPSHOT_DIR}/app.jsa"
+  echo "Cannot publish: No snapshot file found at ${SNAPSHOT_DIR}/app.jsa"
   exit 1
 fi
 
 SIZE=$(wc -c < "${SNAPSHOT_DIR}/app.jsa" | tr -d ' ')
 if [ "${SIZE}" -lt 1048576 ]; then
-  echo "❌ Cannot publish: AppCDS snapshot file is corrupt or empty (${SIZE} bytes)."
+  echo "Cannot publish: AppCDS snapshot file is corrupt or empty (${SIZE} bytes)."
   exit 1
 fi
 
 TARGET_DIR=${3:-${CDS_TARGET_DIR:-""}}
 if [ -z "${TARGET_DIR}" ]; then
-  echo "❌ Cannot publish: No publish target directory specified. Set CDS_TARGET_DIR environment variable or pass target path as 3rd parameter."
+  echo "Cannot publish: No publish target directory specified. Set CDS_TARGET_DIR environment variable or pass target path as 3rd parameter."
   exit 1
 fi
 
@@ -43,9 +43,9 @@ mkdir -p "${TARGET_DIR}"
 cp "${SNAPSHOT_DIR}/app.jsa" "${TARGET_DIR}/${SERVICE}-app.jsa"
 
 if [ -f "${TARGET_DIR}/${SERVICE}-app.jsa" ]; then
-  echo "🚀 AppCDS snapshot for ${SERVICE} published to ${TARGET_DIR}/${SERVICE}-app.jsa (${SIZE} bytes)."
-  echo "✅ Snapshot published successfully."
+  echo "AppCDS snapshot for ${SERVICE} published to ${TARGET_DIR}/${SERVICE}-app.jsa (${SIZE} bytes)."
+  echo "Snapshot published successfully."
 else
-  echo "❌ Copy failed: file not created at ${TARGET_DIR}/${SERVICE}-app.jsa"
+  echo "Copy failed: file not created at ${TARGET_DIR}/${SERVICE}-app.jsa"
   exit 1
 fi

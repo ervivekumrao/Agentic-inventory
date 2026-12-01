@@ -24,7 +24,7 @@ export const InventoryDashboard: React.FC = () => {
     totalQuantity: number;
     lowStockCount: number;
     outOfStockCount: number;
-    totalValuation: number;
+    totalValuation?: number | null;
     warehouseBreakdown?: Array<{ warehouseLocation: string; totalQuantity: number }>;
   } | null>(null);
   const [loading, setLoading] = useState(true);
@@ -62,7 +62,11 @@ export const InventoryDashboard: React.FC = () => {
   const totalSkus = summary?.totalSkus ?? items.length;
   const totalQuantity = summary?.totalQuantity ?? items.reduce((acc, curr) => acc + (curr.quantity || 0), 0);
   const lowStockCount = summary?.lowStockCount ?? items.filter((item) => (item.quantity || 0) <= (item.reorderThreshold || 10)).length;
-  const totalValuation = summary?.totalValuation ?? items.reduce((acc, curr) => acc + (curr.quantity || 0) * (curr.price || 15.0), 0);
+  const totalValuation = (summary?.totalValuation !== undefined && summary?.totalValuation !== null)
+    ? summary.totalValuation
+    : (items.some((i) => i.price !== undefined && i.price !== null && i.price > 0)
+        ? items.reduce((acc, curr) => acc + (curr.quantity || 0) * (curr.price || 0), 0)
+        : null);
 
   // Warehouse breakdown aggregation
   const warehouseMap: Record<string, number> = {};
@@ -78,14 +82,18 @@ export const InventoryDashboard: React.FC = () => {
   // Category valuation aggregation
   const categoryMap: Record<string, number> = {};
   items.forEach((item) => {
-    const cat = item.category || 'General';
-    const val = (item.quantity || 0) * (item.price || 15.0);
-    categoryMap[cat] = (categoryMap[cat] || 0) + val;
+    if (item.price !== undefined && item.price !== null && item.price > 0) {
+      const cat = item.category || 'General';
+      const val = (item.quantity || 0) * item.price;
+      categoryMap[cat] = (categoryMap[cat] || 0) + val;
+    }
   });
-  const categoryData = Object.keys(categoryMap).map((key) => ({
-    name: key,
-    value: Math.round(categoryMap[key]),
-  }));
+  const categoryData = Object.keys(categoryMap)
+    .map((key) => ({
+      name: key,
+      value: Math.round(categoryMap[key]),
+    }))
+    .filter((d) => d.value > 0);
 
   return (
     <div className="space-y-6">
@@ -162,8 +170,17 @@ export const InventoryDashboard: React.FC = () => {
             </div>
           </div>
           <div className="mt-3">
-            <span className="text-2xl font-extrabold text-slate-100">${totalValuation.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
-            <span className="text-xs text-indigo-400 ml-2 font-medium">Asset Valuation</span>
+            {totalValuation !== null && totalValuation !== undefined && totalValuation > 0 ? (
+              <>
+                <span className="text-2xl font-extrabold text-slate-100">${totalValuation.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+                <span className="text-xs text-indigo-400 ml-2 font-medium">Asset Valuation</span>
+              </>
+            ) : (
+              <>
+                <span className="text-2xl font-extrabold text-slate-400">Unavailable</span>
+                <span className="text-xs text-slate-500 ml-2 font-medium">Pricing Pending</span>
+              </>
+            )}
           </div>
         </div>
       </div>

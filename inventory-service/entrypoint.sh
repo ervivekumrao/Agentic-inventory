@@ -25,10 +25,10 @@ ARCHIVE_FILE="/app/cds/app.jsa"
 JVM_FLAGS=("-XX:MaxRAMPercentage=75.0" "-XX:InitialRAMPercentage=50.0")
 
 if [ "${MODE}" == "baked" ] && [ -f "${ARCHIVE_FILE}" ]; then
-  echo "🚀 [Entrypoint] Booting with baked AppCDS archive: ${ARCHIVE_FILE}"
+  echo "[Entrypoint] Booting with baked AppCDS archive: ${ARCHIVE_FILE}"
   JVM_FLAGS+=("-XX:SharedArchiveFile=${ARCHIVE_FILE}" "-Xshare:auto")
 else
-  echo "ℹ️ [Entrypoint] Booting without AppCDS archive (APPCDS_MODE=${MODE})"
+  echo "[Entrypoint] Booting without AppCDS archive (APPCDS_MODE=${MODE})"
 fi
 
 exec java "${JVM_FLAGS[@]}" -jar /app/app.jar "$@"

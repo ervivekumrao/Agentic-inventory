@@ -26,25 +26,25 @@ echo "  AppCDS SNAPSHOT PRODUCER: ${SERVICE}"
 echo "================================================="
 
 if [ ! -f "${JAR_PATH}" ]; then
-  echo "❌ Target service JAR not found at ${JAR_PATH}. Run build first."
+  echo "Target service JAR not found at ${JAR_PATH}. Run build first."
   exit 1
 fi
 
-echo "📦 Training AppCDS archive for ${JAR_PATH}..."
+echo "Training AppCDS archive for ${JAR_PATH}..."
 java -XX:ArchiveClassesAtExit="${OUTPUT_DIR}/app.jsa" \
      -Dspring.context.exit=onRefresh \
      -Dspring.flyway.enabled=false \
      -jar "${JAR_PATH}" || true
 
 if [ ! -f "${OUTPUT_DIR}/app.jsa" ]; then
-  echo "❌ Failed to generate AppCDS archive at ${OUTPUT_DIR}/app.jsa"
+  echo "Failed to generate AppCDS archive at ${OUTPUT_DIR}/app.jsa"
   exit 1
 fi
 
 SIZE=$(wc -c < "${OUTPUT_DIR}/app.jsa" | tr -d ' ')
 if [ "${SIZE}" -lt 1048576 ]; then
-  echo "❌ Generated AppCDS archive is invalid or empty (${SIZE} bytes)."
+  echo "Generated AppCDS archive is invalid or empty (${SIZE} bytes)."
   exit 1
 fi
 
-echo "✅ Snapshot archive successfully generated at ${OUTPUT_DIR}/app.jsa (${SIZE} bytes)."
+echo "Snapshot archive successfully generated at ${OUTPUT_DIR}/app.jsa (${SIZE} bytes)."

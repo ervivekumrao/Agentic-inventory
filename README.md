@@ -18,325 +18,522 @@
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/logo/logo-dark.svg">
     <source media="(prefers-color-scheme: light)" srcset="docs/assets/logo/logo-light.svg">
-    <img alt="Agentic Inventory Logo" src="docs/assets/logo/logo-dark.svg" width="550">
+    <img alt="Smart Inventory" src="docs/assets/logo/logo-dark.svg" width="520">
   </picture>
 </p>
 
-# Smart Inventory Management System
+<h3 align="center">Smart Inventory Management System</h3>
 
-[![Java](https://img.shields.io/badge/Java-21-orange.svg)](https://openjdk.org/)
-[![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.4.7-brightgreen.svg)](https://spring.io/projects/spring-boot)
-[![FastAPI](https://img.shields.io/badge/FastAPI-Python%203.11-teal.svg)](https://fastapi.tiangolo.com/)
-[![Gradle](https://img.shields.io/badge/Gradle-8.12-blue.svg)](https://gradle.org/)
-[![Podman](https://img.shields.io/badge/Podman-Ready-892CA0.svg)](docs/PODMAN_MIGRATION.md)
-[![Docker Compose](https://img.shields.io/badge/Docker%20Compose-Ready-blueviolet.svg)](https://docs.docker.com/compose/)
-[![Helm](https://img.shields.io/badge/Helm%20Chart-v1.0.0-326CE5.svg)](infra/helm/smart-inventory)
-[![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
-[![Status](https://img.shields.io/badge/Status-Reference%20architecture%20%2F%20pilot-yellow.svg)](#-project-status)
+<p align="center">
+  Flash-sale-safe stock reservations, a transactional event outbox, and an AI inventory assistant.<br>
+  A polyglot microservices reference platform: Java and Spring Boot at the core, Python and FastAPI for AI and forecasting, React for the interface.
+</p>
 
-A polyglot microservices reference platform for **real-time stock management**, **flash-sale-safe reservations**, and an **AI inventory assistant**. Java (Spring Boot) services own the transactional core; a Python (FastAPI) service provides natural-language answers and forecasting helpers.
+<p align="center">
+  <a href="https://openjdk.org/"><img alt="Java 21" src="https://img.shields.io/badge/Java-21-orange.svg"></a>
+  <a href="https://spring.io/projects/spring-boot"><img alt="Spring Boot 3.4.7" src="https://img.shields.io/badge/Spring%20Boot-3.4.7-6DB33F.svg"></a>
+  <a href="https://fastapi.tiangolo.com/"><img alt="FastAPI, Python 3.11" src="https://img.shields.io/badge/FastAPI-Python%203.11-009688.svg"></a>
+  <a href="https://react.dev/"><img alt="React 19" src="https://img.shields.io/badge/React-19-61DAFB.svg"></a>
+  <a href="https://www.postgresql.org/"><img alt="PostgreSQL" src="https://img.shields.io/badge/PostgreSQL-supported-336791.svg"></a>
+  <a href="https://gradle.org/"><img alt="Gradle 8.14" src="https://img.shields.io/badge/Gradle-8.14-02303A.svg"></a>
+  <a href="infra/helm/smart-inventory"><img alt="Helm chart" src="https://img.shields.io/badge/Helm-chart-326CE5.svg"></a>
+  <a href="LICENSE"><img alt="License: Apache 2.0" src="https://img.shields.io/badge/License-Apache%202.0-blue.svg"></a>
+  <a href="#project-status"><img alt="Status: reference architecture and pilot" src="https://img.shields.io/badge/Status-reference%20architecture%20%2F%20pilot-yellow.svg"></a>
+</p>
 
-> **Where it stands:** a strong reference architecture and pilot-ready base, not yet a drop-in replacement for an ERP or WMS. The [Project Status](#-project-status) and [Known Limitations](#-known-limitations) sections say exactly what is solid and what is not, so you can decide quickly whether it fits.
+<p align="center">
+  <a href="#quick-start">Quick start</a> &middot;
+  <a href="#architecture">Architecture</a> &middot;
+  <a href="#api-overview">API</a> &middot;
+  <a href="#configuration">Configuration</a> &middot;
+  <a href="#security">Security</a> &middot;
+  <a href="#project-status">Status</a> &middot;
+  <a href="#documentation">Docs</a>
+</p>
+
+> **Where it stands.** A solid reference architecture and a pilot-ready base for a single-warehouse, PostgreSQL deployment. It is not a drop-in replacement for an ERP or WMS. [Project status](#project-status) and [Known limitations](#known-limitations) list exactly what is finished, partial and planned, so you can judge fit quickly.
 
 ---
 
-## Contents
+## Table of contents
 
-[The problem](#-the-problem-it-solves) · [Status](#-project-status) · [Architecture](#-architecture-at-a-glance) · [Services and ports](#-services-and-ports) · [Quick start](#-quick-start) · [Web interfaces](#-web-interfaces) · [Key flows](#-key-flows) · [Limitations](#-known-limitations) · [Security checklist](#-before-you-go-to-production) · [Roadmap](#-roadmap) · [Documentation](#-documentation) · [License](#-license)
+- [Overview](#overview)
+- [Features](#features)
+- [Architecture](#architecture)
+- [Technology stack](#technology-stack)
+- [Quick start](#quick-start)
+- [Using the system](#using-the-system)
+- [API overview](#api-overview)
+- [Configuration](#configuration)
+- [Observability](#observability)
+- [Security](#security)
+- [Startup performance](#startup-performance)
+- [Testing](#testing)
+- [Deployment](#deployment)
+- [Project structure](#project-structure)
+- [Project status](#project-status)
+- [Known limitations](#known-limitations)
+- [Roadmap](#roadmap)
+- [Documentation](#documentation)
+- [Contributing](#contributing)
+- [License](#license)
 
 ---
 
-## 🎯 The problem it solves
+## Overview
 
-| Real-world pain | What this project gives you |
+| Problem | What this project provides |
 | :--- | :--- |
-| **Overselling during spikes**: two checkouts claim the last unit | Idempotent, non-blocking reservations (`FOR UPDATE SKIP LOCKED`) with TTL expiry and an atomic claim step |
-| **Slow, spreadsheet-driven replenishment** | Low-stock detection, a human-approvable draft purchase order, and a supplier/PO lifecycle (draft, submit, approve, receive) |
-| **Cash tied up in dead stock** | A rule-based advisor that flags slow movers and suggests markdowns or transfers |
-| **Answers locked behind analysts** | A chat assistant that answers stock, value, and reorder questions and exports tables to Excel, Word, or PDF |
-| **Operating a distributed system blind** | Correlation IDs, Prometheus metrics, SLO alert rules, Grafana dashboards, runtime log-level control |
+| Overselling during traffic spikes, when two checkouts claim the last unit | Idempotent, non-blocking reservations (`FOR UPDATE SKIP LOCKED`) with time-to-live expiry and an atomic claim step |
+| Slow, spreadsheet-driven replenishment | Low-stock detection, an approvable draft purchase order, and a supplier and purchase-order workflow |
+| Cash tied up in slow-moving stock | A rule-based advisor that flags dead stock and suggests markdowns or transfers |
+| Answers locked behind analysts | A chat assistant for stock, value and reorder questions, with Excel, Word and PDF export of answers |
+| Running a distributed system blind | Correlation IDs, Prometheus metrics, SLO alert rules, a Grafana dashboard and runtime log-level control |
 
-**Good fit:** learning and interview showcase, a base for a reservation service, an internal pilot for a single-warehouse business.
-**Not yet a fit:** replacing an ERP/WMS, committing real purchasing money on its forecasts, multi-database or multi-warehouse production use. See [Known Limitations](#-known-limitations).
 
----
+## Features
 
-## 📊 Project status
+**Inventory core**
+- Stock items with an append-only transaction ledger (adjustments, receipts, imports) and bulk or CSV import with row-level error reporting
+- Reservations with an idempotency key, TTL expiry, a background reaper and an ownership check on claim and release
+- Purchase orders and suppliers: create, approve and receive, with a draft generator driven by low-stock data
+- Optimistic and pessimistic concurrency: `SKIP LOCKED` row picking, a Redis-backed admission-gate component (not yet connected, see [limitations](#known-limitations))
 
-**✅ Implemented and working as described · 🟡 Partial or simplified · 📝 Designed or documented, not implemented**
+**Reliability**
+- Transactional outbox: events are written in the same database transaction as the change, relayed to Kafka at least once, and dead-lettered after five failed attempts
+- Cluster-safe scheduled jobs through ShedLock, so several replicas do not process the same rows
+- Flyway-managed schema with validation on startup
 
-| Capability | Status | Notes |
-| :--- | :---: | :--- |
-| Stock items, adjustments, immutable transaction ledger | ✅ | Single warehouse per SKU |
-| Reservations: reserve, claim, release, TTL expiry, idempotency keys | ✅ | PostgreSQL. Limits: 50 units per reservation, 500-unit pool |
-| Purchase orders and suppliers (draft, submit, approve, receive) | ✅ | REST endpoints (`/api/inventory/po`, `/api/inventory/suppliers`) & React UI workspace integration |
-| Product catalog (MongoDB), dynamic attributes | ✅ | GET endpoints are public |
-| RBAC users and roles, BCrypt, JWT Authentication | ✅ | BCrypt hashing and JWT Bearer authentication (`POST /api/auth/login`) |
-| Multi-service dynamic logger management | ✅ | Centralized dynamic log level control across microservices via `/api/admin/multi-loggers` |
-| Web UI frontend (React + Vite) | ✅ | Modern React/TypeScript frontend (`web-ui/`) |
-| Kafka stock events via outbox | ✅ | Transactional outbox guarantees at-least-once delivery (dead-lettered after 5 failed retries) |
-| Redis flash-sale admission gate | 🟡 | Fails open if Redis is unavailable |
-| AI chat: intent classifier + templated answers | ✅ | Offline-capable; 15 intents |
-| AI chat: optional OpenAI / Gemini mode | 🟡 | One prompt with up to 250 records; response parsed and verified with numeric heuristics |
-| AI context for large catalogs | 🟡 | Uses a sample of up to 250 SKUs; portfolio summary is sent |
-| Demand forecasting (`/forecast`) | 🟡 | Linear trend plus weekly factors |
-| "Agentic" tool use | 🟡 | MCP adapter exposes 5 tools |
-| pgvector similarity learning & feedback loop (ADR 0010) | ✅ | Implemented via `user_feedback_vectors` schema and `/api/ai/feedback` active learning loop |
-| Multi-location stock positions, bucketed counters (ADR 0011) | 📝 | Schema and entities exist; ADR status is *Proposed*; UI and AI read single-location data |
-| Support for MySQL, Oracle, SQL Server, DB2 | 📝 | Dialect classes exist, but the reservation query and migrations are PostgreSQL-specific |
-| Observability: metrics, alerts, dashboards, correlation IDs | ✅ | No distributed tracing yet |
-| Packaging: Compose, Podman pod, Helm (HPA, PDB, ingress) | ✅ | |
-| ERP / POS / e-commerce integrations, barcode scanning | 📝 | CSV import only |
+**AI and analytics**
+- Offline-capable intent classifier and templated answers, so the assistant works with no LLM key
+- Optional LLM mode through a provider registry (OpenAI-compatible, Gemini, Anthropic); no model name is hard-coded and an unset model falls back to the offline path
+- Demand forecasting (Holt linear trend with weekly factors, Croston for intermittent demand) and a backtest endpoint
+- MCP tool adapter that exposes five tools to MCP-capable clients
 
----
+**Platform**
+- React and TypeScript web interface with inventory, purchase orders, reservation console, AI workspace and an admin log console
+- Docker Compose, Podman and Helm packaging (HPA, PodDisruptionBudget, ingress, read-only root filesystem)
+- Prometheus metrics, alert rules and a provisioned Grafana dashboard
 
-## 🏛️ Architecture at a glance
-
-Numbers match the interaction table below. Dashed red lines mark paths with known gaps.
+## Architecture
 
 ```mermaid
 flowchart TB
     subgraph CLIENTS["Clients"]
-        UI["Browser UI<br/>index · chat · logging-admin"]
-        OPS["Operators / CI<br/>setup.sh · MigrationSeederTool"]
-        MCPC["MCP clients<br/>Claude Desktop · Cursor"]
+        UI["React web UI"]
+        OPS["Operators and CI<br/>setup.sh, seed scripts"]
+        MCPC["MCP clients<br/>Claude Desktop, Cursor"]
     end
 
     subgraph SERVICES["Services"]
         subgraph INV["inventory-service :8081"]
-            SEC["Security · Correlation ID · input guards"]
+            SEC["Security: JWT, correlation ID, input guards"]
             CTRL["REST controllers"]
-            CORE["InventoryService · ReservationService<br/>PO and dead-stock copilots · SalesHistory"]
-            AIO["AiAgentService<br/>context hydration + fallback"]
-            OUT["Kafka producer · OutboxRelay"]
-            GATE["FlashSaleAdmissionGate"]
+            CORE["Inventory, Reservation and<br/>Purchase-order services"]
+            AIO["AiAgentService<br/>context building and fallback"]
+            OUT["Outbox relay and Kafka producer"]
+            WARM["Warm-up runner"]
         end
-        CAT["catalog-service :8082"]
+        CAT["catalog-service :8082<br/>HTTP Basic for writes"]
         subgraph FC["forecasting-service :8083"]
-            CLS["Intent classifier + entity extraction"]
-            SYN["Template engine · LLM client"]
-            FCT["/forecast"]
-            MCPA["MCP adapter · 5 tools"]
+            CLS["Intent classifier<br/>and entity extraction"]
+            LLM1["LLM provider registry"]
+            FCT["/forecast, /forecast/backtest"]
+            MCPA["MCP adapter, 5 tools"]
         end
     end
 
     subgraph DATA["Data and platform"]
-        PG[("PostgreSQL<br/>via PgBouncer")]
+        PG[("PostgreSQL")]
         MG[("MongoDB")]
         RD[("Redis")]
-        KF[["Kafka + Zookeeper"]]
-        PR["Prometheus + Grafana"]
+        KF[["Kafka and Zookeeper"]]
+        PR["Prometheus and Grafana"]
     end
 
-    LLM["External LLM<br/>OpenAI · Gemini (optional)"]
+    EXT["External LLM<br/>optional"]
 
-    UI -- "1 REST + Basic auth" --> SEC
+    UI -- "REST + JWT" --> SEC
     SEC --> CTRL --> CORE
     CTRL --> AIO
-    CORE -- "2 JPA/JDBC" --> PG
-    GATE -- "3 tokens" --> RD
-    CORE --> GATE
-    AIO -- "4 GET /api/catalog (cached)" --> CAT
-    CAT -- "5" --> MG
-    AIO -- "6 POST /api/ai/agent/chat" --> CLS
-    CLS --> SYN
-    SYN -- "7 optional" --> LLM
-    CORE --> OUT
-    OUT -- "8 events" --> KF
-    PR -. "9 scrape" .-> INV
-    PR -. "9 scrape" .-> CAT
-    MCPC -- "11 stdio / HTTP" --> MCPA
-    MCPA -. "12 no credentials" .-> CTRL
-    AIO -- "13 feedback" --> CLS
-    OPS -- "14 Flyway + seed" --> PG
-    FCT -. "not called by other services" .- CORE
-
-    linkStyle 17 stroke:#c0392b,stroke-dasharray:5 4
-    linkStyle 20 stroke:#c0392b,stroke-dasharray:5 4
+    CORE -- "JPA and JDBC" --> PG
+    CORE -- "outbox rows" --> OUT
+    OUT -- "events" --> KF
+    AIO -- "GET /api/catalog (cached)" --> CAT
+    CAT --> MG
+    AIO -- "POST + X-API-KEY" --> FC
+    FC -- "optional" --> EXT
+    MCPC --> MCPA
+    CORE -. "scheduled locks" .-> PG
+    INV -- "/actuator/prometheus" --> PR
+    CAT -- "/actuator/prometheus" --> PR
+    OPS --> CTRL
+    RD -. "admission gate: not wired" .-> CORE
 ```
 
-| # | From → to | Channel | Notes |
-| :-: | :--- | :--- | :--- |
-| 1 | Browser → inventory-service | REST, JWT / HTTP Basic | Pages are public; APIs need JWT or Basic credentials |
-| 2 | inventory → PostgreSQL | JPA + JDBC via PgBouncer | Ledger, reservations, POs, users, feedback |
-| 3 | inventory → Redis | Token decrement | Flash-sale admission gate |
-| 4 | inventory → catalog | `GET /api/catalog` | TTL cache with fallback so prices do not drop to $0 |
-| 5 | catalog → MongoDB | Spring Data Mongo | Product documents |
-| 6 | inventory → forecasting | `POST /api/ai/agent/chat` | Query + sampled SKUs + catalog; Java fallback if it fails |
-| 7 | forecasting → external LLM | HTTPS, optional | Only when an API key is set |
-| 8 | inventory → Kafka | Outbox relay (and direct send) | Topic `inventory-stock-events` |
-| 9 | Prometheus → services | `/actuator/prometheus` | Grafana reads Prometheus |
-| 11 | MCP clients → forecasting | stdio or `POST /mcp/tools/execute` | No authentication yet |
-| 12 | MCP adapter → inventory | REST | Needs service credentials (known gap) |
-| 13 | inventory → forecasting | `POST /api/ai/feedback` | Also stored in PostgreSQL |
-| 14 | Operators → PostgreSQL | Flyway + seeder jar | Out-of-band schema and seed data |
+### Reservation flow
 
-A standalone interactive version of this diagram, with all modules, is available in the architecture review materials. Deeper detail: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/SYSTEM_CONTAINER_ARCHITECTURE.md](docs/SYSTEM_CONTAINER_ARCHITECTURE.md).
+```mermaid
+sequenceDiagram
+    autonumber
+    participant C as Client
+    participant I as inventory-service
+    participant DB as PostgreSQL
+    participant K as Kafka
 
----
+    C->>I: POST /api/inventory/reservations/reserve (sku, quantity, reservationId)
+    I->>DB: pick free units with FOR UPDATE SKIP LOCKED, mark RESERVED with expiry
+    I-->>C: 201 Created (same reservationId returns the same result)
+    Note over I,DB: reaper frees expired reservations every 15 seconds
+    C->>I: POST /api/inventory/reservations/claim/{id}
+    I->>DB: ownership check, deduct master stock atomically, mark units CLAIMED
+    I->>DB: write outbox row in the same transaction
+    I-->>C: 200 OK
+    I-)K: outbox relay publishes the event (at least once)
+```
 
-## 🚀 Services and ports
+## Technology stack
 
-| Service | Stack | Port | Storage / messaging | Responsibilities |
-| :--- | :--- | :---: | :--- | :--- |
-| **inventory-service** | Java 17/21, Spring Boot 3.4.7, Spring Security | 8081 | PostgreSQL, Redis, Kafka | Stock, reservations, purchase orders, users, AI orchestration, hosts the web UI |
-| **catalog-service** | Java 17/21, Spring Boot 3.4.7 | 8082 | MongoDB | Products, categories, pricing, attributes |
-| **forecasting-service** | Python 3.11, FastAPI, scikit-learn | 8083 | In-memory + joblib model | Intent classification, answer synthesis, optional LLM, `/forecast`, MCP tools |
-| **integration-tests** | JUnit 5, Testcontainers | n/a | H2, Mongo | Cross-service tests |
-| **Platform** | PgBouncer, Prometheus, Grafana, Kafka, Zookeeper | 6432, 9090, 3000, 9092, 2181 | n/a | Pooling, metrics, dashboards, events |
+| Layer | Technology |
+| :--- | :--- |
+| Core services | Java 21, Spring Boot 3.4.7, Spring Security (JWT), Spring Data JPA, Flyway, ShedLock, virtual threads |
+| AI and forecasting | Python 3.11, FastAPI, NumPy, pandas, scikit-learn, optional LLM providers |
+| Web UI | React 19, TypeScript, Vite, Tailwind CSS, TanStack Query and Table, Recharts, Vitest |
+| Data | PostgreSQL, MongoDB (catalog), Redis, Kafka with Zookeeper |
+| Operations | Docker Compose, Podman, Helm, Prometheus, Grafana, Gradle 8.14 |
 
----
+| Service | Port | Role |
+| :--- | :---: | :--- |
+| inventory-service | 8081 | Stock, reservations, purchase orders, auth, AI orchestration, serves the built web UI |
+| catalog-service | 8082 | Product catalog and pricing (MongoDB) |
+| forecasting-service | 8083 | Intent classification, answers, forecasting, MCP adapter |
+| web-ui (dev server) | 5173 | Vite dev server with `/api` proxied to 8081 |
+| Grafana, Prometheus | 3000, 9090 | Dashboards and metrics |
+| PostgreSQL, PgBouncer | 5432, 6432 | Database and connection pooler (inventory-service connects to PostgreSQL directly) |
+| MongoDB, Redis | 27017, 6379 | Catalog store and cache |
+| Kafka, Zookeeper | 9092, 2181 | Event streaming |
 
-## ⚡ Quick start
+## Quick start
 
-Requires Podman or Docker (run containers inside WSL on Windows).
+**Prerequisites:** Docker or Podman with Compose, Python 3, and Git. On Windows, run everything inside WSL, not in PowerShell or CMD. A JDK is only needed if you build outside containers (Java 21).
 
 ```bash
-# Fresh environment: tears down, builds, starts everything, seeds sample data
-./scripts/setup.sh fresh              # PostgreSQL (the supported database)
+git clone <repository-url>
+cd Agentic-inventory
 
-# Day-to-day
-./scripts/setup.sh up postgres        # start existing environment
-./scripts/setup.sh reload all         # rebuild services without touching databases
-./scripts/setup.sh seed               # re-seed sample data
-./scripts/setup.sh destroy            # stop, keep volumes
-./scripts/setup.sh clean              # wipe containers, volumes, images, .env
+# Generates .env with random secrets, builds the images, starts the stack and seeds sample data
+./scripts/setup.sh fresh postgres
 ```
 
-> `fresh mysql | mssql | oracle | db2` exist as options, but only PostgreSQL is currently supported end to end (see [limitations](#-known-limitations)).
+Then open:
 
-### Default accounts (development only)
+| What | URL |
+| :--- | :--- |
+| Web UI | http://localhost:8081/ |
+| Inventory API docs (Swagger) | http://localhost:8081/swagger-ui.html |
+| Catalog API docs | http://localhost:8082/swagger-ui.html |
+| Forecasting API docs | http://localhost:8083/docs |
+| Grafana | http://localhost:3000 |
+| Prometheus | http://localhost:9090 |
 
-| User | Role | Default password |
+### Day-to-day commands
+
+```bash
+./scripts/setup.sh up postgres          # start an existing environment
+./scripts/setup.sh reload all           # rebuild services without touching databases
+./scripts/setup.sh seed                 # re-seed sample data
+./scripts/setup.sh destroy              # stop and remove containers, keep volumes
+./scripts/setup.sh clean                # remove containers, volumes, networks and images (deletes data)
+```
+
+> `fresh` also accepts `mysql`, `mssql`, `oracle` and `db2` profiles, but only PostgreSQL is supported end to end. See [Known limitations](#known-limitations).
+
+### Accounts and secrets
+
+`setup.sh` writes a git-ignored `.env` containing generated values for `APP_JWT_SECRET` and `FORECASTING_API_KEY`. inventory-service refuses to start without a JWT secret of at least 32 bytes, and Compose refuses to start without both values. Never commit `.env`; [`.env.example`](.env.example) is the template.
+
+| User | Role | Default password (development only) |
 | :--- | :--- | :--- |
 | `admin` | `ROLE_ADMIN` | `admin123` |
 | `manager` | `ROLE_MANAGER` | `manager123` |
 | `operator` | `ROLE_ENTRY_OPERATOR` | `operator123` |
 | `viewer` | `ROLE_USER` | `viewer123` |
 
-Override with `APP_SECURITY_DEFAULT_ADMIN_PASSWORD`, `…_MANAGER_PASSWORD`, `…_OPERATOR_PASSWORD`, `…_VIEWER_PASSWORD`. **Change these before exposing the service anywhere.**
+These passwords are public. Set `APP_SECURITY_DEFAULT_ADMIN_PASSWORD`, `..._MANAGER_...`, `..._OPERATOR_...` and `..._VIEWER_PASSWORD` before exposing the system to anyone else. catalog-service has its own HTTP Basic users (`admin`, `manager`) configured through `APP_SECURITY_ADMIN_PASSWORD` and `APP_SECURITY_MANAGER_PASSWORD`.
 
-### Optional: cloud LLM mode
+### Local development without containers for the app
 
-Set `OPENAI_API_KEY` (or `LLM_API_KEY`, with `LLM_MODEL`) or `GEMINI_API_KEY`. Without a key the assistant runs fully offline. With a key, up to 100 inventory records are sent to the provider; make sure that is acceptable for your data.
+```bash
+# 1. Infrastructure only (PostgreSQL, Redis, Kafka, MongoDB, ...)
+./scripts/setup.sh up postgres
 
----
+# 2. inventory-service (needs the generated secret in the environment)
+export APP_JWT_SECRET=$(grep ^APP_JWT_SECRET .env | cut -d= -f2)
+./gradlew :inventory-service:bootRun
 
-## 🌐 Web interfaces
+# 3. Web UI with hot reload, proxied to 8081
+cd web-ui && npm ci && npm run dev          # http://localhost:5173
 
-| Page | URL | What it is |
-| :--- | :--- | :--- |
-| Operations Hub | http://localhost:8081/ | Inventory ledger (add, adjust, delete) and the reservation console |
-| AI Assistant | http://localhost:8081/chat.html | Chat with quick prompts, PO draft and dead-stock copilots, Excel/Word/PDF export |
-| Logger Admin | http://localhost:8081/logging-admin.html | Runtime log levels (admin only) |
-| Inventory API docs | http://localhost:8081/swagger-ui.html | Use the accounts above |
-| Catalog API docs | http://localhost:8082/swagger-ui.html | |
-| Forecasting API docs | http://localhost:8083/docs | |
-| Grafana / Prometheus | http://localhost:3000 / http://localhost:9090 | Dev defaults; change before sharing |
-
-The UI is desktop-first. Chat tables are not yet responsive on phones.
-
----
-
-## 🔄 Key flows
-
-### Reservation (flash-sale safe)
-
-```mermaid
-sequenceDiagram
-    autonumber
-    actor C as Client
-    participant I as inventory-service
-    participant R as Redis
-    participant P as PostgreSQL
-    C->>I: POST /reservations/reserve (sku, qty, idempotency key)
-    I->>R: admission token check
-    I->>P: SELECT available units FOR UPDATE SKIP LOCKED
-    I->>P: mark RESERVED + header PENDING_PAYMENT (TTL)
-    I-->>C: reservationId, expiresAt
-    Note over C,I: payment happens externally
-    C->>I: POST /reservations/claim/{id}
-    I->>P: units CLAIMED, atomic stock decrement, ledger row
-    I-->>C: claimed
-    Note over I,P: a scheduled reaper releases expired reservations
+# 4. Forecasting service
+cd forecasting-service && pip install -r requirements.txt
+uvicorn app.main:app --port 8083 --reload
 ```
 
-### AI chat
+## Using the system
 
-1. The UI posts the question to inventory-service.
-2. Java loads a SQL sample or summary plus the catalog cache.
-3. forecasting-service classifies intent (keyword rules first, then the trained model) and extracts SKU, warehouse, category.
-4. With an API key the LLM answers; otherwise the template engine does.
-5. Answer and risk level return; the UI renders markdown tables and offers exports.
+### Web interface
 
----
+After signing in, the interface offers a dashboard with stock KPIs, a stock operations table, purchase orders, a reservation console, an AI workspace (chat with Excel, Word and PDF export), and, for administrators, a runtime log-level console that spans all three services. Source is in [`web-ui/`](web-ui); the production build is written to `inventory-service/src/main/resources/static/` and served by inventory-service. Rebuild and commit it together with any UI change:
 
-## ⚠️ Known limitations
+```bash
+cd web-ui && npm ci && npm run build
+```
 
-Stated plainly so you can plan around them.
+### API quick tour
 
-- **PostgreSQL only in practice.** Reservation locking SQL and the first migration use PostgreSQL syntax.
-- **Forecasts are simple.** Linear trend with weekly factors, no accuracy tracking. Treat them as indicative, not as purchasing authority.
-- **PO copilot is rule-based.** It uses a 30-day sales sum and a fixed 7-day lead time; it ignores supplier terms, minimum order quantities, and open orders.
-- **"Sales" are inferred from negative stock movements**, so damage or transfers can look like demand.
-- **Valuation uses catalog price**, not cost layers, so it is not accounting-grade.
-- **AI answers over large catalogs use a sample** (up to 250 SKUs). In LLM mode, numbers in the reply are not verified against the data.
-- **Events can be duplicated** (direct send plus outbox relay), and nothing downstream consumes them yet.
-- **Single warehouse per SKU** in the UI and AI layers.
-- **Operational weight.** The full stack (PostgreSQL, PgBouncer, MongoDB, Redis, Kafka, Zookeeper, Prometheus, Grafana) is heavy for a small deployment.
-- **No load-test results are published.** Throughput figures in the ADRs are design estimates.
+```bash
+# 1. Sign in and keep the token
+TOKEN=$(curl -s -X POST http://localhost:8081/api/auth/login \
+  -H 'Content-Type: application/json' \
+  -d '{"username":"admin","password":"admin123"}' | python3 -c 'import sys,json; print(json.load(sys.stdin)["accessToken"])')
 
----
+# 2. List stock (paged: ?page=0&size=50) and read the portfolio summary
+curl -s -H "Authorization: Bearer $TOKEN" 'http://localhost:8081/api/inventory?page=0&size=10'
+curl -s -H "Authorization: Bearer $TOKEN" http://localhost:8081/api/inventory/summary
 
-## 🔐 Before you go to production
+# 3. Reserve two units, then claim the reservation
+curl -s -X POST http://localhost:8081/api/inventory/reservations/reserve \
+  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"sku":"LAPTOP-PRO-15","quantity":2,"reservationId":"demo-0001","ttlSeconds":300}'
+curl -s -X POST -H "Authorization: Bearer $TOKEN" \
+  http://localhost:8081/api/inventory/reservations/claim/demo-0001
 
-- [ ] Replace seeded passwords and set `SPRING_JPA_HIBERNATE_DDL_AUTO=validate` so Flyway owns the schema
-- [ ] Restrict reservation **claim/release** to a trusted payment callback or the reservation owner; today reservation claim/release enforces ownership in `InventoryReservationService.java` unless the caller has `ROLE_ADMIN` or `ROLE_MANAGER`
-- [ ] Put authentication or network policy in front of forecasting-service (it exposes logger admin and MCP endpoints) and give the MCP adapter service credentials
-- [ ] Move to OIDC/SSO instead of HTTP Basic; add per-user audit logging
-- [ ] Use a secrets manager; remove defaults from Compose, Helm values, and Grafana
-- [ ] Decide your LLM data policy before setting an API key
-- [ ] Run your own load test against reservations and record the results
-- [ ] Do not commit or distribute `.env` files or the `bin/migration-seeder-tool.jar` build artifact (`bin/migration-seeder-tool.jar` is a build artifact compiled from `MigrationSeederTool.java` and must be built locally via `./gradlew :inventory-service:bootJar`, not distributed)
+# 4. Ask the assistant (works offline; uses an LLM only if one is configured)
+curl -s -X POST http://localhost:8081/api/ai/query \
+  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"query":"Which items are low in stock?"}'
+```
 
----
+## API overview
 
-## 🗺️ Roadmap
+Full, current documentation is served as OpenAPI at the Swagger URLs above. Summary:
 
-| Phase | Focus | Highlights |
-| :--- | :--- | :--- |
-| **0** | Truthful docs | Align ADRs 0008, 0010, and the database-support claims with the code |
-| **1** | Trust and security | Reservation authorization, credentials hygiene, single-path outbox with row locking, authenticated MCP |
-| **2** | Grounded assistant | LLM tool-calling over live queries instead of sampled context; show data scope and tool calls in answers; evaluation set |
-| **3** | Real forecasting | Backtested models, wire `/forecast` into the PO copilot, per-supplier lead time, MOQ, open-PO netting |
-| **4** | Business breadth | Multi-location positions end to end, cost layers, cycle counts, returns, e-commerce/POS connector, mobile and scanner workflow |
+<details>
+<summary><strong>inventory-service</strong> (<code>:8081</code>, JWT bearer, role-based)</summary>
 
----
-
-## 📖 Documentation
-
-| Document | Purpose |
+| Area | Endpoints |
 | :--- | :--- |
-| [Architecture and engineering guide](docs/ARCHITECTURE.md) | Bounded contexts, SOLID layout, sequences |
-| [System container architecture](docs/SYSTEM_CONTAINER_ARCHITECTURE.md) | Containers, scaling, flows |
-| [AI agent architecture](docs/AI_AGENT_ARCHITECTURE.md) | Pipeline, intents, MCP tools |
-| [AI training report](docs/AI_AGENT_INVESTIGATION_AND_TRAINING.md) | Dataset and classifier training |
-| [Database and messaging](docs/DATABASE_AND_MESSAGING.md) | Schemas, Kafka events |
-| [Architecture decision records](docs/adr/README.md) | Why each major choice was made |
-| [Helm deployment](docs/HELM_DEPLOYMENT.md) · [Podman guide](docs/PODMAN_MIGRATION.md) | Deployment |
-| [Testing and DevOps](docs/TESTING_AND_DEVOPS.md) | Test strategy, CI |
+| Authentication | `POST /api/auth/login`, `GET /api/auth/me` |
+| Inventory | `GET /api/inventory` (paged), `GET /api/inventory/summary`, `GET /api/inventory/{sku}`, `POST /api/inventory`, `POST /api/inventory/bulk`, `DELETE /api/inventory/{sku}`, `POST /api/inventory/{sku}/adjust`, `GET /api/inventory/{sku}/transactions`, `GET /api/inventory/{sku}/locations` |
+| Import | `POST /api/inventory/import/csv` (text body), `POST /api/inventory/import/file` (multipart) |
+| Reservations | `POST /api/inventory/reservations/reserve`, `.../claim/{id}`, `.../release/{id}`, `GET .../active`, `GET .../pool/{sku}`, `POST .../simulate-flash-sale` |
+| Purchase orders | `GET/POST /api/inventory/po`, `GET /api/inventory/po/{orderNumber}`, `POST .../approve`, `POST .../receive`, `GET/POST /api/inventory/suppliers` |
+| AI | `POST /api/ai/query` (aliases `/api/ai/agent/chat`, `/api/ai/inventory-assistant`), `POST /api/ai/feedback` |
+| Administration | `/api/admin/users`, `/api/admin/roles`, `/api/admin/config`, `/api/admin/multi-loggers` |
+
+</details>
+
+<details>
+<summary><strong>catalog-service</strong> (<code>:8082</code>)</summary>
+
+`GET /api/catalog`, `GET /api/catalog/{id}`, `GET /api/catalog/sku/{sku}` are public. `POST`, `PUT`, `DELETE` and `POST /bulk` require HTTP Basic with an admin or manager account.
+
+</details>
+
+<details>
+<summary><strong>forecasting-service</strong> (<code>:8083</code>, <code>X-API-KEY</code> header)</summary>
+
+`POST /forecast`, `POST /forecast/backtest`, `POST /api/ai/inventory-assistant` (alias `/api/ai/agent/chat`), `POST /api/ai/feedback`, `POST /mcp/tools/execute`, `GET /mcp/info`, `POST /admin/llm`, `GET/POST /api/admin/loggers`. `GET /health` is open for probes.
+
+</details>
+
+## Configuration
+
+Settings come from environment variables. [`.env.example`](.env.example) lists all of them; the most important are:
+
+| Variable | Purpose | Notes |
+| :--- | :--- | :--- |
+| `APP_JWT_SECRET` | Signs JWTs | Required, 32 bytes or more. Generate with `openssl rand -base64 48` |
+| `FORECASTING_API_KEY` | Shared secret between inventory and forecasting services | Required in Compose and Helm |
+| `ALLOW_INSECURE_DEV` | Lets forecasting-service run without a key | Keep `false` |
+| `APP_SECURITY_DEFAULT_*_PASSWORD` | Passwords of the seeded users | Defaults are public |
+| `ALLOWED_ORIGINS` | CORS origin allow-list for browsers | Comma-separated |
+| `SPRING_DATASOURCE_*`, `DB_*` | Database connection | PostgreSQL |
+| `LLM_PROVIDER`, `LLM_MODEL`, `OPENAI_API_KEY`, `GEMINI_API_KEY` | Optional LLM mode | `LLM_PROVIDER=none` keeps everything offline |
+| `APPCDS_MODE`, `APP_WARMUP_*` | Startup optimisation switches | See [Startup performance](#startup-performance) |
+| `VITE_DEMO_MODE` | Shows demo sign-in shortcuts in a UI build | Never enable for real use |
+
+The JWT lifetime is the `app.jwt.expiration-ms` property (24 hours by default).
+
+## Observability
+
+- **Metrics:** each Java service exposes `/actuator/prometheus`; Prometheus scrapes them and loads the alert rules in [`infra/prometheus/alerts.yml`](infra/prometheus/alerts.yml). HTTP latency histograms are enabled, so P50, P95 and P99 panels work.
+- **Dashboard:** Grafana provisions the data source and the dashboard `Smart Inventory - Operations` (traffic, errors, latency, database pool, JVM, reservations, outbox).
+- **Tracing aids:** every request carries a correlation ID through logs and downstream calls. Distributed tracing is not yet implemented.
+- **Log levels at runtime:** the admin log console changes levels across inventory, catalog and forecasting services without a restart.
+
+Fill the dashboards with traffic from the running stack:
+
+```bash
+python scripts/generate_grafana_load.py
+```
+
+The generator signs in with the four development passwords above, so it works only while those are unchanged.
+
+## Security
+
+| Area | Current behavior |
+| :--- | :--- |
+| Authentication | inventory-service: JWT bearer tokens. catalog-service: HTTP Basic with two in-memory users. forecasting-service: `X-API-KEY` header |
+| Authorization | Roles `ADMIN`, `MANAGER`, `ENTRY_OPERATOR`, `USER`; URL rules plus method-level checks; reservation claim and release verify ownership |
+| Secrets | No built-in signing key. Services refuse to start without one. `.env` is git-ignored; secrets are generated by `setup.sh` |
+| Passwords | BCrypt; minimum length enforced on user creation; the last enabled admin cannot be demoted or disabled |
+| Browser | Markdown in chat is sanitised with DOMPurify; CORS uses an explicit allow-list |
+| Containers | Runtime image runs as a non-root user (UID 10001) with root-owned, read-only application files; Helm sets a read-only root filesystem |
+| Input | Page size is clamped, bulk and CSV imports are size-limited, forecasting inputs have bounds |
+| Logging | User query text is logged by length only at INFO level |
+
+**Known security gaps** (tracked, see [Known limitations](#known-limitations)): there is no login throttling, no Content-Security-Policy or HSTS headers, the JWT is stored in browser `localStorage`, published container ports bind to all interfaces in the development Compose file, and the seeded users have public default passwords unless you override them.
+
+**Reporting a vulnerability:** please contact the maintainer privately rather than opening a public issue, and include reproduction steps.
+
+## Startup performance
+
+Two startup optimisations exist for inventory-service:
+
+- **Warm-up runner:** before the node reports ready, it exercises reservation paths inside a transaction that is always rolled back, writes no outbox rows or events and skips business metrics. Switch: `APP_WARMUP_ENABLED`.
+- **AppCDS image:** the Dockerfile trains a class-data-sharing archive at build time, bakes it read-only into the image and starts the JVM with it. Switch: `APPCDS_MODE=baked|off`.
+
+The benchmark harness ([`scripts/coldstart_bench.sh`](scripts/coldstart_bench.sh), [`scripts/coldstart_report.py`](scripts/coldstart_report.py)) measures time to ready, time to first reservation, early latency, classes loaded and memory. **Measured gains are not yet established:** the committed baseline predates the current image, and the AppCDS archive is built from the unextracted Spring Boot jar. Treat any figure in the docs as provisional until the harness output (CSV) is attached to a run. See [`docs/perf`](docs/perf) and [ADR 0012](docs/adr/0012-startup-optimization-appcds-and-warmup.md).
+
+## Testing
+
+```bash
+./gradlew :inventory-service:test :catalog-service:test     # Java unit and integration tests
+./gradlew build                                             # full build, including integration-tests
+(cd forecasting-service && python -m pytest app -q)         # Python tests
+(cd web-ui && npm ci && npm test && npm run build)         # UI tests and production build
+python scripts/test_live_environment.py                     # end-to-end API checks against a running stack
+```
+
+Continuous integration (`.github/workflows/ci.yml`) builds and tests the Java, Python and web UI parts on every push. See [`docs/TESTING_AND_DEVOPS.md`](docs/TESTING_AND_DEVOPS.md).
+
+## Deployment
+
+| Target | How |
+| :--- | :--- |
+| Docker Compose | `./scripts/setup.sh fresh postgres` (development profile, see [Quick start](#quick-start)) |
+| Podman | Same script; see [`docs/PODMAN_MIGRATION.md`](docs/PODMAN_MIGRATION.md) |
+| Kubernetes | Helm chart in [`infra/helm/smart-inventory`](infra/helm/smart-inventory) with HPA, PodDisruptionBudget, ingress and a startup, readiness and liveness probe set. See [`docs/HELM_DEPLOYMENT.md`](docs/HELM_DEPLOYMENT.md) |
+
+The chart requires `security.jwtSecret` and `security.forecastingApiKey` at install time (`helm install ... --set security.jwtSecret=$(openssl rand -base64 48)`), and has no defaults for them.
+
+**Before production**, work through this checklist:
+
+- [ ] Replace every secret and the default user passwords; run with `SPRING_PROFILES_ACTIVE=prod`
+- [ ] Add authentication to MongoDB and Redis and do not publish their ports
+- [ ] Add login throttling and security headers, then enforce the Content-Security-Policy
+- [ ] Decide how reservation claims tie to payment, and test the reservation path under your own load
+- [ ] Pin container image digests and review the Kafka and MongoDB versions for support status
+- [ ] Decide your LLM data policy before setting an API key
+- [ ] Move to OIDC or another single sign-on and an httpOnly cookie or refresh-token flow
+
+## Project structure
+
+```text
+.
+|-- inventory-service/      Java: stock, reservations, purchase orders, auth, AI orchestration
+|-- catalog-service/        Java: product catalog (MongoDB)
+|-- forecasting-service/    Python: intent agent, forecasting, MCP adapter, LLM providers, evals
+|-- web-ui/                 React + TypeScript source (built output goes to inventory-service/static)
+|-- integration-tests/      Cross-module integration tests
+|-- infra/                  Compose files, Podman, Helm chart, Prometheus rules, Grafana provisioning
+|-- scripts/                setup.sh, seed and load scripts, benchmark harness, AppCDS helpers
+|-- config/                 Migration seeder configuration
+|-- samples/                CSV import template
+|-- docs/                   Architecture, ADRs, runbooks, performance notes, brand assets
+|-- gradle/ gradlew         Gradle wrapper and version catalog
+`-- .env.example            Environment template (copy to .env)
+```
+
+## Project status
+
+Legend: **Implemented** (works as described), **Partial** (works with stated limits), **Planned** (designed or partly scaffolded, not working end to end).
+
+| Capability | Status | Notes |
+| :--- | :---: | :--- |
+| Stock items, adjustments, append-only ledger | Implemented | Single warehouse per SKU |
+| Reservations: reserve, claim, release, expiry, idempotency | Implemented | PostgreSQL only; 50 units per reservation, 500-unit pool per SKU |
+| Purchase orders and suppliers | Implemented | Create, approve, receive; React workspace |
+| Product catalog (MongoDB) | Implemented | `GET` endpoints are public by design |
+| Authentication and roles | Partial | JWT in inventory-service, HTTP Basic in catalog-service; no login throttling or SSO |
+| Transactional outbox and Kafka events | Implemented | At least once; dead-lettered after five attempts; the only consumer logs events |
+| Cluster-safe scheduled jobs (ShedLock) | Implemented | Reaper, outbox relay and cleanup jobs |
+| Redis flash-sale admission gate | Planned | Component and tests exist; nothing calls it yet |
+| AI chat, offline intent classifier | Implemented | Works without any LLM |
+| AI chat, LLM mode | Partial | OpenAI-compatible, Gemini and Anthropic adapters; answers are checked with numeric heuristics only; context is a sample of up to 250 SKUs plus a portfolio summary |
+| Demand forecasting and backtest | Partial | Holt linear trend with weekly factors, Croston for intermittent demand; no seasonal model fitting |
+| MCP adapter | Partial | Five tools; not yet used by the chat path |
+| Feedback capture for active learning | Partial | Feedback is stored; similarity retrieval (ADR 0010) is not implemented |
+| Multi-location stock positions (ADR 0011) | Planned | Schema and entities exist; UI and AI read single-location data |
+| MySQL, Oracle, SQL Server, DB2 | Planned | Dialect classes exist; the reservation query and migrations are PostgreSQL-specific |
+| Observability: metrics, alerts, dashboard, correlation IDs | Implemented | No distributed tracing |
+| Packaging: Compose, Podman, Helm | Implemented | |
+| Startup optimisation: warm-up and AppCDS image | Partial | Built and switchable; gains not yet independently measured |
+| ERP, POS and e-commerce integrations, barcode scanning | Planned | CSV import only |
+
+## Known limitations
+
+- **PostgreSQL only.** The reservation query and the Flyway migrations are PostgreSQL-specific, whatever the dialect classes suggest.
+- **Reservations and master stock can drift.** The reservation pool is filled from master stock when needed; a stock reduction by adjustment or import after the pool was filled can let a reservation succeed and its claim fail later. The claim step is not tied to a payment event.
+- **CSV import overwrites quantities.** It does not update the reservation pool, and its ledger rows record the imported quantity rather than the difference from the previous quantity.
+- **Event consumers.** Nothing consumes the Kafka events yet apart from a logging listener.
+- **Forecasts are indicative.** There is no seasonal model fitting and the AI answer check is a numeric heuristic, so do not commit purchasing money on these numbers.
+- **Security gaps.** No login throttling, no CSP or HSTS headers, token in `localStorage`, dev Compose ports bind to all interfaces, public default user passwords, and a known set of third-party dependency updates (the spreadsheet export library) is pending.
+- **Web UI.** Desktop-first; the stock table shows at most the first 100 rows; the dashboard valuation is unavailable because prices live in the catalog and are not joined into stock data.
+- **Third-party LLMs.** In LLM mode, inventory context is sent to the provider you configure. Decide your data policy first.
+
+## Roadmap
+
+| Phase | Focus |
+| :--- | :--- |
+| Hardening | Login throttling, security headers, loopback-bound dev ports, authenticated MongoDB and Redis, pinned image digests |
+| Correctness | Reservation and master-stock reconciliation, ledger deltas for imports, a stock transaction type whitelist |
+| Startup | Extracted-jar AppCDS build with a measured shared-class gate, reproducible benchmark CSVs |
+| Data model | Multi-location stock positions and bucketed counters for hot SKUs (ADR 0011) |
+| Integrations | Inbound ERP and POS webhooks with signature validation and idempotency |
+| Intelligence | Similarity-based feedback retrieval (ADR 0010), seasonal forecasting, wiring the MCP tools into the chat path |
+
+## Documentation
+
+| Document | Contents |
+| :--- | :--- |
+| [Architecture](docs/ARCHITECTURE.md) | Components, data flow and design notes |
+| [System containers](docs/SYSTEM_CONTAINER_ARCHITECTURE.md) | Container and network view |
+| [AI agent architecture](docs/AI_AGENT_ARCHITECTURE.md) | Chat pipeline, intents, fallbacks |
+| [AI agent investigation and training](docs/AI_AGENT_INVESTIGATION_AND_TRAINING.md) | Classifier data and evaluation |
+| [Database and messaging](docs/DATABASE_AND_MESSAGING.md) | Schema, outbox and Kafka |
+| [Testing and DevOps](docs/TESTING_AND_DEVOPS.md) | Test strategy and CI |
+| [Helm deployment](docs/HELM_DEPLOYMENT.md) | Kubernetes install guide |
+| [Podman migration](docs/PODMAN_MIGRATION.md) | Running without Docker |
+| [Architecture decision records](docs/adr/README.md) | Index of ADR 0001 onward, with status |
+| [Runbooks](docs/runbooks) and [performance notes](docs/perf) | Operations and startup measurements |
 | [Brand guidelines](docs/BRAND_GUIDELINES.md) | Logos and palette |
 
-> Some documents describe intended design. Where a document and this README disagree on status, **trust the [Project Status](#-project-status) table**, and see ADR status fields (for example ADR 0011 is *Proposed*).
+## Contributing
 
----
+Contributions are welcome. Please:
 
-## 🤝 Contributing
+1. Open an issue first for anything larger than a small fix, and for anything that changes the API, the database schema, or authentication behavior.
+2. Run everything in WSL on Windows (containers, Gradle, npm, Python), not in native PowerShell or CMD.
+3. Keep one logical change per commit. Write commit titles as plain, imperative sentences with **no** type prefixes (`feat:`, `fix:` and similar), for example `Add owner filter to active reservations`.
+4. Add or update tests with every behavior change, and run the commands in [Testing](#testing) before opening a pull request.
+5. Never commit secrets, `.env` files or build output. Flyway migrations are immutable: add a new version instead of editing an old one.
+6. If you change `web-ui/src`, rebuild and commit the bundle in `inventory-service/src/main/resources/static/`.
+7. Update the documentation and the [status table](#project-status) in the same pull request. Do not describe unfinished work as done.
 
-Issues and pull requests are welcome. Good first contributions: mobile-responsive chat tables, reservation authorization, outbox cleanup, and wiring `/forecast` into the PO copilot. Commit messages use plain imperative titles without type prefixes (see `.antigravity/rules.md`).
+Significant design choices are recorded as ADRs in [`docs/adr`](docs/adr).
 
----
+## License
 
-## 📜 License
-
-Copyright (c) 2026 Vivek Umrao. Licensed under the [Apache License, Version 2.0](LICENSE). The software is provided "AS IS", without warranties or conditions of any kind.
+Licensed under the [Apache License, Version 2.0](LICENSE). Copyright (c) 2026 Vivek Umrao.

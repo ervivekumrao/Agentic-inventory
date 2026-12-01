@@ -18,14 +18,14 @@ set -euo pipefail
 DEST_PATH=${1:-"/app/cds/app.jsa"}
 
 if [ ! -f "${DEST_PATH}" ]; then
-  echo "❌ AppCDS archive missing at ${DEST_PATH}."
+  echo "AppCDS archive missing at ${DEST_PATH}."
   exit 1
 fi
 
 SIZE=$(wc -c < "${DEST_PATH}" | tr -d ' ')
 if [ "${SIZE}" -lt 1048576 ]; then
-  echo "❌ AppCDS archive at ${DEST_PATH} is invalid (${SIZE} bytes)."
+  echo "AppCDS archive at ${DEST_PATH} is invalid (${SIZE} bytes)."
   exit 1
 fi
 
-echo "✅ AppCDS archive is verified and available at ${DEST_PATH} (${SIZE} bytes)."
+echo "AppCDS archive is verified and available at ${DEST_PATH} (${SIZE} bytes)."

@@ -21,6 +21,11 @@ metadata:
     app.kubernetes.io/instance: {{ .Release.Name }}
 spec:
   replicas: {{ .Values.forecastingService.replicaCount }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
   selector:
     matchLabels:
       app.kubernetes.io/name: forecasting-service
@@ -31,6 +36,7 @@ spec:
         app.kubernetes.io/name: forecasting-service
         app.kubernetes.io/instance: {{ .Release.Name }}
     spec:
+      terminationGracePeriodSeconds: 30
       securityContext:
         runAsNonRoot: true
         runAsUser: 10001
@@ -53,6 +59,11 @@ spec:
               value: {{ .Values.forecastingService.env.inventoryServiceUrl | quote }}
             - name: CATALOG_SERVICE_URL
               value: {{ .Values.forecastingService.env.catalogServiceUrl | quote }}
+            - name: FORECASTING_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "smart-inventory.fullname" . }}-secrets
+                  key: FORECASTING_API_KEY
           resources:
             {{- toYaml .Values.forecastingService.resources | nindent 12 }}
           livenessProbe:

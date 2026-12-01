@@ -73,10 +73,11 @@ jobs:
       - name: Validate AppCDS Snapshot Verification Scripts
         run: |
           chmod +x scripts/cds/*.sh
-          ./scripts/cds/publish.sh inventory-service build/cds-snapshot /tmp/cds || true
+          mkdir -p build/cds-snapshot
+          touch build/cds-snapshot/app.jsa
+          ./scripts/cds/publish.sh inventory-service build/cds-snapshot /tmp/cds
 
       - name: Scan Repository for Hardcoded Secrets
         uses: gitleaks/gitleaks-action@v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        continue-on-error: true

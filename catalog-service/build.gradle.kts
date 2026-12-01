@@ -46,3 +46,7 @@ dependencies {
     testImplementation(libs.spring.boot.starter.test)
     testImplementation(libs.spring.security.test)
 }
+
+tasks.named<Jar>("jar") {
+    enabled = false
+}

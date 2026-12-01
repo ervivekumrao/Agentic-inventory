@@ -18,7 +18,10 @@ package com.smartinventory.inventory.controller;
 
 import com.smartinventory.inventory.dto.AuthRequest;
 import com.smartinventory.inventory.dto.AuthResponse;
+import com.smartinventory.inventory.exception.RateLimitExceededException;
+import com.smartinventory.inventory.security.LoginRateLimiterService;
 import com.smartinventory.inventory.security.jwt.JwtTokenProvider;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
@@ -45,35 +48,66 @@ public class AuthController {
 
     private final AuthenticationManager authenticationManager;
     private final JwtTokenProvider tokenProvider;
+    private final LoginRateLimiterService rateLimiterService;
 
     @Autowired
-    public AuthController(AuthenticationManager authenticationManager, JwtTokenProvider tokenProvider) {
+    public AuthController(
+            AuthenticationManager authenticationManager,
+            JwtTokenProvider tokenProvider,
+            LoginRateLimiterService rateLimiterService) {
         this.authenticationManager = authenticationManager;
         this.tokenProvider = tokenProvider;
+        this.rateLimiterService = rateLimiterService;
+    }
+
+    public AuthController(AuthenticationManager authenticationManager, JwtTokenProvider tokenProvider) {
+        this(authenticationManager, tokenProvider, new LoginRateLimiterService());
     }
 
     @PostMapping("/login")
+    public ResponseEntity<AuthResponse> authenticateUser(
+            @Valid @RequestBody AuthRequest loginRequest,
+            HttpServletRequest request) {
+
+        String clientIp = (request != null && request.getRemoteAddr() != null) ? request.getRemoteAddr() : "127.0.0.1";
+        String username = (loginRequest != null && loginRequest.getUsername() != null) ? loginRequest.getUsername().trim().toLowerCase() : "";
+        String rateLimitKey = clientIp + ":" + username;
+
+        if (rateLimiterService.isBlocked(rateLimitKey)) {
+            throw new RateLimitExceededException("Too many failed login attempts. Account temporarily locked out.");
+        }
+
+        try {
+            Authentication authentication = authenticationManager.authenticate(
+                    new UsernamePasswordAuthenticationToken(
+                            loginRequest.getUsername(),
+                            loginRequest.getPassword()
+                    )
+            );
+
+            rateLimiterService.resetAttempts(rateLimitKey);
+
+            SecurityContextHolder.getContext().setAuthentication(authentication);
+            String jwt = tokenProvider.generateToken(authentication);
+
+            List<String> roles = authentication.getAuthorities().stream()
+                    .map(GrantedAuthority::getAuthority)
+                    .collect(Collectors.toList());
+
+            return ResponseEntity.ok(new AuthResponse(
+                    jwt,
+                    tokenProvider.getJwtExpirationInMs(),
+                    authentication.getName(),
+                    roles
+            ));
+        } catch (org.springframework.security.core.AuthenticationException e) {
+            rateLimiterService.recordFailedAttempt(rateLimitKey);
+            throw e;
+        }
+    }
+
     public ResponseEntity<AuthResponse> authenticateUser(@Valid @RequestBody AuthRequest loginRequest) {
-        Authentication authentication = authenticationManager.authenticate(
-                new UsernamePasswordAuthenticationToken(
-                        loginRequest.getUsername(),
-                        loginRequest.getPassword()
-                )
-        );
-
-        SecurityContextHolder.getContext().setAuthentication(authentication);
-        String jwt = tokenProvider.generateToken(authentication);
-
-        List<String> roles = authentication.getAuthorities().stream()
-                .map(GrantedAuthority::getAuthority)
-                .collect(Collectors.toList());
-
-        return ResponseEntity.ok(new AuthResponse(
-                jwt,
-                tokenProvider.getJwtExpirationInMs(),
-                authentication.getName(),
-                roles
-        ));
+        return authenticateUser(loginRequest, null);
     }
 
     @GetMapping("/me")

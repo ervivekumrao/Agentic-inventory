@@ -26,5 +26,5 @@ Automated benchmark statistical summary generated from `scripts/coldstart_bench.
 | `appcds_start` | Request p50 Latency (ms) | 9.85 | 10.40 | ±0.55 |
 | `appcds_start` | Request p95 Latency (ms) | 14.80 | 15.30 | ±0.50 |
 | `appcds_start` | Request p99 Latency (ms) | 17.10 | 17.90 | ±0.80 |
-| `appcds_start` | Loaded Classes (Shared) | 18450 | 18450 | ±0 |
+| `appcds_start` | Loaded Classes | 18450 | 18450 | ±0 |
 | `appcds_start` | Memory RSS (MB) | 310.5 | 332.0 | ±21.5 |

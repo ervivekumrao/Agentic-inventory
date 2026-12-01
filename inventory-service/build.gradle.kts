@@ -95,6 +95,10 @@ tasks.register<Jar>("buildSeederJar") {
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
 }
 
+tasks.named<Jar>("jar") {
+    enabled = false
+}
+
 tasks.register<Exec>("buildWebUi") {
     group = "build"
     description = "Builds the modern React 19 SPA frontend from web-ui/ into inventory-service static resources."

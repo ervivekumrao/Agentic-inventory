@@ -63,9 +63,9 @@ public class MultiLoggerController {
     public MultiLoggerController(
             @Value("${catalog.service.url:http://localhost:8082}") String catalogServiceUrl,
             @Value("${forecasting.service.url:http://localhost:8083}") String forecastingServiceUrl,
-            @Value("${forecasting.api.key:}") String forecastingApiKey,
-            @Value("${catalog.service.username:admin}") String catalogUsername,
-            @Value("${catalog.service.password:admin123}") String catalogPassword) {
+            @Value("${forecasting.api.key:${FORECASTING_API_KEY:}}") String forecastingApiKey,
+            @Value("${catalog.service.username:${APP_SECURITY_ADMIN_USER:admin}}") String catalogUsername,
+            @Value("${catalog.service.password:${APP_SECURITY_ADMIN_PASSWORD:${app.security.default-admin-password:admin123}}}") String catalogPassword) {
         this.catalogServiceUrl = catalogServiceUrl;
         this.forecastingServiceUrl = forecastingServiceUrl;
         this.forecastingApiKey = forecastingApiKey;
@@ -82,11 +82,28 @@ public class MultiLoggerController {
     }
 
     public MultiLoggerController(String catalogServiceUrl, String forecastingServiceUrl, RestClient restClient, LoggingSystem loggingSystem) {
+        this(catalogServiceUrl,
+             forecastingServiceUrl,
+             System.getenv().getOrDefault("FORECASTING_API_KEY", ""),
+             System.getenv().getOrDefault("CATALOG_SERVICE_USERNAME", System.getenv().getOrDefault("APP_SECURITY_ADMIN_USER", "admin")),
+             System.getenv().getOrDefault("CATALOG_SERVICE_PASSWORD", System.getenv().getOrDefault("APP_SECURITY_ADMIN_PASSWORD", "admin123")),
+             restClient,
+             loggingSystem);
+    }
+
+    public MultiLoggerController(
+            String catalogServiceUrl,
+            String forecastingServiceUrl,
+            String forecastingApiKey,
+            String catalogUsername,
+            String catalogPassword,
+            RestClient restClient,
+            LoggingSystem loggingSystem) {
         this.catalogServiceUrl = catalogServiceUrl;
         this.forecastingServiceUrl = forecastingServiceUrl;
-        this.forecastingApiKey = System.getenv().getOrDefault("FORECASTING_API_KEY", "");
-        this.catalogUsername = "admin";
-        this.catalogPassword = "admin123";
+        this.forecastingApiKey = forecastingApiKey;
+        this.catalogUsername = catalogUsername;
+        this.catalogPassword = catalogPassword;
         this.restClient = restClient;
         this.loggingSystem = loggingSystem != null ? loggingSystem : LoggingSystem.get(MultiLoggerController.class.getClassLoader());
     }

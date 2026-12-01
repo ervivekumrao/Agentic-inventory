@@ -43,6 +43,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -107,17 +108,15 @@ public class InventoryController {
         long outOfStockCount = summary != null && summary.getOutOfStockCount() != null ? summary.getOutOfStockCount() : 0L;
         long overstockedCount = summary != null && summary.getOverstockedCount() != null ? summary.getOverstockedCount() : 0L;
 
-        double totalValuation = 0.0;
+        Map<String, Object> responseMap = new HashMap<>();
+        responseMap.put("totalSkus", totalSkus);
+        responseMap.put("totalQuantity", totalQuantity);
+        responseMap.put("lowStockCount", lowStockCount);
+        responseMap.put("outOfStockCount", outOfStockCount);
+        responseMap.put("overstockedCount", overstockedCount);
+        responseMap.put("warehouseBreakdown", warehouseSummary != null ? warehouseSummary : List.of());
 
-        return ResponseEntity.ok(Map.of(
-                "totalSkus", totalSkus,
-                "totalQuantity", totalQuantity,
-                "lowStockCount", lowStockCount,
-                "outOfStockCount", outOfStockCount,
-                "overstockedCount", overstockedCount,
-                "totalValuation", totalValuation,
-                "warehouseBreakdown", warehouseSummary != null ? warehouseSummary : List.of()
-        ));
+        return ResponseEntity.ok(responseMap);
     }
 
     @GetMapping("/{sku}")

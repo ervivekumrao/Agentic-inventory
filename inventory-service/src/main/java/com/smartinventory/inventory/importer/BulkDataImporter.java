@@ -29,10 +29,14 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
+import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 /**
  * Technology-agnostic, high-performance bulk data importer utilizing connection pooling
@@ -98,6 +102,8 @@ public class BulkDataImporter {
             String dbProductName = connection.getMetaData().getDatabaseProductName();
             log.info("🚀 Connection pool link acquired for bulk import. Target Database: {}, Total Records: {}", dbProductName, items.size());
 
+            Map<String, Integer> existingQuantities = fetchExistingQuantities(connection, items);
+
             String sql = buildUpsertSql(dbProductName);
             String txSql = "INSERT INTO stock_transactions (sku, quantity_change, transaction_type, reference_id, timestamp) VALUES (?, ?, 'IMPORT', 'CSV_IMPORT', CURRENT_TIMESTAMP)";
             String outboxSql = "INSERT INTO outbox_events (aggregate_type, aggregate_id, event_type, payload, status, created_at) VALUES ('INVENTORY', ?, 'IMPORTED', ?, 'PENDING', CURRENT_TIMESTAMP)";
@@ -109,6 +115,7 @@ public class BulkDataImporter {
                  PreparedStatement txPstmt = connection.prepareStatement(txSql);
                  PreparedStatement outboxPstmt = connection.prepareStatement(outboxSql)) {
                 int count = 0;
+                int txCount = 0;
                 for (InventoryItem item : items) {
                     int qty = item.getQuantity() != null ? item.getQuantity() : 0;
                     pstmt.setString(1, item.getSku());
@@ -117,15 +124,21 @@ public class BulkDataImporter {
                     pstmt.setString(4, item.getWarehouseLocation() != null ? item.getWarehouseLocation() : "Central-Hub");
                     pstmt.addBatch();
 
-                    txPstmt.setString(1, item.getSku());
-                    txPstmt.setInt(2, qty);
-                    txPstmt.addBatch();
+                    int existingQty = existingQuantities.getOrDefault(item.getSku(), 0);
+                    int delta = qty - existingQty;
+
+                    if (delta != 0) {
+                        txPstmt.setString(1, item.getSku());
+                        txPstmt.setInt(2, delta);
+                        txPstmt.addBatch();
+                        txCount++;
+                    }
 
                     String payload;
                     try {
                         payload = OBJECT_MAPPER.writeValueAsString(new com.smartinventory.inventory.kafka.StockUpdateEvent(item.getSku(), qty, "IMPORTED"));
                     } catch (Exception e) {
-                        payload = String.format("{\"sku\":\"%s\",\"quantity\":%d,\"eventType\":\"IMPORTED\"}", item.getSku(), qty);
+                        throw new IllegalStateException("Failed to serialize StockUpdateEvent payload for SKU: " + item.getSku(), e);
                     }
                     outboxPstmt.setString(1, item.getSku());
                     outboxPstmt.setString(2, payload);
@@ -135,7 +148,10 @@ public class BulkDataImporter {
 
                     if (count % DEFAULT_BATCH_SIZE == 0) {
                         int[] batchResults = pstmt.executeBatch();
-                        txPstmt.executeBatch();
+                        if (txCount > 0) {
+                            txPstmt.executeBatch();
+                            txCount = 0;
+                        }
                         outboxPstmt.executeBatch();
                         connection.commit();
                         totalImported += countBatchSuccesses(batchResults);
@@ -145,7 +161,9 @@ public class BulkDataImporter {
 
                 if (count % DEFAULT_BATCH_SIZE != 0) {
                     int[] batchResults = pstmt.executeBatch();
-                    txPstmt.executeBatch();
+                    if (txCount > 0) {
+                        txPstmt.executeBatch();
+                    }
                     outboxPstmt.executeBatch();
                     connection.commit();
                     totalImported += countBatchSuccesses(batchResults);
@@ -175,6 +193,44 @@ public class BulkDataImporter {
             result.setDurationMs(System.currentTimeMillis() - startTime);
             return result;
         }
+    }
+
+    private Map<String, Integer> fetchExistingQuantities(Connection connection, List<InventoryItem> items) {
+        Map<String, Integer> map = new HashMap<>();
+        if (items == null || items.isEmpty()) {
+            return map;
+        }
+
+        List<String> skus = items.stream()
+                .map(InventoryItem::getSku)
+                .filter(sku -> sku != null && !sku.isBlank())
+                .distinct()
+                .collect(Collectors.toList());
+
+        int chunkSize = 500;
+        for (int i = 0; i < skus.size(); i += chunkSize) {
+            List<String> chunk = skus.subList(i, Math.min(i + chunkSize, skus.size()));
+            StringBuilder sql = new StringBuilder("SELECT sku, quantity FROM inventory_items WHERE sku IN (");
+            for (int j = 0; j < chunk.size(); j++) {
+                if (j > 0) sql.append(",");
+                sql.append("?");
+            }
+            sql.append(")");
+
+            try (PreparedStatement pstmt = connection.prepareStatement(sql.toString())) {
+                for (int j = 0; j < chunk.size(); j++) {
+                    pstmt.setString(j + 1, chunk.get(j));
+                }
+                try (ResultSet rs = pstmt.executeQuery()) {
+                    while (rs.next()) {
+                        map.put(rs.getString("sku"), rs.getInt("quantity"));
+                    }
+                }
+            } catch (SQLException e) {
+                log.warn("Could not fetch existing quantities for bulk import delta calculation: {}", e.getMessage());
+            }
+        }
+        return map;
     }
 
     private String buildUpsertSql(String dbProductName) {

@@ -22,7 +22,7 @@ echo "================================================="
 echo "   APPCDS ARCHIVE EFFECTIVENESS AUDITOR"
 echo "================================================="
 
-echo "🔍 Auditing class loading metrics and AppCDS ratio for ${CONTAINER_NAME}..."
+echo "Auditing class loading metrics and AppCDS ratio for ${CONTAINER_NAME}..."
 
 # Check if target is a log file path or a running service/container
 LOG_SOURCE=""
@@ -53,7 +53,7 @@ if [ "${TOTAL_CLASSES}" -eq 0 ]; then
 fi
 
 if [ "${TOTAL_CLASSES}" -eq 0 ]; then
-  echo "❌ Error: Could not retrieve class loading metrics or -Xlog:class+load audit output for ${CONTAINER_NAME}."
+  echo "Error: Could not retrieve class loading metrics or -Xlog:class+load audit output for ${CONTAINER_NAME}."
   exit 1
 fi
 
@@ -64,16 +64,16 @@ else
   RATIO=0.0
 fi
 
-echo "📊 Total JVM Loaded Classes: ${TOTAL_CLASSES}"
-echo "📊 Shared Classes Loaded: ${SHARED_CLASSES}"
-echo "📊 Measured AppCDS Sharing Ratio: ${RATIO} (Threshold: ${MIN_SHARED_RATIO})"
+echo "Total JVM Loaded Classes: ${TOTAL_CLASSES}"
+echo "Shared Classes Loaded: ${SHARED_CLASSES}"
+echo "Measured AppCDS Sharing Ratio: ${RATIO} (Threshold: ${MIN_SHARED_RATIO})"
 
 IS_SATISFIED=$(awk -v r="${RATIO}" -v m="${MIN_SHARED_RATIO}" 'BEGIN {print (r >= m) ? "1" : "0"}')
 
 if [ "${IS_SATISFIED}" -eq 1 ]; then
-  echo "✅ AppCDS archive sharing ratio verification PASSED for ${CONTAINER_NAME}."
+  echo "AppCDS archive sharing ratio verification PASSED for ${CONTAINER_NAME}."
   exit 0
 else
-  echo "❌ AppCDS archive sharing ratio verification FAILED for ${CONTAINER_NAME}. Ratio ${RATIO} is below minimum threshold ${MIN_SHARED_RATIO}."
+  echo "AppCDS archive sharing ratio verification FAILED for ${CONTAINER_NAME}. Ratio ${RATIO} is below minimum threshold ${MIN_SHARED_RATIO}."
   exit 1
 fi

@@ -20,8 +20,10 @@ ARG BUILD_JWT_SECRET=build-time-training-secret-key-64-bytes-min-length-01234567
 COPY ${JAR_FILE} app.jar
 COPY entrypoint.sh /app/entrypoint.sh
 
-RUN mkdir -p /app/cds && \
+RUN java -Djarmode=tools -jar app.jar extract --destination /app/extracted && \
+    mkdir -p /app/cds && \
     java -XX:ArchiveClassesAtExit=/app/cds/app.jsa \
+         -XX:MaxRAMPercentage=75.0 -XX:InitialRAMPercentage=50.0 \
          -Dapp.jwt.secret=${BUILD_JWT_SECRET} \
          -Dforecasting.api.key=build-forecasting-api-key-32-chars-long \
          -Dspring.context.exit=onRefresh \
@@ -40,6 +42,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf 
 RUN groupadd -r appgroup && useradd -r -u 10001 -g appgroup appuser
 WORKDIR /app
 
+COPY --from=builder /app/extracted /app/extracted
 COPY --from=builder /app/app.jar /app/app.jar
 COPY --from=builder /app/cds/app.jsa /app/cds/app.jsa
 COPY --from=builder /app/entrypoint.sh /app/entrypoint.sh
