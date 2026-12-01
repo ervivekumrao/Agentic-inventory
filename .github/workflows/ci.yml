@@ -74,7 +74,7 @@ jobs:
         run: |
           chmod +x scripts/cds/*.sh
           mkdir -p build/cds-snapshot
-          touch build/cds-snapshot/app.jsa
+          dd if=/dev/zero of=build/cds-snapshot/app.jsa bs=1M count=2 status=none
           ./scripts/cds/publish.sh inventory-service build/cds-snapshot /tmp/cds
 
       - name: Scan Repository for Hardcoded Secrets
