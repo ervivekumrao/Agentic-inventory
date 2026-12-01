@@ -96,7 +96,7 @@ tasks.register<Jar>("buildSeederJar") {
 }
 
 tasks.named<Jar>("jar") {
-    enabled = false
+    enabled = true
 }
 
 tasks.register<Exec>("buildWebUi") {

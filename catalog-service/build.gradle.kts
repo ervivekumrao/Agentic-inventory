@@ -48,5 +48,5 @@ dependencies {
 }
 
 tasks.named<Jar>("jar") {
-    enabled = false
+    enabled = true
 }
