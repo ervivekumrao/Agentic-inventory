@@ -96,13 +96,30 @@ class FlashSaleHardeningConcurrencyTest {
     @Test
     @DisplayName("Flash-sale concurrent reserves ensure zero overselling and zero deadlocks")
     void testFlashSaleConcurrentReserves() throws InterruptedException {
-        when(reservationRepository.findById(anyString())).thenReturn(Optional.empty());
+        lenient().when(reservationRepository.findById(anyString())).thenReturn(Optional.empty());
 
-        when(unitRepository.fetchAvailableUnitsForUpdate(eq(SKU), eq(1)))
+        lenient().when(unitRepository.countUnitsByStatusGrouped(eq(SKU)))
+                .thenAnswer(invocation -> {
+                    synchronized (pool) {
+                        long available = 0;
+                        long reserved = 0;
+                        for (InventoryReservationUnit u : pool) {
+                            if (InventoryReservationUnit.STATUS_AVAILABLE.equals(u.getStatus())) available++;
+                            else if (InventoryReservationUnit.STATUS_RESERVED.equals(u.getStatus())) reserved++;
+                        }
+                        List<Object[]> res = new ArrayList<>();
+                        res.add(new Object[]{InventoryReservationUnit.STATUS_AVAILABLE, available});
+                        res.add(new Object[]{InventoryReservationUnit.STATUS_RESERVED, reserved});
+                        return res;
+                    }
+                });
+
+        lenient().when(unitRepository.fetchAvailableUnitsForUpdate(eq(SKU), eq(1)))
                 .thenAnswer(invocation -> {
                     synchronized (pool) {
                         for (InventoryReservationUnit u : pool) {
                             if (InventoryReservationUnit.STATUS_AVAILABLE.equals(u.getStatus())) {
+                                u.setStatus("LOCKED_IN_TX");
                                 return List.of(u);
                             }
                         }
@@ -110,8 +127,7 @@ class FlashSaleHardeningConcurrencyTest {
                     return List.of();
                 });
 
-        when(inventoryRepository.findBySku(SKU)).thenReturn(Optional.of(new InventoryItem(SKU, INITIAL_STOCK, 5, "Warehouse-A")));
-        when(inventoryRepository.findBySkuForUpdate(SKU)).thenReturn(Optional.of(new InventoryItem(SKU, INITIAL_STOCK, 5, "Warehouse-A")));
+        lenient().when(inventoryRepository.findBySku(SKU)).thenReturn(Optional.of(new InventoryItem(SKU, INITIAL_STOCK, 5, "Warehouse-A")));
 
         ExecutorService executor = Executors.newFixedThreadPool(20);
         CountDownLatch startLatch = new CountDownLatch(1);

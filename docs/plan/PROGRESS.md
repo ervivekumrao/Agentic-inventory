@@ -26,7 +26,7 @@ Baseline recorded on untouched repository (`main` branch):
 | T1.5 | Vendor-aware Flyway migrations | COMPLETED | 628f030 | Moved PostgreSQL migrations to `db/migration/postgresql/`, authored vendor baselines for `mysql/`, `sqlserver/`, `oracle/`, `db2/`, added Flyway vendor dependencies, and updated `FlywayMigrationConfig` to dynamically resolve vendor location. |
 | T1.6 | Dialect-backed parameterised DAO for SKIP LOCKED | COMPLETED | 57619ae | Created `ReservationUnitLockDao` using `JdbcTemplate`, updated all `QueryDialect` implementations with parameterised bind-parameter SQL for skip-locked queries, updated `UnitPoolSkipLockedAllocator` to use `ReservationUnitLockDao`, and updated dialect unit tests. |
 | T1.7 | Flash-sale hardening of unit-pool path | COMPLETED | 259d5c4 | Hardened unit pool with READ COMMITTED isolation, per-SKU single refiller lock, grouped status count query, scheduled top-up job, shortened master row lock at claim, kill switch property (`inventory.reservation.kill-switch`), and `FlashSaleHardeningConcurrencyTest` benchmark. |
-| T1.8 | Connection budget, bulkhead and admission control | NOT_STARTED | - | - |
+| T1.8 | Connection budget, bulkhead and admission control | COMPLETED | Pending commit | Created `ReservationAdmissionFilter` with global (max 20) and per-SKU (max 10) semaphores, 200ms acquisition timeout, HTTP 429 Too Many Requests responses with Retry-After headers, `inventory.reservation.rejected_congested` metric, rate-limited logging, and unit tests. |
 | T1.9 | CounterReservationAllocator basic mode | NOT_STARTED | - | - |
 | T1.10 | Portable outbox claim | NOT_STARTED | - | - |
 | T1.11 | Portable bulk upsert | NOT_STARTED | - | - |

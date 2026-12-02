@@ -48,16 +48,19 @@ import java.util.List;
 public class SecurityConfig {
 
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
+    private final ReservationAdmissionFilter reservationAdmissionFilter;
 
     @Autowired
     public SecurityConfig(
             @Autowired(required = false) JwtTokenProvider tokenProvider,
-            @Autowired(required = false) UserDetailsService userDetailsService) {
+            @Autowired(required = false) UserDetailsService userDetailsService,
+            @Autowired(required = false) ReservationAdmissionFilter reservationAdmissionFilter) {
         if (tokenProvider != null && userDetailsService != null) {
             this.jwtAuthenticationFilter = new JwtAuthenticationFilter(tokenProvider, userDetailsService);
         } else {
             this.jwtAuthenticationFilter = null;
         }
+        this.reservationAdmissionFilter = reservationAdmissionFilter;
     }
 
     @Bean
@@ -103,6 +106,9 @@ public class SecurityConfig {
             )
             .httpBasic(AbstractHttpConfigurer::disable);
 
+        if (reservationAdmissionFilter != null) {
+            http.addFilterBefore(reservationAdmissionFilter, UsernamePasswordAuthenticationFilter.class);
+        }
         if (jwtAuthenticationFilter != null) {
             http.addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
         }
