@@ -1,0 +1,42 @@
+# Execution Progress
+
+## Baseline Test Results (T0.1)
+
+Baseline recorded on untouched repository (`main` branch):
+
+| Test Suite | Status | Results | Notes / Timings |
+|---|---|---|---|
+| `:inventory-service:test` | PASSED | 188 passed, 0 failed, 0 skipped | Unit tests pass |
+| `:integration-tests:test` | PASSED | 6 passed, 0 failed, 0 skipped | Integration tests pass (H2 DB) |
+| `web-ui` (`npm test` & `npm run build`) | PASSED | 1 passed, 0 failed, 0 skipped | Vitest unit test passes, Vite build succeeds |
+| `forecasting-service` (`pytest app/`) | PASSED | 37 passed, 0 failed, 0 skipped | Pytest unit tests pass |
+
+---
+
+## Task Progress Log
+
+| Task ID | Description | Status | Commits | Notes / Open Questions |
+|---|---|---|---|---|
+| T0.1 | Baseline and progress file | COMPLETED | Pending commit | Created `docs/plan/ENTERPRISE_READINESS_PLAN.md` and `docs/plan/PROGRESS.md`; baseline verify commands executed successfully. |
+| T0.2 | Fix documentation drift | NOT_STARTED | - | - |
+| T1.1 | Write ADR 0021 and support matrix | NOT_STARTED | - | - |
+| T1.2 | Real-database test harness with Testcontainers | NOT_STARTED | - | - |
+| T1.3 | Capability probe and strategy configuration | NOT_STARTED | - | - |
+| T1.4 | Extract a ReservationAllocator port | NOT_STARTED | - | - |
+| T1.5 | Vendor-aware Flyway migrations | NOT_STARTED | - | - |
+| T1.6 | Dialect-backed parameterised DAO for SKIP LOCKED | NOT_STARTED | - | - |
+| T1.7 | Flash-sale hardening of unit-pool path | NOT_STARTED | - | - |
+| T1.8 | Connection budget, bulkhead and admission control | NOT_STARTED | - | - |
+| T1.9 | CounterReservationAllocator basic mode | NOT_STARTED | - | - |
+| T1.10 | Portable outbox claim | NOT_STARTED | - | - |
+| T1.11 | Portable bulk upsert | NOT_STARTED | - | - |
+| T1.12 | Driver packaging and licence check | NOT_STARTED | - | - |
+| T1.13 | Cross-database invariant test and CI matrix | NOT_STARTED | - | - |
+| T2.1 | Backend update, search/filter, locations APIs | NOT_STARTED | - | - |
+| T2.2 | UI foundation (API layer, types, errors, permissions) | NOT_STARTED | - | - |
+| T2.3 | Add item form | NOT_STARTED | - | - |
+| T2.4 | Edit item, adjust stock and ledger drawer | NOT_STARTED | - | - |
+| T2.5 | CSV import wizard | NOT_STARTED | - | - |
+| T2.6 | Suppliers and purchase-order creation | NOT_STARTED | - | - |
+| T2.7 | Inventory table server-side paging/search/filters | NOT_STARTED | - | - |
+| T2.8 | UI quality gates and build integrity | NOT_STARTED | - | - |
