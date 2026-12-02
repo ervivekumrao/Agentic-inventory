@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { Navbar, TabType } from './components/Navbar';
 import { InventoryDashboard } from './components/InventoryDashboard';
@@ -9,6 +10,15 @@ import { AgenticWorkspace } from './components/AgenticWorkspace';
 import { LoggingAdmin } from './components/LoggingAdmin';
 import { LoginModal } from './components/LoginModal';
 import { LoginScreen } from './components/LoginScreen';
+
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: 1000 * 60 * 5,
+      refetchOnWindowFocus: false,
+    },
+  },
+});
 
 export const AppContent: React.FC = () => {
   const { isAuthenticated } = useAuth();
@@ -43,9 +53,11 @@ export const AppContent: React.FC = () => {
 
 export const App: React.FC = () => {
   return (
-    <AuthProvider>
-      <AppContent />
-    </AuthProvider>
+    <QueryClientProvider client={queryClient}>
+      <AuthProvider>
+        <AppContent />
+      </AuthProvider>
+    </QueryClientProvider>
   );
 };
 
