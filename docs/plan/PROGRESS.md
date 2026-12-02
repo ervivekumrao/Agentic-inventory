@@ -28,7 +28,7 @@ Baseline recorded on untouched repository (`main` branch):
 | T1.7 | Flash-sale hardening of unit-pool path | COMPLETED | 259d5c4 | Hardened unit pool with READ COMMITTED isolation, per-SKU single refiller lock, grouped status count query, scheduled top-up job, shortened master row lock at claim, kill switch property (`inventory.reservation.kill-switch`), and `FlashSaleHardeningConcurrencyTest` benchmark. |
 | T1.8 | Connection budget, bulkhead and admission control | COMPLETED | e042429 | Created `ReservationAdmissionFilter` with global (max 20) and per-SKU (max 10) semaphores, 200ms acquisition timeout, HTTP 429 Too Many Requests responses with Retry-After headers, `inventory.reservation.rejected_congested` metric, rate-limited logging, and unit tests. |
 | T1.9 | CounterReservationAllocator basic mode | COMPLETED | a940733 | Implemented `CounterReservationAllocator`, atomic counter update methods in `InventoryRepository`, `CounterReservationAllocatorTest` with 20-thread concurrency test, and verified seamless strategy fallback. |
-| T1.10 | Portable outbox claim | COMPLETED | Pending commit | Removed native SKIP LOCKED query from `OutboxEventRepository`, created `OutboxClaimDao` with parameterised dialect queries, updated `OutboxRelayService`, and verified unit/integration tests pass. |
+| T1.10 | Portable outbox claim | COMPLETED | 90b8971 | Removed native SKIP LOCKED query from `OutboxEventRepository`, created `OutboxClaimDao` with parameterised dialect queries, updated `OutboxRelayService`, and verified unit/integration tests pass. |
 | T1.11 | Portable bulk upsert | NOT_STARTED | - | - |
 | T1.12 | Driver packaging and licence check | NOT_STARTED | - | - |
 | T1.13 | Cross-database invariant test and CI matrix | NOT_STARTED | - | - |
