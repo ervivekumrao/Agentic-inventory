@@ -17,7 +17,7 @@ Baseline recorded on untouched repository (`main` branch):
 
 | Task ID | Description | Status | Commits | Notes / Open Questions |
 |---|---|---|---|---|
-| T0.1 | Baseline and progress file | COMPLETED | Pending commit | Created `docs/plan/ENTERPRISE_READINESS_PLAN.md` and `docs/plan/PROGRESS.md`; baseline verify commands executed successfully. |
+| T0.1 | Baseline and progress file | COMPLETED | 1235a6b | Created `docs/plan/ENTERPRISE_READINESS_PLAN.md` and `docs/plan/PROGRESS.md`; baseline verify commands executed successfully. |
 | T0.2 | Fix documentation drift | NOT_STARTED | - | - |
 | T1.1 | Write ADR 0021 and support matrix | NOT_STARTED | - | - |
 | T1.2 | Real-database test harness with Testcontainers | NOT_STARTED | - | - |
