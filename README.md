@@ -199,8 +199,17 @@ sequenceDiagram
 | Core services | Java 21, Spring Boot 3.4.7, Spring Security (JWT), Spring Data JPA, Flyway, ShedLock, virtual threads |
 | AI and forecasting | Python 3.11, FastAPI, NumPy, pandas, scikit-learn, optional LLM providers |
 | Web UI | React 19, TypeScript, Vite, Tailwind CSS, TanStack Query and Table, Recharts, Vitest |
-| Data | PostgreSQL, MongoDB (catalog), Redis, Kafka with Zookeeper |
+| Data | PostgreSQL, MySQL, MariaDB, SQL Server, Oracle, DB2, MongoDB, Redis, Kafka |
 | Operations | Docker Compose, Podman, Helm, Prometheus, Grafana, Gradle 8.14 |
+
+### Database support tiers
+
+| Tier | Databases | Promise | CI |
+| :--- | :--- | :--- | :--- |
+| **Certified** | PostgreSQL 14+, MySQL 8.4+, MariaDB 10.6+ | Full support, including flash-sale load | Every pull request (Testcontainers) |
+| **Supported** | SQL Server 2022 | Full support once nightly run is green | Nightly, must pass |
+| **Experimental** | Oracle (Free 23), IBM DB2 LUW | Works after dialect SQL passes on container | Nightly, allowed to fail |
+| **Basic mode** | Unsupported engines (MySQL 5.7, MariaDB <10.6, H2) | Correctness only (zero oversell) | Counter strategy forced in PR run |
 
 | Service | Port | Role |
 | :--- | :---: | :--- |

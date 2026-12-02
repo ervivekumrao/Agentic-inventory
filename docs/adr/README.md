@@ -6,7 +6,7 @@ This directory documents key architectural decisions made for the **Smart Invent
 
 | ADR ID | Title | Status | Date |
 | :--- | :--- | :---: | :--- |
-| **[ADR-0001](0001-multi-database-dialect-abstraction.md)** | Multi-Database Dialect Abstraction Framework (Postgres, MySQL, Oracle, MSSQL, DB2) | Approved | 2026-05-15 |
+| **[ADR-0001](0001-multi-database-dialect-abstraction.md)** | Multi-Database Dialect Abstraction Framework (Postgres, MySQL, Oracle, MSSQL, DB2) | Approved; superseded in part by ADR 0021 | 2026-05-15 |
 | **[ADR-0002](0002-skip-locked-inventory-reservations.md)** | High-Scale Inventory Reservations via `FOR UPDATE SKIP LOCKED` | Accepted for PostgreSQL; superseded in part by ADR 0021 | 2026-05-15 |
 | **[ADR-0003](0003-transactional-outbox-event-streaming.md)** | Transactional Outbox Pattern for Dual-Write ACID & Kafka Consistency | Approved | 2026-05-15 |
 | **[ADR-0004](0004-polyglot-ai-agent-architecture.md)** | Polyglot Dual-Mode AI Agent (Local Scikit-Learn ML + External Cloud LLMs) | Approved | 2026-05-15 |
@@ -17,3 +17,4 @@ This directory documents key architectural decisions made for the **Smart Invent
 | **[ADR-0009](0009-centralized-algorithm-agnostic-hashing-framework.md)** | Centralized Algorithm-Agnostic Hashing Framework | Approved | 2026-05-20 |
 | **[ADR-0010](0010-pgvector-interaction-learning-feedback-loop.md)** | pgvector Interaction Learning Feedback Loop & Active Learning Engine | Approved & Implemented | 2026-05-20 |
 | **[ADR-0011](0011-multi-location-stock-positions-and-hot-sku-bucketed-counters.md)** | Multi-Location Stock Positions and Hot-SKU Bucketed Counter Architecture | Proposed | 2026-11-19 |
+| **[ADR-0021](0021-portable-reservation-strategies.md)** | Portable Reservation Strategies and Database Support Matrix | Accepted | 2026-12-02 |
