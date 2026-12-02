@@ -106,6 +106,18 @@ public abstract class AbstractQueryDialect implements QueryDialect {
     }
 
     @Override
+    public String getBulkUpsertItemSql() {
+        return "INSERT INTO inventory_items (sku, quantity, reorder_threshold, warehouse_location, updated_at, version) " +
+                "VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP, 0) " +
+                "ON CONFLICT (sku) DO UPDATE SET " +
+                "quantity = EXCLUDED.quantity, " +
+                "reorder_threshold = EXCLUDED.reorder_threshold, " +
+                "warehouse_location = EXCLUDED.warehouse_location, " +
+                "updated_at = EXCLUDED.updated_at, " +
+                "version = inventory_items.version + 1";
+    }
+
+    @Override
     public int executeCustomUpdate(String sql, Object... params) {
         SqlInjectionDetector.validateQuery(sql);
         if (jdbcTemplate == null) {

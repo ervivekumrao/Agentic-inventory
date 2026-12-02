@@ -99,6 +99,11 @@ public class DatabaseQueryGenerator implements QueryDialect {
     }
 
     @Override
+    public String getBulkUpsertItemSql() {
+        return activeDialect().getBulkUpsertItemSql();
+    }
+
+    @Override
     public int executeCustomUpdate(String sql, Object... params) {
         return activeDialect().executeCustomUpdate(sql, params);
     }

@@ -85,4 +85,16 @@ public class PostgresQueryDialect extends AbstractQueryDialect {
     public String getOutboxLockQuery(int limit) {
         return "SELECT id, aggregate_type, aggregate_id, event_type, payload, status, created_at, sent_at, retry_count FROM outbox_events WHERE status = ? ORDER BY id LIMIT ? FOR UPDATE SKIP LOCKED";
     }
+
+    @Override
+    public String getBulkUpsertItemSql() {
+        return "INSERT INTO inventory_items (sku, quantity, reorder_threshold, warehouse_location, updated_at, version) " +
+                "VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP, 0) " +
+                "ON CONFLICT (sku) DO UPDATE SET " +
+                "quantity = EXCLUDED.quantity, " +
+                "reorder_threshold = EXCLUDED.reorder_threshold, " +
+                "warehouse_location = EXCLUDED.warehouse_location, " +
+                "updated_at = EXCLUDED.updated_at, " +
+                "version = inventory_items.version + 1";
+    }
 }

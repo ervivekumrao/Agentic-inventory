@@ -64,4 +64,19 @@ public class SqlServerQueryDialect extends AbstractQueryDialect {
     public String getOutboxLockQuery(int limit) {
         return "SELECT TOP (?) id, aggregate_type, aggregate_id, event_type, payload, status, created_at, sent_at, retry_count FROM outbox_events WITH (UPDLOCK, READPAST, ROWLOCK) WHERE status = ? ORDER BY id";
     }
+
+    @Override
+    public String getBulkUpsertItemSql() {
+        return "MERGE INTO inventory_items WITH (HOLDLOCK) AS target " +
+                "USING (VALUES (?, ?, ?, ?)) AS source (sku, quantity, reorder_threshold, warehouse_location) " +
+                "ON target.sku = source.sku " +
+                "WHEN MATCHED THEN UPDATE SET " +
+                "target.quantity = source.quantity, " +
+                "target.reorder_threshold = source.reorder_threshold, " +
+                "target.warehouse_location = source.warehouse_location, " +
+                "target.updated_at = CURRENT_TIMESTAMP, " +
+                "target.version = target.version + 1 " +
+                "WHEN NOT MATCHED THEN INSERT (sku, quantity, reorder_threshold, warehouse_location, updated_at, version) " +
+                "VALUES (source.sku, source.quantity, source.reorder_threshold, source.warehouse_location, CURRENT_TIMESTAMP, 0);";
+    }
 }

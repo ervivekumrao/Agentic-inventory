@@ -67,6 +67,11 @@ public interface QueryDialect {
     String getOutboxLockQuery(int limit);
 
     /**
+     * Generates DB-specific bulk upsert SQL for inventory_items table.
+     */
+    String getBulkUpsertItemSql();
+
+    /**
      * Executes custom parameterized UPDATE / INSERT / DELETE query and returns affected row count.
      */
     int executeCustomUpdate(String sql, Object... params);

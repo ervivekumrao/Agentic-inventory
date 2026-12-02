@@ -16,10 +16,13 @@
 
 package com.smartinventory.inventory.importer;
 
+import com.smartinventory.inventory.db.DatabaseType;
+import com.smartinventory.inventory.db.dialect.QueryDialectFactory;
 import com.smartinventory.inventory.dto.BulkImportResult;
 import com.smartinventory.inventory.model.InventoryItem;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import javax.sql.DataSource;
@@ -51,9 +54,16 @@ public class BulkDataImporter {
             .registerModule(new com.fasterxml.jackson.datatype.jsr310.JavaTimeModule());
 
     private final DataSource dataSource;
+    private final QueryDialectFactory dialectFactory;
+
+    @Autowired
+    public BulkDataImporter(DataSource dataSource, @Autowired(required = false) QueryDialectFactory dialectFactory) {
+        this.dataSource = dataSource;
+        this.dialectFactory = dialectFactory != null ? dialectFactory : new QueryDialectFactory();
+    }
 
     public BulkDataImporter(DataSource dataSource) {
-        this.dataSource = dataSource;
+        this(dataSource, null);
     }
 
     /**
@@ -234,24 +244,19 @@ public class BulkDataImporter {
     }
 
     private String buildUpsertSql(String dbProductName) {
-        String dbNameLower = dbProductName != null ? dbProductName.toLowerCase() : "";
-        if (dbNameLower.contains("mysql") || dbNameLower.contains("mariadb")) {
-            return "INSERT INTO inventory_items (sku, quantity, reorder_threshold, warehouse_location, version) " +
-                    "VALUES (?, ?, ?, ?, 0) " +
-                    "ON DUPLICATE KEY UPDATE " +
-                    "quantity = VALUES(quantity), " +
-                    "reorder_threshold = VALUES(reorder_threshold), " +
-                    "warehouse_location = VALUES(warehouse_location), " +
-                    "version = inventory_items.version + 1";
+        String pName = dbProductName != null ? dbProductName.toLowerCase() : "";
+        DatabaseType dbType = DatabaseType.POSTGRESQL;
+        if (pName.contains("mysql") || pName.contains("mariadb")) {
+            dbType = DatabaseType.MYSQL;
+        } else if (pName.contains("sql server") || pName.contains("microsoft")) {
+            dbType = DatabaseType.MSSQL;
+        } else if (pName.contains("oracle")) {
+            dbType = DatabaseType.ORACLE;
+        } else if (pName.contains("db2")) {
+            dbType = DatabaseType.DB2;
         }
-        // PostgreSQL, H2, Oracle 23c+, and ANSI standard ON CONFLICT
-        return "INSERT INTO inventory_items (sku, quantity, reorder_threshold, warehouse_location, version) " +
-                "VALUES (?, ?, ?, ?, 0) " +
-                "ON CONFLICT (sku) DO UPDATE SET " +
-                "quantity = EXCLUDED.quantity, " +
-                "reorder_threshold = EXCLUDED.reorder_threshold, " +
-                "warehouse_location = EXCLUDED.warehouse_location, " +
-                "version = inventory_items.version + 1";
+
+        return dialectFactory.getDialect(dbType).getBulkUpsertItemSql();
     }
 
     private List<InventoryItem> parseCsvStream(InputStream inputStream, BulkImportResult result) {

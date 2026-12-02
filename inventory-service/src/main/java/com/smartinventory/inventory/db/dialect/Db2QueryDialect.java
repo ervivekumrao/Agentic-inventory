@@ -64,4 +64,19 @@ public class Db2QueryDialect extends AbstractQueryDialect {
     public String getOutboxLockQuery(int limit) {
         return "SELECT id, aggregate_type, aggregate_id, event_type, payload, status, created_at, sent_at, retry_count FROM outbox_events WHERE status = ? ORDER BY id FETCH FIRST ? ROWS ONLY FOR UPDATE WITH RS USE AND KEEP UPDATE LOCKS SKIP LOCKED DATA";
     }
+
+    @Override
+    public String getBulkUpsertItemSql() {
+        return "MERGE INTO inventory_items AS target " +
+                "USING (VALUES (?, ?, ?, ?)) AS source (sku, quantity, reorder_threshold, warehouse_location) " +
+                "ON target.sku = source.sku " +
+                "WHEN MATCHED THEN UPDATE SET " +
+                "target.quantity = source.quantity, " +
+                "target.reorder_threshold = source.reorder_threshold, " +
+                "target.warehouse_location = source.warehouse_location, " +
+                "target.updated_at = CURRENT_TIMESTAMP, " +
+                "target.version = target.version + 1 " +
+                "WHEN NOT MATCHED THEN INSERT (sku, quantity, reorder_threshold, warehouse_location, updated_at, version) " +
+                "VALUES (source.sku, source.quantity, source.reorder_threshold, source.warehouse_location, CURRENT_TIMESTAMP, 0)";
+    }
 }
