@@ -43,6 +43,9 @@ public interface InventoryReservationUnitRepository extends JpaRepository<Invent
 
     long countBySkuAndStatus(String sku, String status);
 
+    @Query("SELECT u.status, COUNT(u) FROM InventoryReservationUnit u WHERE u.sku = :sku GROUP BY u.status")
+    List<Object[]> countUnitsByStatusGrouped(@Param("sku") String sku);
+
     List<InventoryReservationUnit> findByStatusAndExpiresAtBefore(String status, Instant threshold);
 
     List<InventoryReservationUnit> findByStatusAndCreatedAtBefore(String status, Instant threshold);

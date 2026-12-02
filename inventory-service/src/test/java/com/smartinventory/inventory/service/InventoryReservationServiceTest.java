@@ -123,7 +123,7 @@ class InventoryReservationServiceTest {
 
         when(unitRepository.findByReservationId("RES-CLAIM")).thenReturn(List.of(unit1));
         when(inventoryRepository.decrementStockIfSufficient("SKU-TEST", 1)).thenReturn(1);
-        when(inventoryRepository.findBySku("SKU-TEST")).thenReturn(Optional.of(masterItem));
+        lenient().when(inventoryRepository.findBySku("SKU-TEST")).thenReturn(Optional.of(masterItem));
 
         boolean claimed = reservationService.claimReservation("RES-CLAIM");
 

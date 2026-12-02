@@ -38,8 +38,10 @@ import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
@@ -50,6 +52,11 @@ import java.util.UUID;
 /**
  * High-Scale Inventory Reservation Service implementing a bounded unit-pool
  * non-blocking locking architecture (FOR UPDATE SKIP LOCKED).
+ *
+ * LOCK HIERARCHY / ORDER:
+ * 1. Unit Pool / Counter Allocator
+ * 2. Inventory Reservation Header
+ * 3. Master Inventory Item
  *
  * Delegates strategy-specific allocation to {@link ReservationAllocator}.
  */
@@ -72,6 +79,9 @@ public class InventoryReservationService {
     private final MeterRegistry meterRegistry;
     private final UnitPoolSkipLockedAllocator unitPoolSkipLockedAllocator;
     private final AllocatorSelector allocatorSelector;
+
+    @Value("${inventory.reservation.kill-switch:false}")
+    private boolean killSwitch = false;
 
     @Autowired
     public InventoryReservationService(
@@ -148,12 +158,12 @@ public class InventoryReservationService {
         }
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public ReservationResult reserveStock(String sku, int quantity, String clientReservationId, Integer ttlSeconds) {
         return reserveStock(sku, quantity, clientReservationId, ttlSeconds, null);
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public ReservationResult reserveStock(String sku, int quantity, String clientReservationId, Integer ttlSeconds, String reservedByUser) {
         if (quantity <= 0) {
             throw new IllegalArgumentException("Reservation quantity must be strictly positive");
@@ -190,8 +200,10 @@ public class InventoryReservationService {
         int ttl = (ttlSeconds != null && ttlSeconds > 0) ? Math.min(ttlSeconds, MAX_TTL_SECONDS) : DEFAULT_TTL_SECONDS;
         Instant expiresAt = Instant.now().plusSeconds(ttl);
 
-        // Delegate allocation to strategy allocator
-        ReservationAllocator allocator = allocatorSelector.selectDefaultAllocator();
+        ReservationAllocator allocator = killSwitch
+                ? allocatorSelector.getAllocator("COUNTER")
+                : allocatorSelector.selectDefaultAllocator();
+
         ReservationResult result;
         try {
             result = allocator.allocate(sku, quantity, reservationId, expiresAt, reservedByUser);
@@ -214,12 +226,12 @@ public class InventoryReservationService {
         return result;
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public boolean claimReservation(String reservationId) {
         return claimReservation(reservationId, null, true);
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public boolean claimReservation(String reservationId, String currentUser, boolean isAdminOrManager) {
         Optional<InventoryReservation> headerOpt = reservationRepository.findById(reservationId);
         if (headerOpt.isPresent()) {
@@ -267,7 +279,10 @@ public class InventoryReservationService {
             return false;
         }
 
-        // Atomic deduction from master ledger
+        // Shorten master-row lock duration: stage outbox event & stock transaction first
+        transactionRepository.save(new StockTransaction(sku, -count, "RESERVATION_CLAIM", reservationId));
+
+        // Atomic deduction from master ledger (last write before commit)
         int updatedRows = inventoryRepository.decrementStockIfSufficient(sku, count);
         if (updatedRows == 0) {
             log.error("Failed to decrement master stock for SKU: {} by count: {}. Insufficient stock on hand!", sku, count);
@@ -275,10 +290,7 @@ public class InventoryReservationService {
             throw new IllegalStateException("Insufficient master stock to claim reserved units for SKU: " + sku);
         }
 
-        InventoryItem item = inventoryRepository.findBySku(sku).orElse(null);
-        int newQty = item != null ? item.getQuantity() : 0;
-        transactionRepository.save(new StockTransaction(sku, -count, "RESERVATION_CLAIM", reservationId));
-        publishStockUpdateEvent(sku, newQty, "RESERVATION_CLAIMED");
+        publishStockUpdateEvent(sku, 0, "RESERVATION_CLAIMED");
 
         if (headerOpt.isPresent()) {
             InventoryReservation header = headerOpt.get();
@@ -309,12 +321,12 @@ public class InventoryReservationService {
         }
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public boolean releaseReservation(String reservationId) {
         return releaseReservation(reservationId, null, true);
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public boolean releaseReservation(String reservationId, String currentUser, boolean isAdminOrManager) {
         Optional<InventoryReservation> headerOpt = reservationRepository.findById(reservationId);
         if (headerOpt.isPresent()) {
@@ -353,7 +365,7 @@ public class InventoryReservationService {
 
     @Scheduled(fixedRate = 15000)
     @SchedulerLock(name = "InventoryReservationService_cleanupExpiredReservations", lockAtLeastFor = "5s", lockAtMostFor = "2m")
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public void cleanupExpiredReservations() {
         ReservationAllocator allocator = allocatorSelector.selectDefaultAllocator();
         allocator.expire(Instant.now());
@@ -373,7 +385,7 @@ public class InventoryReservationService {
 
     @Scheduled(fixedRate = 60000)
     @SchedulerLock(name = "InventoryReservationService_cleanupClaimedReservations", lockAtLeastFor = "10s", lockAtMostFor = "5m")
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public void cleanupClaimedReservations() {
         Instant threshold = Instant.now().minus(java.time.Duration.ofHours(1));
         List<InventoryReservationUnit> claimedOld = unitRepository.findByStatusAndCreatedAtBefore(
@@ -386,7 +398,20 @@ public class InventoryReservationService {
         }
     }
 
-    @Transactional
+    @Scheduled(fixedRate = 30000)
+    @SchedulerLock(name = "InventoryReservationService_topUpPools", lockAtLeastFor = "5s", lockAtMostFor = "2m")
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public void topUpPools() {
+        List<InventoryItem> items = inventoryRepository.findAll();
+        for (InventoryItem item : items) {
+            long available = unitRepository.countBySkuAndStatus(item.getSku(), InventoryReservationUnit.STATUS_AVAILABLE);
+            if (available < (DEFAULT_MAX_POOL_SIZE * 0.4)) {
+                replenishPoolFromMasterLedger(item.getSku(), DEFAULT_MAX_POOL_SIZE);
+            }
+        }
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public void replenishPoolFromMasterLedger(String sku, int minimumNeeded) {
         unitPoolSkipLockedAllocator.replenishPoolFromMasterLedger(sku, minimumNeeded);
     }
