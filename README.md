@@ -211,6 +211,17 @@ sequenceDiagram
 | **Experimental** | Oracle (Free 23), IBM DB2 LUW | Works after dialect SQL passes on container | Nightly, allowed to fail |
 | **Basic mode** | Unsupported engines (MySQL 5.7, MariaDB <10.6, H2) | Correctness only (zero oversell) | Counter strategy forced in PR run |
 
+### JDBC Driver Packaging & Licensing Matrix
+
+| Database Engine | Artifact | License | Distribution Mode |
+| :--- | :--- | :--- | :--- |
+| **PostgreSQL** | `org.postgresql:postgresql` | BSD-2-Clause | Bundled in main distribution JAR |
+| **MySQL** | `com.mysql:mysql-connector-j` | GPL v2 with FOSS Exception | Bundled in main distribution JAR |
+| **MariaDB** | `org.mariadb.jdbc:mariadb-java-client` | LGPL v2.1 | Optional / Test runtime dependency |
+| **SQL Server** | `com.microsoft.sqlserver:mssql-jdbc` | MIT License | Bundled in main distribution JAR |
+| **Oracle** | `com.oracle.database.jdbc:ojdbc11` | Oracle Free Use Terms (OTN) | Bundled (Optional for restricted commercial deployments) |
+| **IBM DB2** | `com.ibm.db2:jcc` | IBM License Agreement | Bundled (Optional for restricted commercial deployments) |
+
 | Service | Port | Role |
 | :--- | :---: | :--- |
 | inventory-service | 8081 | Stock, reservations, purchase orders, auth, AI orchestration, serves the built web UI |
