@@ -14,6 +14,7 @@ import { Search, Filter, AlertTriangle, RefreshCw, ShoppingCart, Sliders, Chevro
 import { useAuth } from '../context/AuthContext';
 import { useCan } from '../hooks/useCan';
 import { AddItemModal } from './AddItemModal';
+import { ItemDrawer } from './ItemDrawer';
 import { Toast, ToastType } from './ui/Toast';
 
 interface InventoryItem {
@@ -35,7 +36,8 @@ export const InventoryTable: React.FC = () => {
   const [warehouseFilter, setWarehouseFilter] = useState('ALL');
   const [lowStockOnly, setLowStockOnly] = useState(false);
 
-  // Add Item & Toast state
+  // Drawer & Add Item & Toast state
+  const [selectedItemForDrawer, setSelectedItemForDrawer] = useState<InventoryItem | null>(null);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [toastState, setToastState] = useState<{ isOpen: boolean; message: string; type: ToastType }>({
     isOpen: false,
@@ -100,9 +102,13 @@ export const InventoryTable: React.FC = () => {
         accessorKey: 'sku',
         header: 'SKU Code',
         cell: (info) => (
-          <span className="font-mono font-bold text-sky-400 text-xs px-2.5 py-1 rounded-md bg-sky-500/10 border border-sky-500/20">
+          <button
+            type="button"
+            onClick={() => setSelectedItemForDrawer(info.row.original)}
+            className="font-mono font-bold text-sky-400 text-xs px-2.5 py-1 rounded-md bg-sky-500/10 border border-sky-500/20 hover:bg-sky-500/20 hover:text-sky-300 transition-colors text-left"
+          >
             {String(info.getValue())}
-          </span>
+          </button>
         ),
       },
       {
@@ -154,16 +160,24 @@ export const InventoryTable: React.FC = () => {
         id: 'actions',
         header: 'Actions',
         cell: (info) => (
-          <button
-            onClick={() => {
-              setReserveModalItem(info.row.original);
-              setReserveQty(1);
-              setReserveMsg(null);
-            }}
-            className="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-sky-500/15 text-sky-400 hover:bg-sky-500/25 border border-sky-500/30 text-xs font-semibold transition-colors"
-          >
-            <ShoppingCart className="w-3.5 h-3.5" /> Reserve
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => setSelectedItemForDrawer(info.row.original)}
+              className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-semibold transition-colors"
+            >
+              <Sliders className="w-3.5 h-3.5 text-sky-400" /> Manage
+            </button>
+            <button
+              onClick={() => {
+                setReserveModalItem(info.row.original);
+                setReserveQty(1);
+                setReserveMsg(null);
+              }}
+              className="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-sky-500/15 text-sky-400 hover:bg-sky-500/25 border border-sky-500/30 text-xs font-semibold transition-colors"
+            >
+              <ShoppingCart className="w-3.5 h-3.5" /> Reserve
+            </button>
+          </div>
         ),
       },
     ],
@@ -360,6 +374,14 @@ export const InventoryTable: React.FC = () => {
           </div>
         </div>
       )}
+
+      {/* Item Details / Edit / Adjust Drawer */}
+      <ItemDrawer
+        isOpen={!!selectedItemForDrawer}
+        item={selectedItemForDrawer}
+        onClose={() => setSelectedItemForDrawer(null)}
+        onRefresh={fetchInventory}
+      />
 
       {/* Add Item Modal */}
       <AddItemModal
