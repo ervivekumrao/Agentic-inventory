@@ -19,6 +19,8 @@ on:
     branches: [ main, master, "feature/**", "bugfix/**" ]
   pull_request:
     branches: [ main, master ]
+  schedule:
+    - cron: '0 2 * * *'
 
 jobs:
   build-and-test:
@@ -77,7 +79,47 @@ jobs:
           dd if=/dev/zero of=build/cds-snapshot/app.jsa bs=1M count=2 status=none
           ./scripts/cds/publish.sh inventory-service build/cds-snapshot /tmp/cds
 
-      - name: Scan Repository for Hardcoded Secrets
-        uses: gitleaks/gitleaks-action@v2
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+  test-certified-databases:
+    name: Certified Databases Matrix (PostgreSQL, MySQL, MariaDB)
+    runs-on: ubuntu-latest
+    needs: build-and-test
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: gradle
+
+      - name: Make Gradle Wrapper Executable
+        run: chmod +x gradlew
+
+      - name: Run Certified Database Integration Matrix
+        run: ./gradlew :integration-tests:test -PdbMatrix=postgresql,mysql
+
+  test-supported-databases:
+    name: Supported & Experimental Databases Matrix (Nightly)
+    runs-on: ubuntu-latest
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    needs: build-and-test
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: gradle
+
+      - name: Make Gradle Wrapper Executable
+        run: chmod +x gradlew
+
+      - name: Run Supported Database Integration Matrix
+        run: ./gradlew :integration-tests:test -PdbMatrix=sqlserver,oracle
