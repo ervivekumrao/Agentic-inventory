@@ -1,0 +1,1 @@
+ALTER TABLE inventory_reservations ADD COLUMN IF NOT EXISTS allocation_strategy VARCHAR(64) DEFAULT 'UNIT_POOL_SKIP_LOCKED';

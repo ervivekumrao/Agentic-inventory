@@ -70,6 +70,9 @@ public class InventoryReservation {
     @Column(length = 100)
     private String ownerServiceId;
 
+    @Column(name = "allocation_strategy", length = 64)
+    private String allocationStrategy = "UNIT_POOL_SKIP_LOCKED";
+
     @Column(nullable = false, updatable = false)
     private Instant createdAt = Instant.now();
 
@@ -113,6 +116,9 @@ public class InventoryReservation {
 
     public String getOwnerServiceId() { return ownerServiceId; }
     public void setOwnerServiceId(String ownerServiceId) { this.ownerServiceId = ownerServiceId; }
+
+    public String getAllocationStrategy() { return allocationStrategy; }
+    public void setAllocationStrategy(String allocationStrategy) { this.allocationStrategy = allocationStrategy; }
 
     public Instant getCreatedAt() { return createdAt; }
     public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }

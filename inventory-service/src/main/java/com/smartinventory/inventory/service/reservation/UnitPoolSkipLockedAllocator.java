@@ -1,0 +1,182 @@
+/*
+ * Copyright (c) 2026 Vivek Umrao.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package com.smartinventory.inventory.service.reservation;
+
+import com.smartinventory.inventory.model.InventoryItem;
+import com.smartinventory.inventory.model.InventoryReservation;
+import com.smartinventory.inventory.model.InventoryReservationUnit;
+import com.smartinventory.inventory.repository.InventoryRepository;
+import com.smartinventory.inventory.repository.InventoryReservationUnitRepository;
+import com.smartinventory.inventory.service.InventoryReservationService.ReservationResult;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Component;
+
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+
+@Component
+public class UnitPoolSkipLockedAllocator implements ReservationAllocator {
+
+    private static final Logger log = LoggerFactory.getLogger(UnitPoolSkipLockedAllocator.class);
+    public static final String STRATEGY_NAME = "UNIT_POOL_SKIP_LOCKED";
+
+    private final InventoryReservationUnitRepository unitRepository;
+    private final InventoryRepository inventoryRepository;
+
+    public UnitPoolSkipLockedAllocator(
+            InventoryReservationUnitRepository unitRepository,
+            InventoryRepository inventoryRepository) {
+        this.unitRepository = unitRepository;
+        this.inventoryRepository = inventoryRepository;
+    }
+
+    @Override
+    public String strategyName() {
+        return STRATEGY_NAME;
+    }
+
+    @Override
+    public ReservationResult allocate(String sku, int quantity, String reservationId, Instant expiresAt, String reservedByUser) {
+        List<InventoryReservationUnit> lockedUnits = unitRepository.fetchAvailableUnitsForUpdate(sku, quantity);
+
+        if (lockedUnits.size() < quantity) {
+            replenishPoolFromMasterLedger(sku, quantity);
+            lockedUnits = unitRepository.fetchAvailableUnitsForUpdate(sku, quantity);
+        }
+
+        if (lockedUnits.size() < quantity) {
+            log.warn("Insufficient stock available in reservation pool for SKU: {}. Requested: {}, Available: {}",
+                    sku, quantity, lockedUnits.size());
+            throw new IllegalArgumentException("Insufficient inventory available to reserve " + quantity + " units for SKU: " + sku);
+        }
+
+        for (InventoryReservationUnit unit : lockedUnits) {
+            unit.reserve(reservationId, expiresAt);
+        }
+        unitRepository.saveAll(lockedUnits);
+
+        return new ReservationResult(
+                reservationId,
+                sku,
+                lockedUnits.size(),
+                InventoryReservation.STATUS_PENDING_PAYMENT,
+                expiresAt,
+                "Stock successfully reserved with non-blocking SKIP LOCKED"
+        );
+    }
+
+    @Override
+    public boolean release(String reservationId) {
+        List<InventoryReservationUnit> units = unitRepository.findByReservationId(reservationId);
+        if (units.isEmpty()) {
+            return false;
+        }
+
+        int count = 0;
+        for (InventoryReservationUnit unit : units) {
+            if (InventoryReservationUnit.STATUS_RESERVED.equals(unit.getStatus())) {
+                unit.release();
+                count++;
+            }
+        }
+
+        if (count > 0) {
+            unitRepository.saveAll(units);
+            log.info("Released {} reserved units back to available pool for reservationId: {}", count, reservationId);
+            return true;
+        }
+        return false;
+    }
+
+    @Override
+    public boolean claim(String reservationId) {
+        List<InventoryReservationUnit> units = unitRepository.findByReservationId(reservationId);
+        if (units.isEmpty()) {
+            return false;
+        }
+
+        int count = 0;
+        for (InventoryReservationUnit unit : units) {
+            if (InventoryReservationUnit.STATUS_RESERVED.equals(unit.getStatus())) {
+                unit.claim();
+                count++;
+            }
+        }
+
+        if (count == 0) {
+            return units.stream().allMatch(u -> InventoryReservationUnit.STATUS_CLAIMED.equals(u.getStatus()));
+        }
+
+        unitRepository.saveAll(units);
+        return true;
+    }
+
+    @Override
+    public int expire(Instant now) {
+        List<InventoryReservationUnit> expiredUnits = unitRepository.findByStatusAndExpiresAtBefore(
+                InventoryReservationUnit.STATUS_RESERVED,
+                now
+        );
+
+        if (!expiredUnits.isEmpty()) {
+            for (InventoryReservationUnit unit : expiredUnits) {
+                unit.release();
+            }
+            unitRepository.saveAll(expiredUnits);
+            log.info("Auto-reaper reclaimed {} expired reservation units back to pool", expiredUnits.size());
+        }
+        return expiredUnits.size();
+    }
+
+    public void replenishPoolFromMasterLedger(String sku, int minimumNeeded) {
+        try {
+            Optional<InventoryItem> checkItem = inventoryRepository.findBySku(sku);
+            if (checkItem.isEmpty() || checkItem.get().getQuantity() <= 0) {
+                return;
+            }
+
+            InventoryItem item = inventoryRepository.findBySkuForUpdate(sku).orElse(null);
+            if (item == null) {
+                return;
+            }
+
+            long currentAvailable = unitRepository.countBySkuAndStatus(sku, InventoryReservationUnit.STATUS_AVAILABLE);
+            long currentReserved = unitRepository.countBySkuAndStatus(sku, InventoryReservationUnit.STATUS_RESERVED);
+            long activeUnits = currentAvailable + currentReserved;
+
+            long unpooledStock = item.getQuantity() - activeUnits;
+            if (unpooledStock <= 0) {
+                return;
+            }
+
+            long unitsToCreate = Math.min(unpooledStock, Math.max(minimumNeeded, 500 - currentAvailable));
+            if (unitsToCreate > 0) {
+                List<InventoryReservationUnit> newUnits = new ArrayList<>();
+                for (int i = 0; i < unitsToCreate; i++) {
+                    newUnits.add(new InventoryReservationUnit(sku));
+                }
+                unitRepository.saveAll(newUnits);
+                log.info("Replenished reservation pool for SKU: {} with {} new units", sku, unitsToCreate);
+            }
+        } catch (Exception e) {
+            log.debug("Replenishment contention for SKU {}: {}", sku, e.getMessage());
+        }
+    }
+}

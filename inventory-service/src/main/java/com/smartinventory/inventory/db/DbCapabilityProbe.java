@@ -31,12 +31,26 @@ public class DbCapabilityProbe {
     private static final Logger log = LoggerFactory.getLogger(DbCapabilityProbe.class);
 
     private final DataSource dataSource;
+    private volatile DbCapabilities cachedCapabilities;
 
     public DbCapabilityProbe(DataSource dataSource) {
         this.dataSource = dataSource;
     }
 
     public DbCapabilities probeCapabilities() {
+        if (cachedCapabilities != null) {
+            return cachedCapabilities;
+        }
+        synchronized (this) {
+            if (cachedCapabilities != null) {
+                return cachedCapabilities;
+            }
+            cachedCapabilities = doProbe();
+            return cachedCapabilities;
+        }
+    }
+
+    private DbCapabilities doProbe() {
         if (dataSource == null) {
             return new DbCapabilities("H2", 2, 0, false, DbCapabilities.SkipLockedSyntax.NONE, DbCapabilities.DbMaturity.BASIC);
         }
