@@ -20,7 +20,7 @@ Baseline recorded on untouched repository (`main` branch):
 | T0.1 | Baseline and progress file | COMPLETED | 1235a6b | Created `docs/plan/ENTERPRISE_READINESS_PLAN.md` and `docs/plan/PROGRESS.md`; baseline verify commands executed successfully. |
 | T0.2 | Fix documentation drift | COMPLETED | 13bbf73 | Resolved doc drift in `README.md`, `ADR 0002`, and `ADR 0016` regarding login rate limiting, PostgreSQL skip-locked reservation status, and UI localStorage usage. |
 | T1.1 | Write ADR 0021 and support matrix | COMPLETED | 5473574 | Created `ADR 0021` for portable reservation strategies, updated `ADR 0001` status, updated `docs/adr/README.md` index, and added Database Support Tiers table to `README.md`. |
-| T1.2 | Real-database test harness with Testcontainers | COMPLETED | Pending commit | Created `AbstractDatabaseIT` test harness with Testcontainers (PostgreSQL 16, MySQL 8.4, MariaDB 11, MSSQL, Oracle), `@DynamicPropertySource` configuration, and Gradle `-PdbMatrix` selection. Note: MySQL run fails as expected at this stage because vendor Flyway DDL migrations arrive in T1.5. |
+| T1.2 | Real-database test harness with Testcontainers | COMPLETED | cd58d0f | Created `AbstractDatabaseIT` test harness with Testcontainers (PostgreSQL 16, MySQL 8.4, MariaDB 11, MSSQL, Oracle), `@DynamicPropertySource` configuration, and Gradle `-PdbMatrix` selection. Note: MySQL run fails as expected at this stage because vendor Flyway DDL migrations arrive in T1.5. |
 | T1.3 | Capability probe and strategy configuration | NOT_STARTED | - | - |
 | T1.4 | Extract a ReservationAllocator port | NOT_STARTED | - | - |
 | T1.5 | Vendor-aware Flyway migrations | NOT_STARTED | - | - |
