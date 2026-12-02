@@ -33,7 +33,7 @@ Baseline recorded on untouched repository (`main` branch):
 | T1.12 | Driver packaging and licence check | NOT_STARTED | - | - |
 | T1.13 | Cross-database invariant test and CI matrix | NOT_STARTED | - | - |
 | T2.1 | Backend update, search/filter, locations APIs | COMPLETED | 4447936 | Implemented `PUT /api/inventory/{sku}`, extended `GET /api/inventory` with search/location/lowStock/sort params using JPA Specification, added `LocationController` and DTOs, updated `SecurityConfig`, and added controller tests (including 403 and 409 cases). |
-| T2.2 | UI foundation (API layer, types, errors, permissions) | COMPLETED | Pending commit | Created `api/` modules (`client.ts`, `types.ts`, `inventory.ts`, `suppliers.ts`, `purchaseOrders.ts`, `locations.ts`), error normalizer, QueryClientProvider, `useCan` hook, `Toast`, and `Modal` UI components with unit tests. |
+| T2.2 | UI foundation (API layer, types, errors, permissions) | COMPLETED | 28e1c2e | Created `api/` modules (`client.ts`, `types.ts`, `inventory.ts`, `suppliers.ts`, `purchaseOrders.ts`, `locations.ts`), error normalizer, QueryClientProvider, `useCan` hook, `Toast`, and `Modal` UI components with unit tests. |
 | T2.3 | Add item form | NOT_STARTED | - | - |
 | T2.4 | Edit item, adjust stock and ledger drawer | NOT_STARTED | - | - |
 | T2.5 | CSV import wizard | NOT_STARTED | - | - |
