@@ -33,6 +33,8 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Properties;
 
 /**
@@ -117,14 +119,17 @@ public class MigrationSeederTool {
     private static void runFlywayMigrations(HikariDataSource dataSource, Properties props) {
         log.info("🔄 Running Flyway Database Migrations...");
         boolean baselineOnMigrate = Boolean.parseBoolean(props.getProperty("migration.baseline-on-migrate", "true"));
-        String locationsProp = props.getProperty("migration.locations", "classpath:db/migration,filesystem:inventory-service/src/main/resources/db/migration,filesystem:src/main/resources/db/migration");
-        String[] locs = locationsProp.split(",");
+        String vendor = resolveVendorName(dataSource);
+
+        List<String> locationList = new ArrayList<>();
+        locationList.add("classpath:db/migration/common");
+        locationList.add("classpath:db/migration/" + vendor);
 
         try {
             Flyway flyway = Flyway.configure()
                     .dataSource(dataSource)
                     .baselineOnMigrate(baselineOnMigrate)
-                    .locations(locs)
+                    .locations(locationList.toArray(new String[0]))
                     .validateMigrationNaming(false)
                     .load();
 
@@ -137,20 +142,31 @@ public class MigrationSeederTool {
         try (Connection conn = dataSource.getConnection()) {
             if (!recordExists(conn, "SELECT COUNT(*) FROM information_schema.tables WHERE table_name = ?", "roles")) {
                 log.info("📄 Executing initial database schema migrations directly via JDBC fallback...");
-                executeDirectMigrations(dataSource);
+                executeDirectMigrations(dataSource, vendor);
             }
         } catch (Exception e) {
             log.error("Failed schema check or direct DDL fallback: {}", e.getMessage(), e);
         }
     }
 
-    private static void executeDirectMigrations(HikariDataSource dataSource) {
+    private static String resolveVendorName(HikariDataSource dataSource) {
+        try (Connection conn = dataSource.getConnection()) {
+            String name = conn.getMetaData().getDatabaseProductName().toLowerCase();
+            if (name.contains("postgres")) return "postgresql";
+            if (name.contains("mariadb")) return "mariadb";
+            if (name.contains("mysql")) return "mysql";
+            if (name.contains("sql server") || name.contains("microsoft")) return "sqlserver";
+            if (name.contains("oracle")) return "oracle";
+            if (name.contains("db2")) return "db2";
+            if (name.contains("h2")) return "postgresql";
+        } catch (Exception ignored) {}
+        return "postgresql";
+    }
+
+    private static void executeDirectMigrations(HikariDataSource dataSource, String vendor) {
+        String prefix = "db/migration/" + vendor + "/";
         String[] scripts = {
-            "db/migration/V1__init_schema.sql",
-            "db/migration/V2__multi_location_stock_positions.sql",
-            "db/migration/V3__add_domain_expansion_tables.sql",
-            "db/migration/V4__reservation_ownership.sql",
-            "db/migration/V5__pgvector_feedback.sql"
+            prefix + "V1__init_schema.sql"
         };
         for (String script : scripts) {
             try {

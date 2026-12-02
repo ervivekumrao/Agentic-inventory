@@ -25,6 +25,9 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 import javax.sql.DataSource;
+import java.sql.Connection;
+import java.util.ArrayList;
+import java.util.List;
 
 @Configuration
 public class FlywayMigrationConfig {
@@ -35,20 +38,45 @@ public class FlywayMigrationConfig {
     @ConditionalOnProperty(name = "spring.flyway.enabled", havingValue = "true", matchIfMissing = true)
     public Flyway flyway(
             DataSource dataSource,
-            @Value("${spring.flyway.locations:classpath:db/migration}") String locations,
+            @Value("${spring.flyway.locations:}") String locationsProp,
             @Value("${spring.flyway.baseline-on-migrate:true}") boolean baselineOnMigrate,
             @Value("${spring.flyway.baseline-version:0}") String baselineVersion,
             @Value("${spring.flyway.out-of-order:false}") boolean outOfOrder) {
-        log.info("Executing Flyway database migrations from location: {}", locations);
+
+        String vendor = resolveVendorName(dataSource);
+        List<String> locationList = new ArrayList<>();
+        locationList.add("classpath:db/migration/common");
+        locationList.add("classpath:db/migration/" + vendor);
+        if ("h2".equals(vendor)) {
+            locationList.add("classpath:db/migration/postgresql");
+        }
+
+        log.info("Executing Flyway database migrations for vendor '{}' from locations: {}", vendor, locationList);
         Flyway flyway = Flyway.configure()
                 .dataSource(dataSource)
                 .baselineOnMigrate(baselineOnMigrate)
                 .baselineVersion(baselineVersion)
                 .outOfOrder(outOfOrder)
-                .locations(locations.split(","))
+                .locations(locationList.toArray(new String[0]))
                 .load();
         flyway.migrate();
         log.info("Flyway database migrations applied successfully.");
         return flyway;
+    }
+
+    private String resolveVendorName(DataSource dataSource) {
+        try (Connection conn = dataSource.getConnection()) {
+            String name = conn.getMetaData().getDatabaseProductName().toLowerCase();
+            if (name.contains("postgres")) return "postgresql";
+            if (name.contains("mariadb")) return "mariadb";
+            if (name.contains("mysql")) return "mysql";
+            if (name.contains("sql server") || name.contains("microsoft")) return "sqlserver";
+            if (name.contains("oracle")) return "oracle";
+            if (name.contains("db2")) return "db2";
+            if (name.contains("h2")) return "h2";
+        } catch (Exception e) {
+            log.warn("Could not detect database vendor from DataSource: {}", e.getMessage());
+        }
+        return "postgresql";
     }
 }
