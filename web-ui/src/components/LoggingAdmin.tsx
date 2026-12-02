@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import axios from 'axios';
+import { apiClient } from '../api/client';
 import { ShieldAlert, Search, RefreshCw, CheckCircle, RotateCcw, X, Layers, Filter } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
@@ -36,7 +36,7 @@ export const LoggingAdmin: React.FC = () => {
     setStatusMsg(null);
     try {
       // First attempt multi-service aggregator endpoint
-      const response = await axios.get('/api/admin/multi-loggers');
+      const response = await apiClient.get('/api/admin/multi-loggers');
       const data = response.data;
       if (data && Array.isArray(data.loggers)) {
         setLoggers(data.loggers);
@@ -49,7 +49,7 @@ export const LoggingAdmin: React.FC = () => {
     } catch (err: any) {
       // Fallback to single-service Spring Boot actuator
       try {
-        const response = await axios.get('/actuator/loggers');
+        const response = await apiClient.get('/actuator/loggers');
         const loggerMap = response.data.loggers || {};
         const list: LoggerEntry[] = Object.keys(loggerMap).map((key) => ({
           serviceId: 'inventory-service',
@@ -79,12 +79,12 @@ export const LoggingAdmin: React.FC = () => {
   const updateLoggerLevel = async (serviceId: string, loggerName: string, level: string | null) => {
     try {
       try {
-        await axios.post(`/api/admin/multi-loggers/${serviceId}/${encodeURIComponent(loggerName)}`, {
+        await apiClient.post(`/api/admin/multi-loggers/${serviceId}/${encodeURIComponent(loggerName)}`, {
           configuredLevel: level,
         });
       } catch {
         // Fallback for direct actuator endpoint
-        await axios.post(`/actuator/loggers/${loggerName}`, { configuredLevel: level });
+        await apiClient.post(`/actuator/loggers/${loggerName}`, { configuredLevel: level });
       }
       setStatusMsg(`Updated logger '${loggerName}' [${serviceId}] level to ${level || 'DEFAULT (Inherited)'}`);
       fetchLoggers();

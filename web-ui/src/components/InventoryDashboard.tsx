@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import axios from 'axios';
+import { apiClient } from '../api/client';
 import { Package, DollarSign, AlertTriangle, Layers, Building2, RefreshCw } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell, PieChart, Pie } from 'recharts';
 import { useAuth } from '../context/AuthContext';
@@ -35,11 +35,11 @@ export const InventoryDashboard: React.FC = () => {
     setError(null);
     try {
       const [summaryRes, itemsRes] = await Promise.all([
-        axios.get('/api/inventory/summary').catch((e) => {
+        apiClient.get('/api/inventory/summary').catch((e) => {
           console.warn('Summary API fetch failed:', e);
           return null;
         }),
-        axios.get('/api/inventory?page=0&size=100')
+        apiClient.get('/api/inventory?page=0&size=100')
       ]);
       if (summaryRes?.data) {
         setSummary(summaryRes.data);

@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import axios from 'axios';
+import { apiClient } from '../api/client';
 import { Bot, Send, User, Download, FileSpreadsheet, FileText, Sparkles, ThumbsUp, ThumbsDown, Check, Loader2, Wrench, AlertTriangle } from 'lucide-react';
 import { marked } from 'marked';
 import DOMPurify from 'dompurify';
@@ -67,7 +67,7 @@ export const AgenticWorkspace: React.FC = () => {
     setLoading(true);
 
     try {
-      const response = await axios.post('/api/ai/query', { query: q });
+      const response = await apiClient.post('/api/ai/query', { query: q });
       const data = response.data || {};
       const agentMsg: ChatMessage = {
         id: (Date.now() + 1).toString(),
@@ -97,7 +97,7 @@ export const AgenticWorkspace: React.FC = () => {
 
   const handleFeedback = async (msgId: string, originalQuery: string, rating: 'THUMBS_UP' | 'THUMBS_DOWN') => {
     try {
-      await axios.post('/api/ai/feedback', {
+      await apiClient.post('/api/ai/feedback', {
         originalQuery,
         rating,
         correctedIntent: 'CUSTOM_SORT_FILTER',

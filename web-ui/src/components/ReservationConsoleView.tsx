@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import axios from 'axios';
+import { apiClient } from '../api/client';
 import { Clock, RefreshCw, CheckCircle, XCircle, AlertCircle, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
@@ -23,7 +23,7 @@ export const ReservationConsoleView: React.FC = () => {
     setLoading(true);
     setError(null);
     try {
-      const res = await axios.get('/api/inventory/reservations/active');
+      const res = await apiClient.get('/api/inventory/reservations/active');
       setReservations(res.data || []);
     } catch (err: any) {
       setError(err.response?.data?.message || 'Failed to fetch active stock reservations.');
@@ -38,7 +38,7 @@ export const ReservationConsoleView: React.FC = () => {
 
   const handleClaim = async (reservationId: string) => {
     try {
-      await axios.post(`/api/inventory/reservations/claim/${reservationId}`);
+      await apiClient.post(`/api/inventory/reservations/claim/${reservationId}`);
       fetchReservations();
     } catch (err: any) {
       alert(err.response?.data?.message || 'Claim reservation failed.');
@@ -47,7 +47,7 @@ export const ReservationConsoleView: React.FC = () => {
 
   const handleRelease = async (reservationId: string) => {
     try {
-      await axios.post(`/api/inventory/reservations/release/${reservationId}`);
+      await apiClient.post(`/api/inventory/reservations/release/${reservationId}`);
       fetchReservations();
     } catch (err: any) {
       alert(err.response?.data?.message || 'Release reservation failed.');
