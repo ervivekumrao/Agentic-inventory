@@ -46,7 +46,12 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenL
   }, [userMenuOpen]);
 
   const userInitial = user?.username ? user.username.charAt(0).toUpperCase() : 'U';
-  const userRole = user?.roles?.[0]?.replace('ROLE_', '') || 'USER';
+  const userRoles = user?.roles || [];
+  const isAdminOrManager = userRoles.some(r => {
+    const u = String(r).toUpperCase();
+    return u.includes('ADMIN') || u.includes('MANAGER');
+  });
+  const displayRole = userRoles[0] ? userRoles[0].replace('ROLE_', '') : 'USER';
 
   return (
     <header className="sticky top-0 z-50 bg-slate-900/90 backdrop-blur-md border-b border-slate-800 px-4 md:px-6 py-3 flex flex-wrap items-center justify-between shadow-xl">
@@ -165,7 +170,7 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenL
           Log Admin
         </button>
 
-        {isAuthenticated && (userRole === 'ADMIN' || userRole === 'MANAGER') && (
+        {isAuthenticated && isAdminOrManager && (
           <button
             role="tab"
             aria-selected={activeTab === 'users'}
@@ -217,7 +222,7 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenL
                     <div className="flex items-center gap-1 mt-0.5">
                       <Shield className="w-3 h-3 text-sky-400" />
                       <span className="text-[10px] text-sky-300 font-medium tracking-wider">
-                        {userRole}
+                        {displayRole}
                       </span>
                     </div>
                   </div>
