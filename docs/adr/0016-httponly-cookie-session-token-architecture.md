@@ -3,6 +3,8 @@
 ## Status
 Proposed (GATE - Awaiting Approval)
 
+> **Current implementation note:** The UI currently uses `localStorage` (`smart_inventory_jwt`) in `AuthContext.tsx` until task T4.2 is implemented.
+
 ## Context
 Currently, `AuthContext.tsx` stores the JWT bearer token in browser `localStorage` (`localStorage.getItem('smart_inventory_token')`). Tokens stored in `localStorage` are vulnerable to Cross-Site Scripting (XSS) exfiltration if an attacker injects malicious scripts into the frontend DOM context.
 

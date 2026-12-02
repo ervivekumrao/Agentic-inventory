@@ -393,7 +393,7 @@ The generator signs in with the four development passwords above, so it works on
 | Input | Page size is clamped, bulk and CSV imports are size-limited, forecasting inputs have bounds |
 | Logging | User query text is logged by length only at INFO level |
 
-**Known security gaps** (tracked, see [Known limitations](#known-limitations)): there is no login throttling, no Content-Security-Policy or HSTS headers, the JWT is stored in browser `localStorage`, published container ports bind to all interfaces in the development Compose file, and the seeded users have public default passwords unless you override them.
+**Known security gaps** (tracked, see [Known limitations](#known-limitations)): in-memory login throttling is present (`LoginRateLimiterService` blocks IP:username after 5 failed attempts for 15 minutes), no Content-Security-Policy or HSTS headers, the JWT is stored in browser `localStorage`, published container ports bind to all interfaces in the development Compose file, and the seeded users have public default passwords unless you override them.
 
 **Reporting a vulnerability:** please contact the maintainer privately rather than opening a public issue, and include reproduction steps.
 
@@ -466,7 +466,7 @@ Legend: **Implemented** (works as described), **Partial** (works with stated lim
 | Reservations: reserve, claim, release, expiry, idempotency | Implemented | PostgreSQL only; 50 units per reservation, 500-unit pool per SKU |
 | Purchase orders and suppliers | Implemented | Create, approve, receive; React workspace |
 | Product catalog (MongoDB) | Implemented | `GET` endpoints are public by design |
-| Authentication and roles | Partial | JWT in inventory-service, HTTP Basic in catalog-service; no login throttling or SSO |
+| Authentication and roles | Partial | JWT in inventory-service (with in-memory rate limiting: 5 failed attempts locks IP:username for 15 min), HTTP Basic in catalog-service; no SSO |
 | Transactional outbox and Kafka events | Implemented | At least once; dead-lettered after five attempts; the only consumer logs events |
 | Cluster-safe scheduled jobs (ShedLock) | Implemented | Reaper, outbox relay and cleanup jobs |
 | Redis flash-sale admission gate | Planned | Component and tests exist; nothing calls it yet |
@@ -489,7 +489,7 @@ Legend: **Implemented** (works as described), **Partial** (works with stated lim
 - **CSV import overwrites quantities.** It does not update the reservation pool, and its ledger rows record the imported quantity rather than the difference from the previous quantity.
 - **Event consumers.** Nothing consumes the Kafka events yet apart from a logging listener.
 - **Forecasts are indicative.** There is no seasonal model fitting and the AI answer check is a numeric heuristic, so do not commit purchasing money on these numbers.
-- **Security gaps.** No login throttling, no CSP or HSTS headers, token in `localStorage`, dev Compose ports bind to all interfaces, public default user passwords, and a known set of third-party dependency updates (the spreadsheet export library) is pending.
+- **Security gaps.** In-memory login throttling exists (`LoginRateLimiterService` locks IP:username for 15 minutes after 5 failed attempts), no CSP or HSTS headers, token in `localStorage`, dev Compose ports bind to all interfaces, public default user passwords, and a known set of third-party dependency updates (the spreadsheet export library) is pending.
 - **Web UI.** Desktop-first; the stock table shows at most the first 100 rows; the dashboard valuation is unavailable because prices live in the catalog and are not joined into stock data.
 - **Third-party LLMs.** In LLM mode, inventory context is sent to the provider you configure. Decide your data policy first.
 

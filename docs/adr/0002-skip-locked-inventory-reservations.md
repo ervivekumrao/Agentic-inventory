@@ -1,7 +1,7 @@
 # ADR 0002: High-Scale Inventory Reservations via FOR UPDATE SKIP LOCKED
 
 ## Status
-Approved
+Accepted for PostgreSQL; superseded in part by ADR 0021
 
 ## Context
 During peak flash sales or high-concurrency checkout events, hundreds of concurrent customer requests attempt to reserve stock for popular SKUs. Traditional database locking strategies (e.g. pessimistic locking on a single master inventory stock row) serialize requests, leading to row lock contention, database connection pool exhaustion, transaction timeouts, and high error rates.

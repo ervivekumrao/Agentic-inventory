@@ -7,7 +7,7 @@ This directory documents key architectural decisions made for the **Smart Invent
 | ADR ID | Title | Status | Date |
 | :--- | :--- | :---: | :--- |
 | **[ADR-0001](0001-multi-database-dialect-abstraction.md)** | Multi-Database Dialect Abstraction Framework (Postgres, MySQL, Oracle, MSSQL, DB2) | Approved | 2026-05-15 |
-| **[ADR-0002](0002-skip-locked-inventory-reservations.md)** | High-Scale Inventory Reservations via `FOR UPDATE SKIP LOCKED` | Approved | 2026-05-15 |
+| **[ADR-0002](0002-skip-locked-inventory-reservations.md)** | High-Scale Inventory Reservations via `FOR UPDATE SKIP LOCKED` | Accepted for PostgreSQL; superseded in part by ADR 0021 | 2026-05-15 |
 | **[ADR-0003](0003-transactional-outbox-event-streaming.md)** | Transactional Outbox Pattern for Dual-Write ACID & Kafka Consistency | Approved | 2026-05-15 |
 | **[ADR-0004](0004-polyglot-ai-agent-architecture.md)** | Polyglot Dual-Mode AI Agent (Local Scikit-Learn ML + External Cloud LLMs) | Approved | 2026-05-15 |
 | **[ADR-0005](0005-flyway-schema-migration.md)** | Deterministic Schema Migration with Flyway Across SQL Dialects | Approved | 2026-05-15 |

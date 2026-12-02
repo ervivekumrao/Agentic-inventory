@@ -18,7 +18,7 @@ Baseline recorded on untouched repository (`main` branch):
 | Task ID | Description | Status | Commits | Notes / Open Questions |
 |---|---|---|---|---|
 | T0.1 | Baseline and progress file | COMPLETED | 1235a6b | Created `docs/plan/ENTERPRISE_READINESS_PLAN.md` and `docs/plan/PROGRESS.md`; baseline verify commands executed successfully. |
-| T0.2 | Fix documentation drift | NOT_STARTED | - | - |
+| T0.2 | Fix documentation drift | COMPLETED | Pending commit | Resolved doc drift in `README.md`, `ADR 0002`, and `ADR 0016` regarding login rate limiting, PostgreSQL skip-locked reservation status, and UI localStorage usage. |
 | T1.1 | Write ADR 0021 and support matrix | NOT_STARTED | - | - |
 | T1.2 | Real-database test harness with Testcontainers | NOT_STARTED | - | - |
 | T1.3 | Capability probe and strategy configuration | NOT_STARTED | - | - |
