@@ -21,6 +21,7 @@ import com.smartinventory.inventory.dto.BulkImportResult;
 import com.smartinventory.inventory.dto.CreateInventoryItemRequest;
 import com.smartinventory.inventory.dto.PagedResponse;
 import com.smartinventory.inventory.dto.StockAdjustmentRequest;
+import com.smartinventory.inventory.dto.UpdateInventoryItemRequest;
 import com.smartinventory.inventory.importer.BulkDataImporter;
 import com.smartinventory.inventory.model.InventoryItem;
 import com.smartinventory.inventory.model.StockTransaction;
@@ -35,6 +36,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -75,18 +77,39 @@ public class InventoryController {
         this.stockPositionRepository = stockPositionRepository;
     }
 
+    private Sort parseSortParam(String sort) {
+        if (sort == null || sort.isBlank()) {
+            return Sort.by(Sort.Direction.ASC, "sku");
+        }
+        String[] parts = sort.split(",");
+        String property = parts[0].trim();
+        if (!List.of("sku", "quantity", "reorderThreshold", "warehouseLocation", "updatedAt").contains(property)) {
+            property = "sku";
+        }
+        Sort.Direction direction = Sort.Direction.ASC;
+        if (parts.length > 1 && "desc".equalsIgnoreCase(parts[1].trim())) {
+            direction = Sort.Direction.DESC;
+        }
+        return Sort.by(direction, property);
+    }
+
     @GetMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'ENTRY_OPERATOR', 'USER')")
     public ResponseEntity<PagedResponse<InventoryItem>> getAllInventory(
+            @RequestParam(required = false) String q,
+            @RequestParam(required = false) String location,
             @RequestParam(required = false) Boolean lowStock,
+            @RequestParam(required = false) String sort,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
         int validPage = Math.max(0, page);
         int validSize = Math.min(Math.max(1, size), 200);
-        log.debug("GET /api/inventory requested with lowStock filter: {}, page: {}, size: {}", lowStock, validPage, validSize);
+        log.debug("GET /api/inventory requested with q: {}, location: {}, lowStock: {}, sort: {}, page: {}, size: {}",
+                q, location, lowStock, sort, validPage, validSize);
 
-        Pageable pageable = PageRequest.of(validPage, validSize);
-        Page<InventoryItem> pagedResult = inventoryService.getAllInventoryPaged(Boolean.TRUE.equals(lowStock), pageable);
+        Sort sortObj = parseSortParam(sort);
+        Pageable pageable = PageRequest.of(validPage, validSize, sortObj);
+        Page<InventoryItem> pagedResult = inventoryService.searchInventoryPaged(q, location, lowStock, pageable);
 
         return ResponseEntity.ok(PagedResponse.of(
                 pagedResult.getContent(),
@@ -142,6 +165,18 @@ public class InventoryController {
         InventoryItem created = inventoryService.createInventoryItem(item);
         log.info("Inventory item created successfully for SKU: {}", created.getSku());
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
+    }
+
+    @PutMapping(value = "/{sku}", produces = MediaType.APPLICATION_JSON_VALUE)
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'ENTRY_OPERATOR')")
+    public ResponseEntity<InventoryItem> updateInventoryItem(
+            @PathVariable String sku,
+            @Valid @RequestBody UpdateInventoryItemRequest req) {
+        log.info("PUT /api/inventory/{} requested: reorderThreshold={}, location={}",
+                sku, req.reorderThreshold(), req.warehouseLocation());
+        InventoryItem updated = inventoryService.updateInventoryItem(sku, req.reorderThreshold(), req.warehouseLocation());
+        log.info("Inventory item updated successfully for SKU: {}", sku);
+        return ResponseEntity.ok(updated);
     }
 
     @PostMapping(value = "/bulk", produces = MediaType.APPLICATION_JSON_VALUE)

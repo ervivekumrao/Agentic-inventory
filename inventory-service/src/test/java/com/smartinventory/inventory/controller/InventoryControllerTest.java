@@ -40,7 +40,11 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+import org.springframework.context.annotation.Import;
+import com.smartinventory.inventory.config.SecurityConfig;
+
 @WebMvcTest(InventoryController.class)
+@Import(SecurityConfig.class)
 class InventoryControllerTest {
 
     @Autowired
@@ -67,11 +71,66 @@ class InventoryControllerTest {
         InventoryItem item = new InventoryItem("SKU-001", 100, 10, "WH-1");
         item.setId(1L);
         org.springframework.data.domain.Page<InventoryItem> paged = new org.springframework.data.domain.PageImpl<>(List.of(item));
-        when(inventoryService.getAllInventoryPaged(eq(false), any(org.springframework.data.domain.Pageable.class))).thenReturn(paged);
+        when(inventoryService.searchInventoryPaged(eq("SKU"), eq("WH-1"), eq(true), any(org.springframework.data.domain.Pageable.class))).thenReturn(paged);
 
-        mockMvc.perform(get("/api/inventory"))
+        mockMvc.perform(get("/api/inventory?q=SKU&location=WH-1&lowStock=true&sort=quantity,desc"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content[0].sku").value("SKU-001"));
+    }
+
+    @Test
+    @WithMockUser(username = "manager", roles = {"MANAGER"})
+    void updateInventoryItem_shouldReturnUpdated() throws Exception {
+        InventoryItem item = new InventoryItem("SKU-001", 100, 15, "WH-NEW");
+        item.setId(1L);
+        when(inventoryService.updateInventoryItem(eq("SKU-001"), eq(15), eq("WH-NEW"))).thenReturn(item);
+
+        Map<String, Object> req = Map.of(
+                "reorderThreshold", 15,
+                "warehouseLocation", "WH-NEW"
+        );
+
+        mockMvc.perform(put("/api/inventory/SKU-001")
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(req)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.reorderThreshold").value(15))
+                .andExpect(jsonPath("$.warehouseLocation").value("WH-NEW"));
+    }
+
+    @Test
+    @WithMockUser(username = "viewer", roles = {"USER"})
+    void updateInventoryItem_shouldReturnForbidden_forUserRole() throws Exception {
+        Map<String, Object> req = Map.of(
+                "reorderThreshold", 15,
+                "warehouseLocation", "WH-NEW"
+        );
+
+        mockMvc.perform(put("/api/inventory/SKU-001")
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(req)))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser(username = "admin", roles = {"ADMIN"})
+    void updateInventoryItem_shouldReturnConflict_onOptimisticLockFailure() throws Exception {
+        when(inventoryService.updateInventoryItem(eq("SKU-001"), eq(15), eq("WH-NEW")))
+                .thenThrow(new org.springframework.orm.ObjectOptimisticLockingFailureException(InventoryItem.class, "SKU-001"));
+
+        Map<String, Object> req = Map.of(
+                "reorderThreshold", 15,
+                "warehouseLocation", "WH-NEW"
+        );
+
+        mockMvc.perform(put("/api/inventory/SKU-001")
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(req)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error").value("The inventory item was modified concurrently by another transaction. Please retry."));
     }
 
     @Test

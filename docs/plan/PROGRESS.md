@@ -32,7 +32,7 @@ Baseline recorded on untouched repository (`main` branch):
 | T1.11 | Portable bulk upsert | NOT_STARTED | - | - |
 | T1.12 | Driver packaging and licence check | NOT_STARTED | - | - |
 | T1.13 | Cross-database invariant test and CI matrix | NOT_STARTED | - | - |
-| T2.1 | Backend update, search/filter, locations APIs | NOT_STARTED | - | - |
+| T2.1 | Backend update, search/filter, locations APIs | COMPLETED | Pending commit | Implemented `PUT /api/inventory/{sku}`, extended `GET /api/inventory` with search/location/lowStock/sort params using JPA Specification, added `LocationController` and DTOs, updated `SecurityConfig`, and added controller tests (including 403 and 409 cases). |
 | T2.2 | UI foundation (API layer, types, errors, permissions) | NOT_STARTED | - | - |
 | T2.3 | Add item form | NOT_STARTED | - | - |
 | T2.4 | Edit item, adjust stock and ledger drawer | NOT_STARTED | - | - |

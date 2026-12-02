@@ -25,12 +25,19 @@ import com.smartinventory.inventory.repository.OutboxEventRepository;
 import com.smartinventory.inventory.repository.InventoryRepository;
 import com.smartinventory.inventory.repository.InventoryReservationUnitRepository;
 import com.smartinventory.inventory.repository.StockTransactionRepository;
+import jakarta.persistence.criteria.Predicate;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -66,20 +73,36 @@ public class InventoryService {
     private static final com.fasterxml.jackson.databind.ObjectMapper OBJECT_MAPPER = new com.fasterxml.jackson.databind.ObjectMapper()
             .registerModule(new com.fasterxml.jackson.datatype.jsr310.JavaTimeModule());
 
-    public org.springframework.data.domain.Page<InventoryItem> getAllInventoryPaged(boolean lowStockOnly, org.springframework.data.domain.Pageable pageable) {
-        log.trace("Fetching paged inventory items (lowStockOnly={})", lowStockOnly);
-        org.springframework.data.domain.Pageable sortedPageable = pageable;
+    public Page<InventoryItem> getAllInventoryPaged(boolean lowStockOnly, Pageable pageable) {
+        return searchInventoryPaged(null, null, lowStockOnly, pageable);
+    }
+
+    public Page<InventoryItem> searchInventoryPaged(String query, String location, Boolean lowStockOnly, Pageable pageable) {
+        log.trace("Searching paged inventory items (q={}, location={}, lowStock={})", query, location, lowStockOnly);
+        Pageable sortedPageable = pageable;
         if (pageable.getSort().isUnsorted()) {
-            sortedPageable = org.springframework.data.domain.PageRequest.of(
+            sortedPageable = PageRequest.of(
                     pageable.getPageNumber(),
                     pageable.getPageSize(),
-                    org.springframework.data.domain.Sort.by("sku")
+                    Sort.by("sku")
             );
         }
-        if (lowStockOnly) {
-            return inventoryRepository.findLowStockItems(sortedPageable);
-        }
-        return inventoryRepository.findAll(sortedPageable);
+
+        Specification<InventoryItem> spec = (root, q, cb) -> {
+            List<Predicate> predicates = new ArrayList<>();
+            if (query != null && !query.isBlank()) {
+                predicates.add(cb.like(cb.lower(root.get("sku")), "%" + query.trim().toLowerCase() + "%"));
+            }
+            if (location != null && !location.isBlank()) {
+                predicates.add(cb.equal(cb.lower(root.get("warehouseLocation")), location.trim().toLowerCase()));
+            }
+            if (Boolean.TRUE.equals(lowStockOnly)) {
+                predicates.add(cb.lessThanOrEqualTo(root.get("quantity"), root.get("reorderThreshold")));
+            }
+            return cb.and(predicates.toArray(new Predicate[0]));
+        };
+
+        return inventoryRepository.findAll(spec, sortedPageable);
     }
 
     public Optional<InventoryItem> getInventoryBySku(String sku) {
@@ -120,6 +143,28 @@ public class InventoryService {
         saveOutboxEvent(saved.getSku(), saved.getQuantity(), "CREATED");
         log.debug("Inventory item saved and outbox event persisted for SKU: {}", saved.getSku());
         return saved;
+    }
+
+    @Transactional
+    public InventoryItem updateInventoryItem(String sku, Integer reorderThreshold, String warehouseLocation) {
+        log.debug("Updating inventory item for SKU: {}", sku);
+        InventoryItem item = inventoryRepository.findBySku(sku)
+                .orElseThrow(() -> {
+                    log.warn("Update failed, SKU not found: {}", sku);
+                    return new IllegalArgumentException("Inventory item not found for SKU: " + sku);
+                });
+
+        if (reorderThreshold != null) {
+            item.setReorderThreshold(reorderThreshold);
+        }
+        if (warehouseLocation != null && !warehouseLocation.isBlank()) {
+            item.setWarehouseLocation(warehouseLocation);
+        }
+
+        InventoryItem updated = inventoryRepository.save(item);
+        saveOutboxEvent(sku, updated.getQuantity(), "UPDATED");
+        log.debug("Updated inventory item for SKU: {}", sku);
+        return updated;
     }
 
     @Transactional

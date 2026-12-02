@@ -37,6 +37,7 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.*;
 
 class PaginationAndSummaryTest {
@@ -69,15 +70,15 @@ class PaginationAndSummaryTest {
         InventoryItem item = new InventoryItem("SKU-100", 20, 5, "W1");
         Page<InventoryItem> pageResult = new PageImpl<>(List.of(item));
 
-        when(inventoryService.getAllInventoryPaged(eq(false), any(Pageable.class))).thenReturn(pageResult);
+        when(inventoryService.searchInventoryPaged(isNull(), isNull(), eq(false), any(Pageable.class))).thenReturn(pageResult);
 
-        ResponseEntity<PagedResponse<InventoryItem>> response = controller.getAllInventory(false, -5, 500);
+        ResponseEntity<PagedResponse<InventoryItem>> response = controller.getAllInventory(null, null, false, null, -5, 500);
 
         assertNotNull(response);
         assertEquals(200, response.getStatusCode().value());
 
         ArgumentCaptor<Pageable> pageableCaptor = ArgumentCaptor.forClass(Pageable.class);
-        verify(inventoryService).getAllInventoryPaged(eq(false), pageableCaptor.capture());
+        verify(inventoryService).searchInventoryPaged(isNull(), isNull(), eq(false), pageableCaptor.capture());
 
         Pageable pageable = pageableCaptor.getValue();
         assertEquals(0, pageable.getPageNumber());
