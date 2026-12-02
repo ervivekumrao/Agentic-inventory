@@ -75,4 +75,9 @@ public class PostgresQueryDialect extends AbstractQueryDialect {
 
         return sql.replace("?", String.valueOf(safeLimit));
     }
+
+    @Override
+    public String getReservationLockQuery(String sku, int limit) {
+        return "SELECT id, sku, status, reservation_id, reserved_at, expires_at, created_at, version FROM inventory_reservation_units WHERE sku = ? AND status = 'AVAILABLE' ORDER BY id LIMIT ? FOR UPDATE SKIP LOCKED";
+    }
 }

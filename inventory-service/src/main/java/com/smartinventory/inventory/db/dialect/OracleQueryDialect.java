@@ -57,8 +57,6 @@ public class OracleQueryDialect extends AbstractQueryDialect {
 
     @Override
     public String getReservationLockQuery(String sku, int limit) {
-        int safeLimit = SqlSanitizer.validateLimit(limit);
-        return String.format("SELECT * FROM inventory_reservation_units WHERE sku = '%s' AND status = 'AVAILABLE' FETCH FIRST %d ROWS ONLY FOR UPDATE SKIP LOCKED",
-                SqlSanitizer.escapeLiteral(sku), safeLimit);
+        return "SELECT id, sku, status, reservation_id, reserved_at, expires_at, created_at, version FROM inventory_reservation_units WHERE id IN (SELECT id FROM inventory_reservation_units WHERE sku = ? AND status = 'AVAILABLE' ORDER BY id FETCH FIRST ? ROWS ONLY) FOR UPDATE SKIP LOCKED";
     }
 }

@@ -31,6 +31,12 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
+import com.smartinventory.inventory.db.DatabaseType;
+import com.smartinventory.inventory.db.DbCapabilities;
+import com.smartinventory.inventory.db.DbCapabilityProbe;
+import com.smartinventory.inventory.repository.ReservationUnitLockDao;
+import org.springframework.beans.factory.annotation.Autowired;
+
 @Component
 public class UnitPoolSkipLockedAllocator implements ReservationAllocator {
 
@@ -39,12 +45,25 @@ public class UnitPoolSkipLockedAllocator implements ReservationAllocator {
 
     private final InventoryReservationUnitRepository unitRepository;
     private final InventoryRepository inventoryRepository;
+    private final ReservationUnitLockDao lockDao;
+    private final DbCapabilityProbe capabilityProbe;
+
+    @Autowired
+    public UnitPoolSkipLockedAllocator(
+            InventoryReservationUnitRepository unitRepository,
+            InventoryRepository inventoryRepository,
+            @Autowired(required = false) ReservationUnitLockDao lockDao,
+            @Autowired(required = false) DbCapabilityProbe capabilityProbe) {
+        this.unitRepository = unitRepository;
+        this.inventoryRepository = inventoryRepository;
+        this.lockDao = lockDao;
+        this.capabilityProbe = capabilityProbe;
+    }
 
     public UnitPoolSkipLockedAllocator(
             InventoryReservationUnitRepository unitRepository,
             InventoryRepository inventoryRepository) {
-        this.unitRepository = unitRepository;
-        this.inventoryRepository = inventoryRepository;
+        this(unitRepository, inventoryRepository, null, null);
     }
 
     @Override
@@ -52,13 +71,25 @@ public class UnitPoolSkipLockedAllocator implements ReservationAllocator {
         return STRATEGY_NAME;
     }
 
+    private List<InventoryReservationUnit> fetchAvailableUnits(String sku, int quantity) {
+        if (lockDao != null && capabilityProbe != null) {
+            DbCapabilities caps = capabilityProbe.probeCapabilities();
+            DatabaseType dbType = DatabaseType.fromString(caps.product());
+            List<InventoryReservationUnit> units = lockDao.lockAvailableUnits(sku, quantity, dbType);
+            if (!units.isEmpty()) {
+                return units;
+            }
+        }
+        return unitRepository.fetchAvailableUnitsForUpdate(sku, quantity);
+    }
+
     @Override
     public ReservationResult allocate(String sku, int quantity, String reservationId, Instant expiresAt, String reservedByUser) {
-        List<InventoryReservationUnit> lockedUnits = unitRepository.fetchAvailableUnitsForUpdate(sku, quantity);
+        List<InventoryReservationUnit> lockedUnits = fetchAvailableUnits(sku, quantity);
 
         if (lockedUnits.size() < quantity) {
             replenishPoolFromMasterLedger(sku, quantity);
-            lockedUnits = unitRepository.fetchAvailableUnitsForUpdate(sku, quantity);
+            lockedUnits = fetchAvailableUnits(sku, quantity);
         }
 
         if (lockedUnits.size() < quantity) {
