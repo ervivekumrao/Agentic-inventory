@@ -101,6 +101,11 @@ public abstract class AbstractQueryDialect implements QueryDialect {
     }
 
     @Override
+    public String getOutboxLockQuery(int limit) {
+        return "SELECT id, aggregate_type, aggregate_id, event_type, payload, status, created_at, sent_at, retry_count FROM outbox_events WHERE status = ? ORDER BY id LIMIT ? FOR UPDATE SKIP LOCKED";
+    }
+
+    @Override
     public int executeCustomUpdate(String sql, Object... params) {
         SqlInjectionDetector.validateQuery(sql);
         if (jdbcTemplate == null) {

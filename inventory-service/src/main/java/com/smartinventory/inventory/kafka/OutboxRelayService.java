@@ -35,6 +35,23 @@ import java.util.List;
  * Periodically polls unpublished or failed OutboxEvent records from the database
  * and reliably publishes them to Apache Kafka with at-least-once delivery semantics.
  */
+import com.smartinventory.inventory.db.DatabaseType;
+import com.smartinventory.inventory.db.DbCapabilities;
+import com.smartinventory.inventory.db.DbCapabilityProbe;
+import com.smartinventory.inventory.model.OutboxEvent;
+import com.smartinventory.inventory.repository.OutboxClaimDao;
+import com.smartinventory.inventory.repository.OutboxEventRepository;
+import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+
 @Service
 public class OutboxRelayService {
 
@@ -45,29 +62,35 @@ public class OutboxRelayService {
     private final KafkaTemplate<String, StockUpdateEvent> kafkaTemplate;
     private final ObjectMapper objectMapper;
     private final io.micrometer.core.instrument.MeterRegistry meterRegistry;
+    private final OutboxClaimDao outboxClaimDao;
+    private final DbCapabilityProbe capabilityProbe;
 
     @Autowired
     public OutboxRelayService(
             OutboxEventRepository outboxEventRepository,
             KafkaTemplate<String, StockUpdateEvent> kafkaTemplate,
             ObjectMapper objectMapper,
-            @Autowired(required = false) io.micrometer.core.instrument.MeterRegistry meterRegistry) {
+            @Autowired(required = false) io.micrometer.core.instrument.MeterRegistry meterRegistry,
+            @Autowired(required = false) OutboxClaimDao outboxClaimDao,
+            @Autowired(required = false) DbCapabilityProbe capabilityProbe) {
         this.outboxEventRepository = outboxEventRepository;
         this.kafkaTemplate = kafkaTemplate;
         this.objectMapper = objectMapper != null ? objectMapper.copy() : new ObjectMapper();
         this.objectMapper.findAndRegisterModules();
         this.meterRegistry = meterRegistry;
+        this.outboxClaimDao = outboxClaimDao;
+        this.capabilityProbe = capabilityProbe;
     }
 
     public OutboxRelayService(
             OutboxEventRepository outboxEventRepository,
             KafkaTemplate<String, StockUpdateEvent> kafkaTemplate,
             ObjectMapper objectMapper) {
-        this(outboxEventRepository, kafkaTemplate, objectMapper, null);
+        this(outboxEventRepository, kafkaTemplate, objectMapper, null, null, null);
     }
 
     /**
-     * Polls PENDING or FAILED events with FOR UPDATE SKIP LOCKED and dispatches them to Kafka.
+     * Polls PENDING or FAILED events with parameterised skip-locked DAO and dispatches them to Kafka.
      */
     @Scheduled(fixedDelay = 2000)
     @SchedulerLock(name = "OutboxRelayService_relayPendingEvents", lockAtLeastFor = "1s", lockAtMostFor = "1m")
@@ -77,14 +100,9 @@ public class OutboxRelayService {
             return;
         }
 
-        List<OutboxEvent> pending;
-        try {
-            pending = outboxEventRepository.fetchPendingEventsForUpdateSkipLocked(OutboxEvent.STATUS_PENDING, 50);
-            if (pending.isEmpty()) {
-                pending = outboxEventRepository.fetchPendingEventsForUpdateSkipLocked(OutboxEvent.STATUS_FAILED, 50);
-            }
-        } catch (Exception e) {
-            pending = outboxEventRepository.findTop50ByStatusOrderByCreatedAtAsc(OutboxEvent.STATUS_PENDING);
+        List<OutboxEvent> pending = fetchPendingEvents(OutboxEvent.STATUS_PENDING, 50);
+        if (pending.isEmpty()) {
+            pending = fetchPendingEvents(OutboxEvent.STATUS_FAILED, 50);
         }
 
         if (pending.isEmpty()) {
@@ -133,6 +151,22 @@ public class OutboxRelayService {
         } catch (Exception e) {
             log.warn("Failed to purge old sent outbox events: {}", e.getMessage());
         }
+    }
+
+    private List<OutboxEvent> fetchPendingEvents(String status, int limit) {
+        if (outboxClaimDao != null && capabilityProbe != null) {
+            try {
+                DbCapabilities caps = capabilityProbe.probeCapabilities();
+                DatabaseType dbType = DatabaseType.fromString(caps.product());
+                List<OutboxEvent> locked = outboxClaimDao.lockPendingOutboxEvents(status, limit, dbType);
+                if (!locked.isEmpty()) {
+                    return locked;
+                }
+            } catch (Exception e) {
+                log.debug("OutboxClaimDao lock fallback note: {}", e.getMessage());
+            }
+        }
+        return outboxEventRepository.findTop50ByStatusOrderByCreatedAtAsc(status);
     }
 
     private void recordMetric(String status) {

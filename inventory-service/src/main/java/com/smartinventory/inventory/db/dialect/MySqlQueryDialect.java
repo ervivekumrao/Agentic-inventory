@@ -80,4 +80,9 @@ public class MySqlQueryDialect extends AbstractQueryDialect {
     public String getReservationLockQuery(String sku, int limit) {
         return "SELECT id, sku, status, reservation_id, reserved_at, expires_at, created_at, version FROM inventory_reservation_units WHERE sku = ? AND status = 'AVAILABLE' ORDER BY id LIMIT ? FOR UPDATE SKIP LOCKED";
     }
+
+    @Override
+    public String getOutboxLockQuery(int limit) {
+        return "SELECT id, aggregate_type, aggregate_id, event_type, payload, status, created_at, sent_at, retry_count FROM outbox_events WHERE status = ? ORDER BY id LIMIT ? FOR UPDATE SKIP LOCKED";
+    }
 }

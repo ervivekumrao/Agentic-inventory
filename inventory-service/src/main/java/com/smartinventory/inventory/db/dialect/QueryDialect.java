@@ -62,6 +62,11 @@ public interface QueryDialect {
     String getReservationLockQuery(String sku, int limit);
 
     /**
+     * Generates DB-specific non-blocking outbox lock query.
+     */
+    String getOutboxLockQuery(int limit);
+
+    /**
      * Executes custom parameterized UPDATE / INSERT / DELETE query and returns affected row count.
      */
     int executeCustomUpdate(String sql, Object... params);

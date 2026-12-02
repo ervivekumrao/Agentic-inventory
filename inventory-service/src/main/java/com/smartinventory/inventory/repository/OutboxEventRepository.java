@@ -30,9 +30,6 @@ import java.util.List;
 public interface OutboxEventRepository extends JpaRepository<OutboxEvent, Long> {
     List<OutboxEvent> findTop50ByStatusOrderByCreatedAtAsc(String status);
 
-    @Query(value = "SELECT * FROM outbox_events WHERE status = :status ORDER BY created_at ASC LIMIT :limit FOR UPDATE SKIP LOCKED", nativeQuery = true)
-    List<OutboxEvent> fetchPendingEventsForUpdateSkipLocked(@Param("status") String status, @Param("limit") int limit);
-
     @Modifying
     @Query(value = "DELETE FROM outbox_events WHERE status = 'SENT' AND sent_at < :cutoff", nativeQuery = true)
     int deleteSentEventsOlderThan(@Param("cutoff") Instant cutoff);

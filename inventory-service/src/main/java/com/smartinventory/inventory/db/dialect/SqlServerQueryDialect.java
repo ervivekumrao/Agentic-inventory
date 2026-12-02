@@ -59,4 +59,9 @@ public class SqlServerQueryDialect extends AbstractQueryDialect {
     public String getReservationLockQuery(String sku, int limit) {
         return "SELECT TOP (?) id, sku, status, reservation_id, reserved_at, expires_at, created_at, version FROM inventory_reservation_units WITH (UPDLOCK, READPAST, ROWLOCK) WHERE sku = ? AND status = 'AVAILABLE' ORDER BY id";
     }
+
+    @Override
+    public String getOutboxLockQuery(int limit) {
+        return "SELECT TOP (?) id, aggregate_type, aggregate_id, event_type, payload, status, created_at, sent_at, retry_count FROM outbox_events WITH (UPDLOCK, READPAST, ROWLOCK) WHERE status = ? ORDER BY id";
+    }
 }
