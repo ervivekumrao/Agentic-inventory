@@ -1,42 +1,76 @@
+/*
+ * Copyright (c) 2026 Vivek Umrao.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
 import React, { useState, useEffect, useMemo } from 'react';
-import axios from 'axios';
 import {
   useReactTable,
   getCoreRowModel,
-  getFilteredRowModel,
-  getPaginationRowModel,
-  getSortedRowModel,
   flexRender,
   ColumnDef,
 } from '@tanstack/react-table';
-import { Search, Filter, AlertTriangle, RefreshCw, ShoppingCart, Sliders, ChevronLeft, ChevronRight, Plus, Upload } from 'lucide-react';
+import { Search, AlertTriangle, RefreshCw, ShoppingCart, Sliders, ChevronLeft, ChevronRight, Plus, Upload, ArrowUpDown } from 'lucide-react';
 
 import { useAuth } from '../context/AuthContext';
 import { useCan } from '../hooks/useCan';
+import { InventoryItem, LocationEntity, PagedResponse } from '../api/types';
+import { getInventory } from '../api/inventory';
+import { getLocations } from '../api/locations';
+import { apiClient } from '../api/client';
 import { AddItemModal } from './AddItemModal';
 import { CsvImportWizard } from './CsvImportWizard';
 import { ItemDrawer } from './ItemDrawer';
 import { Toast, ToastType } from './ui/Toast';
 
-interface InventoryItem {
-  id: number;
-  sku: string;
-  quantity: number;
-  reorderThreshold: number;
-  warehouseLocation: string;
-  category?: string;
-  price?: number;
-}
-
 export const InventoryTable: React.FC = () => {
   const { token } = useAuth();
   const canCreateItem = useCan('inventory:create');
   const canImport = useCan('inventory:import');
-  const [data, setData] = useState<InventoryItem[]>([]);
+
+  // URL query params initialization
+  const getInitialParams = () => {
+    const search = new URLSearchParams(window.location.search);
+    return {
+      q: search.get('q') || '',
+      location: search.get('location') || 'ALL',
+      lowStock: search.get('lowStock') === 'true',
+      sort: search.get('sort') || 'sku,asc',
+      page: parseInt(search.get('page') || '0', 10) || 0,
+      size: parseInt(search.get('size') || '25', 10) || 25,
+    };
+  };
+
+  const initialParams = getInitialParams();
+  const [searchQuery, setSearchQuery] = useState(initialParams.q);
+  const [debouncedQuery, setDebouncedQuery] = useState(initialParams.q);
+  const [warehouseFilter, setWarehouseFilter] = useState(initialParams.location);
+  const [lowStockOnly, setLowStockOnly] = useState(initialParams.lowStock);
+  const [sortParam, setSortParam] = useState(initialParams.sort);
+  const [page, setPage] = useState(initialParams.page);
+  const [pageSize, setPageSize] = useState(initialParams.size);
+
+  const [pagedData, setPagedData] = useState<PagedResponse<InventoryItem>>({
+    content: [],
+    page: 0,
+    size: 25,
+    totalElements: 0,
+    totalPages: 0,
+    last: true,
+  });
+  const [locations, setLocations] = useState<LocationEntity[]>([]);
   const [loading, setLoading] = useState(true);
-  const [globalFilter, setGlobalFilter] = useState('');
-  const [warehouseFilter, setWarehouseFilter] = useState('ALL');
-  const [lowStockOnly, setLowStockOnly] = useState(false);
 
   // Drawer, Import & Add Item & Toast state
   const [selectedItemForDrawer, setSelectedItemForDrawer] = useState<InventoryItem | null>(null);
@@ -53,11 +87,53 @@ export const InventoryTable: React.FC = () => {
   const [reserveQty, setReserveQty] = useState(1);
   const [reserveMsg, setReserveMsg] = useState<string | null>(null);
 
+  // Debounce search input
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedQuery(searchQuery);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
+
+  // Fetch available locations
+  useEffect(() => {
+    getLocations()
+      .then((locs) => setLocations(locs))
+      .catch(() => {
+        setLocations([
+          { code: 'Warehouse-North', name: 'Warehouse North' },
+          { code: 'Warehouse-South', name: 'Warehouse South' },
+          { code: 'Central-Hub', name: 'Central Hub' },
+        ]);
+      });
+  }, []);
+
+  // Sync state to URL search parameters
+  useEffect(() => {
+    const params = new URLSearchParams();
+    if (debouncedQuery) params.set('q', debouncedQuery);
+    if (warehouseFilter && warehouseFilter !== 'ALL') params.set('location', warehouseFilter);
+    if (lowStockOnly) params.set('lowStock', 'true');
+    if (sortParam && sortParam !== 'sku,asc') params.set('sort', sortParam);
+    if (page > 0) params.set('page', String(page));
+    if (pageSize !== 25) params.set('size', String(pageSize));
+
+    const newSearch = params.toString() ? `?${params.toString()}` : window.location.pathname;
+    window.history.replaceState(null, '', newSearch);
+  }, [debouncedQuery, warehouseFilter, lowStockOnly, sortParam, page, pageSize]);
+
   const fetchInventory = async () => {
     setLoading(true);
     try {
-      const response = await axios.get('/api/inventory?page=0&size=100');
-      setData(Array.isArray(response.data) ? response.data : (response.data?.content || []));
+      const response = await getInventory({
+        q: debouncedQuery.trim() || undefined,
+        location: warehouseFilter !== 'ALL' ? warehouseFilter : undefined,
+        lowStock: lowStockOnly ? true : undefined,
+        sort: sortParam,
+        page,
+        size: pageSize,
+      });
+      setPagedData(response);
     } catch (err) {
       console.error('Failed to load inventory', err);
     } finally {
@@ -69,30 +145,28 @@ export const InventoryTable: React.FC = () => {
     if (token) {
       fetchInventory();
     }
-  }, [token]);
+  }, [token, debouncedQuery, warehouseFilter, lowStockOnly, sortParam, page, pageSize]);
 
-  const filteredData = useMemo(() => {
-    return data.filter((item) => {
-      if (warehouseFilter !== 'ALL' && item.warehouseLocation !== warehouseFilter) {
-        return false;
-      }
-      if (lowStockOnly && item.quantity > item.reorderThreshold) {
-        return false;
-      }
-      return true;
-    });
-  }, [data, warehouseFilter, lowStockOnly]);
+  const toggleSort = (field: string) => {
+    if (sortParam.startsWith(field)) {
+      const isAsc = sortParam.endsWith(',asc');
+      setSortParam(`${field},${isAsc ? 'desc' : 'asc'}`);
+    } else {
+      setSortParam(`${field},asc`);
+    }
+    setPage(0);
+  };
 
   const handleReserve = async () => {
     if (!reserveModalItem) return;
     setReserveMsg(null);
     try {
-      const response = await axios.post(`/api/inventory/reservations/reserve`, {
+      const response = await apiClient.post('/api/inventory/reservations/reserve', {
         sku: reserveModalItem.sku,
         quantity: reserveQty,
-        reservationId: `RES-UI-${Date.now()}`
+        reservationId: `RES-UI-${Date.now()}`,
       });
-      setReserveMsg(`Successfully reserved ${reserveQty} units! Reservation ID: ${response.data.reservationId || 'CONFIRMED'}`);
+      setReserveMsg(`Successfully reserved ${reserveQty} units! Reservation ID: ${response.data?.reservationId || 'CONFIRMED'}`);
       fetchInventory();
     } catch (err: any) {
       setReserveMsg(`Reservation failed: ${err.response?.data?.message || err.message}`);
@@ -103,7 +177,15 @@ export const InventoryTable: React.FC = () => {
     () => [
       {
         accessorKey: 'sku',
-        header: 'SKU Code',
+        header: () => (
+          <button
+            type="button"
+            onClick={() => toggleSort('sku')}
+            className="flex items-center gap-1 hover:text-slate-200 transition-colors uppercase"
+          >
+            SKU Code <ArrowUpDown className="w-3 h-3 text-slate-500" />
+          </button>
+        ),
         cell: (info) => (
           <button
             type="button"
@@ -116,7 +198,15 @@ export const InventoryTable: React.FC = () => {
       },
       {
         accessorKey: 'quantity',
-        header: 'Stock Qty',
+        header: () => (
+          <button
+            type="button"
+            onClick={() => toggleSort('quantity')}
+            className="flex items-center gap-1 hover:text-slate-200 transition-colors uppercase"
+          >
+            Stock Qty <ArrowUpDown className="w-3 h-3 text-slate-500" />
+          </button>
+        ),
         cell: (info) => {
           const qty = Number(info.getValue());
           const threshold = Number(info.row.original.reorderThreshold);
@@ -130,12 +220,28 @@ export const InventoryTable: React.FC = () => {
       },
       {
         accessorKey: 'reorderThreshold',
-        header: 'Reorder Point',
+        header: () => (
+          <button
+            type="button"
+            onClick={() => toggleSort('reorderThreshold')}
+            className="flex items-center gap-1 hover:text-slate-200 transition-colors uppercase"
+          >
+            Reorder Point <ArrowUpDown className="w-3 h-3 text-slate-500" />
+          </button>
+        ),
         cell: (info) => <span className="text-slate-400 text-xs">{String(info.getValue())} units</span>,
       },
       {
         accessorKey: 'warehouseLocation',
-        header: 'Warehouse Facility',
+        header: () => (
+          <button
+            type="button"
+            onClick={() => toggleSort('warehouseLocation')}
+            className="flex items-center gap-1 hover:text-slate-200 transition-colors uppercase"
+          >
+            Warehouse Facility <ArrowUpDown className="w-3 h-3 text-slate-500" />
+          </button>
+        ),
         cell: (info) => (
           <span className="text-xs px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
             {String(info.getValue())}
@@ -184,19 +290,15 @@ export const InventoryTable: React.FC = () => {
         ),
       },
     ],
-    []
+    [sortParam]
   );
 
   const table = useReactTable({
-    data: filteredData,
+    data: pagedData.content,
     columns,
-    state: { globalFilter },
-    onGlobalFilterChange: setGlobalFilter,
     getCoreRowModel: getCoreRowModel(),
-    getFilteredRowModel: getFilteredRowModel(),
-    getSortedRowModel: getSortedRowModel(),
-    getPaginationRowModel: getPaginationRowModel(),
-    initialState: { pagination: { pageSize: 10 } },
+    manualPagination: true,
+    pageCount: pagedData.totalPages,
   });
 
   return (
@@ -208,28 +310,37 @@ export const InventoryTable: React.FC = () => {
             <Search className="w-4 h-4 text-slate-500 absolute left-3 top-3" />
             <input
               type="text"
-              value={globalFilter ?? ''}
-              onChange={(e) => setGlobalFilter(e.target.value)}
-              placeholder="Filter by SKU or attributes..."
+              value={searchQuery}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setPage(0);
+              }}
+              placeholder="Filter by SKU Code..."
               className="w-full pl-9 pr-4 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-100 focus:outline-none focus:border-sky-500"
             />
           </div>
 
           <select
             value={warehouseFilter}
-            onChange={(e) => setWarehouseFilter(e.target.value)}
+            onChange={(e) => {
+              setWarehouseFilter(e.target.value);
+              setPage(0);
+            }}
             className="px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-200 focus:outline-none"
           >
             <option value="ALL">All Warehouses</option>
-            <option value="Warehouse-North">Warehouse-North</option>
-            <option value="Warehouse-South">Warehouse-South</option>
-            <option value="Warehouse-East">Warehouse-East</option>
-            <option value="Warehouse-West">Warehouse-West</option>
-            <option value="Central-Hub">Central-Hub</option>
+            {locations.map((loc) => (
+              <option key={loc.code} value={loc.code}>
+                {loc.name || loc.code}
+              </option>
+            ))}
           </select>
 
           <button
-            onClick={() => setLowStockOnly(!lowStockOnly)}
+            onClick={() => {
+              setLowStockOnly(!lowStockOnly);
+              setPage(0);
+            }}
             className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border transition-all ${
               lowStockOnly
                 ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
@@ -301,31 +412,50 @@ export const InventoryTable: React.FC = () => {
             ) : (
               <tr>
                 <td colSpan={columns.length} className="px-5 py-8 text-center text-slate-500 text-xs">
-                  No inventory records match the current filters.
+                  {loading ? 'Loading inventory records...' : 'No inventory records match the current filters.'}
                 </td>
               </tr>
             )}
           </tbody>
         </table>
 
-        {/* Table Pagination Controls */}
+        {/* Server-Side Pagination Controls */}
         <div className="px-5 py-3.5 bg-slate-950/60 border-t border-slate-800 flex items-center justify-between text-xs text-slate-400">
-          <span>
-            Page <strong className="text-slate-200">{table.getState().pagination.pageIndex + 1}</strong> of{' '}
-            <strong className="text-slate-200">{table.getPageCount()}</strong> ({table.getFilteredRowModel().rows.length} records)
-          </span>
+          <div className="flex items-center gap-4">
+            <span>
+              Page <strong className="text-slate-200">{page + 1}</strong> of{' '}
+              <strong className="text-slate-200">{pagedData.totalPages || 1}</strong> ({pagedData.totalElements} records)
+            </span>
+
+            <div className="flex items-center gap-1.5">
+              <span className="text-slate-500 text-[11px]">Page Size:</span>
+              <select
+                aria-label="Page Size"
+                value={pageSize}
+                onChange={(e) => {
+                  setPageSize(parseInt(e.target.value, 10));
+                  setPage(0);
+                }}
+                className="bg-slate-900 border border-slate-800 text-slate-200 text-xs rounded-lg px-2 py-1 focus:outline-none"
+              >
+                <option value={25}>25</option>
+                <option value={50}>50</option>
+                <option value={100}>100</option>
+              </select>
+            </div>
+          </div>
 
           <div className="flex items-center gap-2">
             <button
-              onClick={() => table.previousPage()}
-              disabled={!table.getCanPreviousPage()}
+              onClick={() => setPage((p) => Math.max(0, p - 1))}
+              disabled={page === 0}
               className="p-1.5 rounded-lg bg-slate-900 border border-slate-800 text-slate-300 disabled:opacity-40"
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
             <button
-              onClick={() => table.nextPage()}
-              disabled={!table.getCanNextPage()}
+              onClick={() => setPage((p) => p + 1)}
+              disabled={pagedData.last || page + 1 >= pagedData.totalPages}
               className="p-1.5 rounded-lg bg-slate-900 border border-slate-800 text-slate-300 disabled:opacity-40"
             >
               <ChevronRight className="w-4 h-4" />
@@ -365,7 +495,7 @@ export const InventoryTable: React.FC = () => {
                 min={1}
                 max={50}
                 value={reserveQty}
-                onChange={(e) => setReserveQty(parseInt(e.target.value) || 1)}
+                onChange={(e) => setReserveQty(parseInt(e.target.value, 10) || 1)}
                 className="w-full px-4 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-slate-100 text-sm focus:outline-none focus:border-sky-500"
               />
             </div>

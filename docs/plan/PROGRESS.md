@@ -38,5 +38,5 @@ Baseline recorded on untouched repository (`main` branch):
 | T2.4 | Edit item, adjust stock and ledger drawer | COMPLETED | 9bfb2a5 | Implemented `ItemDrawer` with Details/Edit (PUT reorderThreshold & location), Adjust Stock (ADR 0014 taxonomy dropdown & negative stock guard), History tab, SKU-confirmation Delete dialog, 409 conflict handling with Reload button, and RTL tests for all tabs. |
 | T2.5 | CSV import wizard | COMPLETED | 2fd85b0 | Implemented `CsvImportWizard` (gated by `useCan('inventory:import')`) with downloadable template, `xlsx` client-side preview & header validation, overwrite warning, multipart file upload to backend, downloadable error log, and RTL tests. |
 | T2.6 | Suppliers and purchase-order creation | COMPLETED | b7b49d4 | Added Suppliers sub-tab & `NewSupplierModal`, `NewPoModal` supporting multi-line item PO creation with SKU dropdowns, role-gated Approve/Receive buttons, and RTL tests. |
-| T2.7 | Inventory table server-side paging/search/filters | NOT_STARTED | - | - |
+| T2.7 | Inventory table server-side paging/search/filters | COMPLETED | Pending commit | Refactored `InventoryTable` for server-side pagination (25/50/100 page size), debounced search (`q`), location & low-stock filtering, column sorting, URL query string state sync, and RTL tests. |
 | T2.8 | UI quality gates and build integrity | NOT_STARTED | - | - |
