@@ -16,6 +16,7 @@
 
 package com.smartinventory.integration.inventory;
 
+import com.smartinventory.integration.support.AbstractDatabaseIT;
 import com.smartinventory.inventory.InventoryApplication;
 import com.smartinventory.inventory.dto.AuthRequest;
 import com.smartinventory.inventory.dto.AuthResponse;
@@ -35,7 +36,7 @@ import org.springframework.http.ResponseEntity;
 import static org.junit.jupiter.api.Assertions.*;
 
 @SpringBootTest(classes = InventoryApplication.class, webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-class InventoryModuleIntegrationTest {
+class InventoryModuleIntegrationTest extends AbstractDatabaseIT {
 
     @Autowired
     private TestRestTemplate restTemplate;

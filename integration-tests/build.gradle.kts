@@ -54,16 +54,27 @@ dependencies {
     implementation(libs.spring.boot.starter.data.jpa)
     implementation(libs.spring.boot.starter.data.mongodb)
     implementation(libs.postgresql)
+    implementation(libs.mysql)
+    implementation(libs.oracle)
+    implementation(libs.mssql)
+    implementation(libs.db2)
     runtimeOnly(libs.h2)
     implementation(libs.spring.boot.starter.test)
 
     testImplementation(libs.spring.boot.starter.test)
     testImplementation(libs.testcontainers.junit.jupiter)
-    testImplementation(libs.testcontainers.postgresql)
+    testImplementation("org.testcontainers:postgresql")
+    testImplementation("org.testcontainers:mysql")
+    testImplementation("org.testcontainers:mariadb")
+    testImplementation("org.testcontainers:mssqlserver")
+    testImplementation("org.testcontainers:oracle-free")
     testImplementation(libs.testcontainers.mongodb)
     testImplementation(libs.testcontainers.kafka)
 }
 
+val dbMatrixProp = (project.findProperty("dbMatrix") as String?) ?: "postgresql"
+
 tasks.named<Test>("test") {
     useJUnitPlatform()
+    systemProperty("dbMatrix", dbMatrixProp)
 }

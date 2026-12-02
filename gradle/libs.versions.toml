@@ -59,6 +59,10 @@ micrometer-prometheus = { module = "io.micrometer:micrometer-registry-prometheus
 # Testcontainers BOM
 testcontainers-junit-jupiter = { module = "org.testcontainers:junit-jupiter" }
 testcontainers-postgresql = { module = "org.testcontainers:postgresql" }
+testcontainers-mysql = { module = "org.testcontainers:mysql" }
+testcontainers-mariadb = { module = "org.testcontainers:mariadb" }
+testcontainers-mssql = { module = "org.testcontainers:mssqlserver" }
+testcontainers-oracle = { module = "org.testcontainers:oracle-free" }
 testcontainers-mongodb = { module = "org.testcontainers:mongodb" }
 testcontainers-kafka = { module = "org.testcontainers:kafka" }
 
