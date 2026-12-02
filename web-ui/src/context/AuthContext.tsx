@@ -41,11 +41,11 @@ axios.interceptors.request.use(
   (error) => Promise.reject(error)
 );
 
-// Synchronously configure axios response interceptor to handle 401 & 403 authorization failures
+// Synchronously configure axios response interceptor to handle 401 unauthenticated failures
 axios.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response && (error.response.status === 401 || error.response.status === 403)) {
+    if (error.response && error.response.status === 401) {
       localStorage.removeItem('smart_inventory_jwt');
       localStorage.removeItem('smart_inventory_user');
       delete axios.defaults.headers.common['Authorization'];
