@@ -12,6 +12,9 @@ import {
 import { Search, Filter, AlertTriangle, RefreshCw, ShoppingCart, Sliders, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 
 import { useAuth } from '../context/AuthContext';
+import { useCan } from '../hooks/useCan';
+import { AddItemModal } from './AddItemModal';
+import { Toast, ToastType } from './ui/Toast';
 
 interface InventoryItem {
   id: number;
@@ -25,11 +28,20 @@ interface InventoryItem {
 
 export const InventoryTable: React.FC = () => {
   const { token } = useAuth();
+  const canCreateItem = useCan('inventory:create');
   const [data, setData] = useState<InventoryItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [globalFilter, setGlobalFilter] = useState('');
   const [warehouseFilter, setWarehouseFilter] = useState('ALL');
   const [lowStockOnly, setLowStockOnly] = useState(false);
+
+  // Add Item & Toast state
+  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [toastState, setToastState] = useState<{ isOpen: boolean; message: string; type: ToastType }>({
+    isOpen: false,
+    message: '',
+    type: 'success',
+  });
 
   // Reservation modal state
   const [reserveModalItem, setReserveModalItem] = useState<InventoryItem | null>(null);
@@ -212,14 +224,26 @@ export const InventoryTable: React.FC = () => {
           </button>
         </div>
 
-        <button
-          onClick={fetchInventory}
-          disabled={loading}
-          className="flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-slate-300 hover:text-white text-xs font-medium"
-        >
-          <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-          Refresh Table
-        </button>
+        <div className="flex items-center gap-2">
+          {canCreateItem && (
+            <button
+              onClick={() => setIsAddModalOpen(true)}
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white text-xs font-bold shadow-md shadow-sky-500/20 transition-all focus:outline-none focus:ring-2 focus:ring-sky-400"
+            >
+              <Plus className="w-4 h-4" />
+              Add Item
+            </button>
+          )}
+
+          <button
+            onClick={fetchInventory}
+            disabled={loading}
+            className="flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-slate-300 hover:text-white text-xs font-medium"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+            Refresh Table
+          </button>
+        </div>
       </div>
 
       {/* Main Data Table */}
@@ -336,6 +360,24 @@ export const InventoryTable: React.FC = () => {
           </div>
         </div>
       )}
+
+      {/* Add Item Modal */}
+      <AddItemModal
+        isOpen={isAddModalOpen}
+        onClose={() => setIsAddModalOpen(false)}
+        onSuccess={() => {
+          setToastState({ isOpen: true, message: 'Item created successfully!', type: 'success' });
+          fetchInventory();
+        }}
+      />
+
+      {/* Global Toast */}
+      <Toast
+        isOpen={toastState.isOpen}
+        message={toastState.message}
+        type={toastState.type}
+        onClose={() => setToastState((prev) => ({ ...prev, isOpen: false }))}
+      />
     </div>
   );
 };
