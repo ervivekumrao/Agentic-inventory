@@ -83,6 +83,9 @@ public class InventoryReservationService {
     @Value("${inventory.reservation.kill-switch:false}")
     private boolean killSwitch = false;
 
+    @Value("${inventory.reservation.topup-enabled:false}")
+    private boolean topupEnabled = false;
+
     @Autowired
     public InventoryReservationService(
             InventoryReservationUnitRepository unitRepository,
@@ -254,25 +257,23 @@ public class InventoryReservationService {
                 ? headerOpt.get().getAllocationStrategy()
                 : UnitPoolSkipLockedAllocator.STRATEGY_NAME;
 
-        List<InventoryReservationUnit> units = unitRepository.findByReservationId(reservationId);
-        boolean alreadyClaimed = !units.isEmpty() && units.stream().allMatch(u -> InventoryReservationUnit.STATUS_CLAIMED.equals(u.getStatus()));
-
         ReservationAllocator allocator = allocatorSelector.getAllocator(strategyName);
-        boolean allocatorClaimed = allocator.claim(reservationId);
+        int claimedCount = allocator.claim(reservationId);
 
-        if (!allocatorClaimed) {
+        if (claimedCount < 0) {
             log.warn("Cannot claim reservation: allocator failed for ID: {}", reservationId);
             recordCounter("inventory.reservation.claims", "status", "FAILED");
             return false;
         }
 
-        if (alreadyClaimed) {
+        if (claimedCount == 0) {
             log.info("All units for reservationId {} already claimed. Idempotent success.", reservationId);
             recordCounter("inventory.reservation.claims", "status", "ALREADY_CLAIMED");
             return true;
         }
+
+        List<InventoryReservationUnit> units = unitRepository.findByReservationId(reservationId);
         String sku = !units.isEmpty() ? units.get(0).getSku() : (headerOpt.isPresent() ? headerOpt.get().getSku() : null);
-        int count = !units.isEmpty() ? units.size() : (headerOpt.isPresent() ? headerOpt.get().getQuantity() : 0);
 
         if (sku == null) {
             recordCounter("inventory.reservation.claims", "status", "FAILED");
@@ -280,14 +281,16 @@ public class InventoryReservationService {
         }
 
         // Shorten master-row lock duration: stage outbox event & stock transaction first
-        transactionRepository.save(new StockTransaction(sku, -count, "RESERVATION_CLAIM", reservationId));
+        transactionRepository.save(new StockTransaction(sku, -claimedCount, "RESERVATION_CLAIM", reservationId));
 
-        // Atomic deduction from master ledger (last write before commit)
-        int updatedRows = inventoryRepository.decrementStockIfSufficient(sku, count);
-        if (updatedRows == 0) {
-            log.error("Failed to decrement master stock for SKU: {} by count: {}. Insufficient stock on hand!", sku, count);
-            recordCounter("inventory.reservation.claims", "status", "FAILED");
-            throw new IllegalStateException("Insufficient master stock to claim reserved units for SKU: " + sku);
+        if (UnitPoolSkipLockedAllocator.STRATEGY_NAME.equals(strategyName)) {
+            // Atomic deduction from master ledger (last write before commit)
+            int updatedRows = inventoryRepository.decrementStockIfSufficient(sku, claimedCount);
+            if (updatedRows == 0) {
+                log.error("Failed to decrement master stock for SKU: {} by count: {}. Insufficient stock on hand!", sku, claimedCount);
+                recordCounter("inventory.reservation.claims", "status", "FAILED");
+                throw new IllegalStateException("Insufficient master stock to claim reserved units for SKU: " + sku);
+            }
         }
 
         publishStockUpdateEvent(sku, 0, "RESERVATION_CLAIMED");
@@ -298,7 +301,7 @@ public class InventoryReservationService {
             reservationRepository.save(header);
         }
 
-        log.info("Successfully claimed {} reserved units for SKU: {} (reservationId: {})", count, sku, reservationId);
+        log.info("Successfully claimed {} reserved units for SKU: {} (reservationId: {})", claimedCount, sku, reservationId);
         recordCounter("inventory.reservation.claims", "status", "SUCCESS", "sku", sku);
         return true;
     }
@@ -367,8 +370,12 @@ public class InventoryReservationService {
     @SchedulerLock(name = "InventoryReservationService_cleanupExpiredReservations", lockAtLeastFor = "5s", lockAtMostFor = "2m")
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public void cleanupExpiredReservations() {
+        unitPoolSkipLockedAllocator.expire(Instant.now());
+
         ReservationAllocator allocator = allocatorSelector.selectDefaultAllocator();
-        allocator.expire(Instant.now());
+        if (allocator != unitPoolSkipLockedAllocator) {
+            allocator.expire(Instant.now());
+        }
 
         List<InventoryReservation> expiredHeaders = reservationRepository.findByStatusAndExpiresAtBefore(
                 InventoryReservation.STATUS_PENDING_PAYMENT,
@@ -402,6 +409,9 @@ public class InventoryReservationService {
     @SchedulerLock(name = "InventoryReservationService_topUpPools", lockAtLeastFor = "5s", lockAtMostFor = "2m")
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public void topUpPools() {
+        if (!topupEnabled) {
+            return;
+        }
         List<InventoryItem> items = inventoryRepository.findAll();
         for (InventoryItem item : items) {
             long available = unitRepository.countBySkuAndStatus(item.getSku(), InventoryReservationUnit.STATUS_AVAILABLE);

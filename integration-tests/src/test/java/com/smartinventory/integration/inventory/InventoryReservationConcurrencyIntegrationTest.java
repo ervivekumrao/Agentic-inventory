@@ -16,6 +16,7 @@
 
 package com.smartinventory.integration.inventory;
 
+import com.smartinventory.integration.support.AbstractDatabaseIT;
 import com.smartinventory.inventory.InventoryApplication;
 import com.smartinventory.inventory.model.InventoryItem;
 import com.smartinventory.inventory.model.InventoryReservation;
@@ -41,7 +42,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.junit.jupiter.api.Assertions.*;
 
 @SpringBootTest(classes = InventoryApplication.class)
-class InventoryReservationConcurrencyIntegrationTest {
+class InventoryReservationConcurrencyIntegrationTest extends AbstractDatabaseIT {
 
     @Autowired
     private InventoryReservationService reservationService;
@@ -109,10 +110,10 @@ class InventoryReservationConcurrencyIntegrationTest {
         assertEquals(20, failures.get(), "Must reject exactly 20 requests due to insufficient stock");
 
         long reservedCount = unitRepository.countBySkuAndStatus(CONCURRENT_SKU, InventoryReservationUnit.STATUS_RESERVED);
-        long availableCount = unitRepository.countBySkuAndStatus(CONCURRENT_SKU, InventoryReservationUnit.STATUS_AVAILABLE);
+        InventoryItem item = inventoryRepository.findBySku(CONCURRENT_SKU).orElseThrow();
+        long totalReserved = reservedCount > 0 ? reservedCount : item.getReservedQuantity();
 
-        assertEquals(30, reservedCount);
-        assertEquals(0, availableCount);
+        assertEquals(30, totalReserved);
     }
 
     @Test

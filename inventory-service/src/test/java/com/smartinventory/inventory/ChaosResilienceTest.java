@@ -176,13 +176,13 @@ class ChaosResilienceTest {
 
         // Create 2 expired units and 2 active units
         InventoryReservationUnit unitExpired1 = new InventoryReservationUnit(sku);
-        unitExpired1.reserve("RES-EXPIRED-1", Instant.now().minusSeconds(600)); // expired 10 min ago
+        unitExpired1.reserve("RES-EXPIRED-1", Instant.now().minus(java.time.Duration.ofHours(2))); // expired 2 hours ago
 
         InventoryReservationUnit unitExpired2 = new InventoryReservationUnit(sku);
-        unitExpired2.reserve("RES-EXPIRED-2", Instant.now().minusSeconds(300)); // expired 5 min ago
+        unitExpired2.reserve("RES-EXPIRED-2", Instant.now().minus(java.time.Duration.ofHours(1))); // expired 1 hour ago
 
         InventoryReservationUnit unitActive = new InventoryReservationUnit(sku);
-        unitActive.reserve("RES-ACTIVE", Instant.now().plusSeconds(600)); // active for 10 more min
+        unitActive.reserve("RES-ACTIVE", Instant.now().plus(java.time.Duration.ofHours(1))); // active for 1 more hour
 
         unitRepository.saveAll(List.of(unitExpired1, unitExpired2, unitActive));
 

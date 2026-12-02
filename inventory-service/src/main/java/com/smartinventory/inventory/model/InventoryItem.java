@@ -44,6 +44,10 @@ public class InventoryItem {
     @Min(value = 0, message = "Quantity cannot be negative")
     private Integer quantity;
 
+    @Column(name = "reserved_quantity", nullable = false)
+    @org.hibernate.annotations.ColumnDefault("0")
+    private Integer reservedQuantity = 0;
+
     @Column(nullable = false)
     @NotNull(message = "Reorder threshold is mandatory")
     @Min(value = 0, message = "Reorder threshold cannot be negative")
@@ -74,6 +78,9 @@ public class InventoryItem {
 
     public Integer getQuantity() { return quantity; }
     public void setQuantity(Integer quantity) { this.quantity = quantity; }
+
+    public Integer getReservedQuantity() { return reservedQuantity; }
+    public void setReservedQuantity(Integer reservedQuantity) { this.reservedQuantity = reservedQuantity; }
 
     public Integer getReorderThreshold() { return reorderThreshold; }
     public void setReorderThreshold(Integer reorderThreshold) { this.reorderThreshold = reorderThreshold; }

@@ -48,6 +48,18 @@ public interface InventoryReservationUnitRepository extends JpaRepository<Invent
 
     List<InventoryReservationUnit> findByStatusAndExpiresAtBefore(String status, Instant threshold);
 
+    @org.springframework.data.jpa.repository.Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("UPDATE InventoryReservationUnit u SET u.status = 'CLAIMED' WHERE u.reservationId = :reservationId AND u.status = 'RESERVED'")
+    int claimReservedUnitsAtomic(@Param("reservationId") String reservationId);
+
+    @org.springframework.data.jpa.repository.Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("UPDATE InventoryReservationUnit u SET u.status = 'AVAILABLE', u.reservationId = null, u.expiresAt = null, u.reservedAt = null WHERE u.reservationId = :reservationId AND u.status = 'RESERVED'")
+    int releaseReservedUnitsAtomic(@Param("reservationId") String reservationId);
+
+    @org.springframework.data.jpa.repository.Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("UPDATE InventoryReservationUnit u SET u.status = 'AVAILABLE', u.reservationId = null, u.expiresAt = null, u.reservedAt = null WHERE u.status = 'RESERVED' AND u.expiresAt < :now")
+    int expireReservedUnitsAtomic(@Param("now") Instant now);
+
     List<InventoryReservationUnit> findByStatusAndCreatedAtBefore(String status, Instant threshold);
 
     void deleteBySku(String sku);

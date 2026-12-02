@@ -36,7 +36,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -122,22 +121,28 @@ public class UnitPoolSkipLockedAllocator implements ReservationAllocator {
     @Override
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public boolean release(String reservationId) {
+        int count = unitRepository.releaseReservedUnitsAtomic(reservationId);
+        if (count > 0) {
+            log.info("Released {} reserved units back to available pool for reservationId: {}", count, reservationId);
+            return true;
+        }
+
         List<InventoryReservationUnit> units = unitRepository.findByReservationId(reservationId);
         if (units.isEmpty()) {
             return false;
         }
 
-        int count = 0;
+        int unitCount = 0;
         for (InventoryReservationUnit unit : units) {
             if (InventoryReservationUnit.STATUS_RESERVED.equals(unit.getStatus())) {
                 unit.release();
-                count++;
+                unitCount++;
             }
         }
 
-        if (count > 0) {
+        if (unitCount > 0) {
             unitRepository.saveAll(units);
-            log.info("Released {} reserved units back to available pool for reservationId: {}", count, reservationId);
+            log.info("Released {} reserved units back to available pool for reservationId: {}", unitCount, reservationId);
             return true;
         }
         return false;
@@ -145,26 +150,33 @@ public class UnitPoolSkipLockedAllocator implements ReservationAllocator {
 
     @Override
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    public boolean claim(String reservationId) {
-        List<InventoryReservationUnit> units = unitRepository.findByReservationId(reservationId);
-        if (units.isEmpty()) {
-            return false;
+    public int claim(String reservationId) {
+        int count = unitRepository.claimReservedUnitsAtomic(reservationId);
+        if (count > 0) {
+            log.info("Claimed {} reserved units for reservationId: {}", count, reservationId);
+            return count;
         }
 
-        int count = 0;
+        List<InventoryReservationUnit> units = unitRepository.findByReservationId(reservationId);
+        if (units.isEmpty()) {
+            return -1;
+        }
+
+        int unitCount = 0;
         for (InventoryReservationUnit unit : units) {
             if (InventoryReservationUnit.STATUS_RESERVED.equals(unit.getStatus())) {
                 unit.claim();
-                count++;
+                unitCount++;
             }
         }
 
-        if (count == 0) {
-            return units.stream().allMatch(u -> InventoryReservationUnit.STATUS_CLAIMED.equals(u.getStatus()));
+        if (unitCount == 0) {
+            boolean allClaimed = units.stream().allMatch(u -> InventoryReservationUnit.STATUS_CLAIMED.equals(u.getStatus()));
+            return allClaimed ? 0 : -1;
         }
 
         unitRepository.saveAll(units);
-        return true;
+        return unitCount;
     }
 
     @Override
@@ -181,8 +193,9 @@ public class UnitPoolSkipLockedAllocator implements ReservationAllocator {
             }
             unitRepository.saveAll(expiredUnits);
             log.info("Auto-reaper reclaimed {} expired reservation units back to pool", expiredUnits.size());
+            return expiredUnits.size();
         }
-        return expiredUnits.size();
+        return 0;
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)

@@ -23,6 +23,6 @@ public interface ReservationAllocator {
     String strategyName();
     ReservationResult allocate(String sku, int quantity, String reservationId, Instant expiresAt, String reservedByUser);
     boolean release(String reservationId);
-    boolean claim(String reservationId);
+    int claim(String reservationId);
     int expire(Instant now);
 }
