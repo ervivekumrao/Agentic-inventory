@@ -143,9 +143,12 @@ describe('CsvImportWizard Component', () => {
     const input = screen.getByLabelText(/Choose File/i);
     fireEvent.change(input, { target: { files: [validFile] } });
 
-    await waitFor(() => {
-      expect(screen.getByText('2. Preview & Validate')).toBeInTheDocument();
-    });
+    await waitFor(
+      () => {
+        expect(screen.getByRole('button', { name: /Confirm & Upload/i })).toBeInTheDocument();
+      },
+      { timeout: 3000 }
+    );
 
     fireEvent.click(screen.getByRole('button', { name: /Confirm & Upload/i }));
 

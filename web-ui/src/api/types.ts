@@ -111,10 +111,12 @@ export interface PurchaseOrder {
 }
 
 export interface CreatePurchaseOrderRequest {
+  orderNumber: string;
   supplierCode: string;
   items: {
     sku: string;
-    quantity: number;
+    orderedQuantity: number;
+    unitCost?: number;
   }[];
 }
 
