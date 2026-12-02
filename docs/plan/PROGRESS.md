@@ -36,7 +36,7 @@ Baseline recorded on untouched repository (`main` branch):
 | T2.2 | UI foundation (API layer, types, errors, permissions) | COMPLETED | 28e1c2e | Created `api/` modules (`client.ts`, `types.ts`, `inventory.ts`, `suppliers.ts`, `purchaseOrders.ts`, `locations.ts`), error normalizer, QueryClientProvider, `useCan` hook, `Toast`, and `Modal` UI components with unit tests. |
 | T2.3 | Add item form | COMPLETED | 33311c2 | Implemented "Add Item" button (gated by `useCan('inventory:create')`), `AddItemModal` with location dropdown & inline location creation, client/server validation handling, toast notification, and RTL tests. |
 | T2.4 | Edit item, adjust stock and ledger drawer | COMPLETED | 9bfb2a5 | Implemented `ItemDrawer` with Details/Edit (PUT reorderThreshold & location), Adjust Stock (ADR 0014 taxonomy dropdown & negative stock guard), History tab, SKU-confirmation Delete dialog, 409 conflict handling with Reload button, and RTL tests for all tabs. |
-| T2.5 | CSV import wizard | NOT_STARTED | - | - |
+| T2.5 | CSV import wizard | COMPLETED | Pending commit | Implemented `CsvImportWizard` (gated by `useCan('inventory:import')`) with downloadable template, `xlsx` client-side preview & header validation, overwrite warning, multipart file upload to backend, downloadable error log, and RTL tests. |
 | T2.6 | Suppliers and purchase-order creation | NOT_STARTED | - | - |
 | T2.7 | Inventory table server-side paging/search/filters | NOT_STARTED | - | - |
 | T2.8 | UI quality gates and build integrity | NOT_STARTED | - | - |

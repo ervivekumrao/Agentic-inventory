@@ -9,11 +9,12 @@ import {
   flexRender,
   ColumnDef,
 } from '@tanstack/react-table';
-import { Search, Filter, AlertTriangle, RefreshCw, ShoppingCart, Sliders, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
+import { Search, Filter, AlertTriangle, RefreshCw, ShoppingCart, Sliders, ChevronLeft, ChevronRight, Plus, Upload } from 'lucide-react';
 
 import { useAuth } from '../context/AuthContext';
 import { useCan } from '../hooks/useCan';
 import { AddItemModal } from './AddItemModal';
+import { CsvImportWizard } from './CsvImportWizard';
 import { ItemDrawer } from './ItemDrawer';
 import { Toast, ToastType } from './ui/Toast';
 
@@ -30,15 +31,17 @@ interface InventoryItem {
 export const InventoryTable: React.FC = () => {
   const { token } = useAuth();
   const canCreateItem = useCan('inventory:create');
+  const canImport = useCan('inventory:import');
   const [data, setData] = useState<InventoryItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [globalFilter, setGlobalFilter] = useState('');
   const [warehouseFilter, setWarehouseFilter] = useState('ALL');
   const [lowStockOnly, setLowStockOnly] = useState(false);
 
-  // Drawer & Add Item & Toast state
+  // Drawer, Import & Add Item & Toast state
   const [selectedItemForDrawer, setSelectedItemForDrawer] = useState<InventoryItem | null>(null);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [isImportWizardOpen, setIsImportWizardOpen] = useState(false);
   const [toastState, setToastState] = useState<{ isOpen: boolean; message: string; type: ToastType }>({
     isOpen: false,
     message: '',
@@ -239,6 +242,16 @@ export const InventoryTable: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-2">
+          {canImport && (
+            <button
+              onClick={() => setIsImportWizardOpen(true)}
+              className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 hover:border-slate-700 text-slate-300 hover:text-white text-xs font-semibold transition-all focus:outline-none focus:ring-2 focus:ring-sky-500"
+            >
+              <Upload className="w-3.5 h-3.5 text-sky-400" />
+              Import CSV
+            </button>
+          )}
+
           {canCreateItem && (
             <button
               onClick={() => setIsAddModalOpen(true)}
@@ -389,6 +402,16 @@ export const InventoryTable: React.FC = () => {
         onClose={() => setIsAddModalOpen(false)}
         onSuccess={() => {
           setToastState({ isOpen: true, message: 'Item created successfully!', type: 'success' });
+          fetchInventory();
+        }}
+      />
+
+      {/* CSV Import Wizard */}
+      <CsvImportWizard
+        isOpen={isImportWizardOpen}
+        onClose={() => setIsImportWizardOpen(false)}
+        onSuccess={() => {
+          setToastState({ isOpen: true, message: 'CSV bulk import completed successfully!', type: 'success' });
           fetchInventory();
         }}
       />
