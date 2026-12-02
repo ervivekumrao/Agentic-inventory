@@ -1,0 +1,72 @@
+/*
+ * Copyright (c) 2026 Vivek Umrao.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+import { test, expect } from '@playwright/test';
+
+test.describe('Inventory Management E2E Flow', () => {
+  test('manager can login, add item, adjust stock, and view transaction history', async ({ page }) => {
+    // 1. Navigate to Web UI & Login
+    await page.goto('/');
+
+    const usernameInput = page.getByLabel(/username/i);
+    const passwordInput = page.getByLabel(/password/i);
+
+    await usernameInput.fill('manager');
+    await passwordInput.fill('manager123');
+    await page.getByRole('button', { name: /sign in/i }).click();
+
+    // Verify authenticated & navigated to dashboard
+    await expect(page.getByText(/Smart Inventory/i)).toBeVisible();
+
+    // Navigate to Stock Operations tab
+    await page.getByRole('tab', { name: /stock operations/i }).click();
+
+    // 2. Open Add Item Modal & Add Item
+    await page.getByRole('button', { name: /add item/i }).click();
+    await expect(page.getByText('Add New Inventory Item')).toBeVisible();
+
+    const testSku = `E2E-SKU-${Date.now()}`;
+    await page.locator('#sku-input').fill(testSku);
+    await page.locator('#qty-input').fill('10');
+    await page.locator('#reorder-input').fill('5');
+
+    await page.getByRole('button', { name: /create item/i }).click();
+
+    // Verify Toast notification
+    await expect(page.getByText('Item created successfully!')).toBeVisible();
+
+    // 3. Search for the newly created item
+    await page.getByPlaceholder(/filter by sku code/i).fill(testSku);
+    await expect(page.getByText(testSku)).toBeVisible();
+
+    // 4. Open Item Drawer
+    await page.getByText(testSku).click();
+    await expect(page.getByText('Current Stock:')).toBeVisible();
+
+    // Switch to Adjust Stock tab
+    await page.getByRole('button', { name: /adjust stock/i }).click();
+    await page.locator('#adjust-qty').fill('5');
+    await page.locator('#adjust-ref').fill('E2E-PO-900');
+
+    await page.getByRole('button', { name: /confirm stock adjustment/i }).click();
+    await expect(page.getByText('Stock adjusted successfully!')).toBeVisible();
+
+    // 5. Verify History Tab
+    await page.getByRole('button', { name: /history/i }).click();
+    await expect(page.getByText('+5 units')).toBeVisible();
+    await expect(page.getByText(/E2E-PO-900/)).toBeVisible();
+  });
+});

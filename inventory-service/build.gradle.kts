@@ -108,6 +108,9 @@ tasks.register<Exec>("buildWebUi") {
     } else {
         commandLine("sh", "-c", "npm install && npm run build")
     }
-    isIgnoreExitValue = true
+}
+
+tasks.named("processResources") {
+    dependsOn("buildWebUi")
 }
 
