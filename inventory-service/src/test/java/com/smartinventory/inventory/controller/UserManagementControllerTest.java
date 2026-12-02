@@ -68,7 +68,7 @@ class UserManagementControllerTest {
         when(userRepository.save(any(UserEntity.class))).thenReturn(savedEntity);
 
         UserManagementController.CreateUserRequest request =
-                new UserManagementController.CreateUserRequest(inputUsername, "secretPassword123", Collections.emptySet());
+                new UserManagementController.CreateUserRequest(inputUsername, "secretPassword123", "Special User", "user@special.com", Collections.emptySet());
 
         ResponseEntity<UserManagementController.UserResponseDto> response = controller.createUser(request);
 

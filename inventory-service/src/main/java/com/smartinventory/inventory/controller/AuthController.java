@@ -19,6 +19,8 @@ package com.smartinventory.inventory.controller;
 import com.smartinventory.inventory.dto.AuthRequest;
 import com.smartinventory.inventory.dto.AuthResponse;
 import com.smartinventory.inventory.exception.RateLimitExceededException;
+import com.smartinventory.inventory.model.UserEntity;
+import com.smartinventory.inventory.repository.UserRepository;
 import com.smartinventory.inventory.security.LoginRateLimiterService;
 import com.smartinventory.inventory.security.jwt.JwtTokenProvider;
 import jakarta.servlet.http.HttpServletRequest;
@@ -49,19 +51,29 @@ public class AuthController {
     private final AuthenticationManager authenticationManager;
     private final JwtTokenProvider tokenProvider;
     private final LoginRateLimiterService rateLimiterService;
+    private final UserRepository userRepository;
 
     @Autowired
     public AuthController(
             AuthenticationManager authenticationManager,
             JwtTokenProvider tokenProvider,
-            LoginRateLimiterService rateLimiterService) {
+            LoginRateLimiterService rateLimiterService,
+            @Autowired(required = false) UserRepository userRepository) {
         this.authenticationManager = authenticationManager;
         this.tokenProvider = tokenProvider;
         this.rateLimiterService = rateLimiterService;
+        this.userRepository = userRepository;
+    }
+
+    public AuthController(
+            AuthenticationManager authenticationManager,
+            JwtTokenProvider tokenProvider,
+            LoginRateLimiterService rateLimiterService) {
+        this(authenticationManager, tokenProvider, rateLimiterService, null);
     }
 
     public AuthController(AuthenticationManager authenticationManager, JwtTokenProvider tokenProvider) {
-        this(authenticationManager, tokenProvider, new LoginRateLimiterService());
+        this(authenticationManager, tokenProvider, new LoginRateLimiterService(), null);
     }
 
     @PostMapping("/login")
@@ -94,10 +106,16 @@ public class AuthController {
                     .map(GrantedAuthority::getAuthority)
                     .collect(Collectors.toList());
 
+            UserEntity user = userRepository != null ? userRepository.findByUsername(authentication.getName()).orElse(null) : null;
+            String fullName = user != null ? user.getFullName() : null;
+            String email = user != null ? user.getEmail() : null;
+
             return ResponseEntity.ok(new AuthResponse(
                     jwt,
                     tokenProvider.getJwtExpirationInMs(),
                     authentication.getName(),
+                    fullName,
+                    email,
                     roles
             ));
         } catch (org.springframework.security.core.AuthenticationException e) {
@@ -119,10 +137,16 @@ public class AuthController {
                 .map(GrantedAuthority::getAuthority)
                 .collect(Collectors.toList());
 
+        UserEntity user = userRepository != null ? userRepository.findByUsername(authentication.getName()).orElse(null) : null;
+        String fullName = user != null ? user.getFullName() : null;
+        String email = user != null ? user.getEmail() : null;
+
         return ResponseEntity.ok(new AuthResponse(
                 null,
                 tokenProvider.getJwtExpirationInMs(),
                 authentication.getName(),
+                fullName,
+                email,
                 roles
         ));
     }

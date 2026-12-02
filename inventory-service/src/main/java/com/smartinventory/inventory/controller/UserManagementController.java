@@ -58,7 +58,7 @@ public class UserManagementController {
     }
 
     @GetMapping("/users")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasRole('ADMIN') or hasRole('MANAGER')")
     public ResponseEntity<List<UserResponseDto>> getAllUsers() {
         log.debug("GET /api/admin/users requested");
         List<UserResponseDto> users = userRepository.findAll().stream()
@@ -68,7 +68,7 @@ public class UserManagementController {
     }
 
     @PostMapping(value = "/users", produces = MediaType.APPLICATION_JSON_VALUE)
-    @PreAuthorize("hasRole('ADMIN') or @userRepository.count() == 0")
+    @PreAuthorize("hasRole('ADMIN') or hasRole('MANAGER') or @userRepository.count() == 0")
     public ResponseEntity<UserResponseDto> createUser(@Valid @RequestBody CreateUserRequest request) {
         String cleanUsername = request.username().trim();
         log.debug("POST /api/admin/users requested for username: {}", PiiLogSanitizer.mask(cleanUsername));
@@ -77,6 +77,13 @@ public class UserManagementController {
         }
 
         UserEntity user = new UserEntity(cleanUsername, passwordEncoder.encode(request.password()));
+        if (request.fullName() != null && !request.fullName().isBlank()) {
+            user.setFullName(request.fullName().trim());
+        }
+        if (request.email() != null && !request.email().isBlank()) {
+            user.setEmail(request.email().trim());
+        }
+
         if (request.roles() != null && !request.roles().isEmpty()) {
             Set<RoleEntity> roles = request.roles().stream()
                     .map(roleName -> roleRepository.findByName(roleName)
@@ -88,6 +95,45 @@ public class UserManagementController {
         UserEntity savedUser = userRepository.save(user);
         log.info("User created successfully: {}", PiiLogSanitizer.mask(savedUser.getUsername()));
         return ResponseEntity.status(HttpStatus.CREATED).body(toDto(savedUser));
+    }
+
+    @PutMapping(value = "/users/{userId}", produces = MediaType.APPLICATION_JSON_VALUE)
+    @PreAuthorize("hasRole('ADMIN') or hasRole('MANAGER')")
+    public ResponseEntity<UserResponseDto> updateUser(@PathVariable Long userId, @Valid @RequestBody UpdateUserRequest request) {
+        log.debug("PUT /api/admin/users/{} requested", userId);
+        UserEntity user = userRepository.findById(userId).orElse(null);
+        if (user == null) {
+            return ResponseEntity.notFound().build();
+        }
+
+        if (request.fullName() != null) {
+            user.setFullName(request.fullName().trim());
+        }
+        if (request.email() != null) {
+            user.setEmail(request.email().trim());
+        }
+
+        if (request.roles() != null) {
+            boolean currentlyIsAdmin = user.isEnabled() && user.getRoles().stream()
+                    .anyMatch(r -> "ROLE_ADMIN".equalsIgnoreCase(r.getName()) || "ADMIN".equalsIgnoreCase(r.getName()));
+            boolean willBeAdmin = request.roles().stream()
+                    .anyMatch(r -> "ROLE_ADMIN".equalsIgnoreCase(r) || "ADMIN".equalsIgnoreCase(r));
+
+            if (currentlyIsAdmin && !willBeAdmin && countEnabledAdmins() <= 1) {
+                log.warn("Cannot demote the last active admin user: {}", PiiLogSanitizer.mask(user.getUsername()));
+                return ResponseEntity.status(HttpStatus.CONFLICT).build();
+            }
+
+            Set<RoleEntity> roles = request.roles().stream()
+                    .map(roleName -> roleRepository.findByName(roleName)
+                            .orElseGet(() -> roleRepository.save(new RoleEntity(roleName, "Role " + roleName))))
+                    .collect(Collectors.toSet());
+            user.setRoles(roles);
+        }
+
+        UserEntity updatedUser = userRepository.save(user);
+        log.info("User updated successfully: {}", PiiLogSanitizer.mask(updatedUser.getUsername()));
+        return ResponseEntity.ok(toDto(updatedUser));
     }
 
     @PutMapping("/users/{userId}/roles")
@@ -144,7 +190,7 @@ public class UserManagementController {
     }
 
     @GetMapping("/roles")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasRole('ADMIN') or hasRole('MANAGER')")
     public ResponseEntity<List<RoleEntity>> getAllRoles() {
         log.debug("GET /api/admin/roles requested");
         return ResponseEntity.ok(roleRepository.findAll());
@@ -161,7 +207,15 @@ public class UserManagementController {
         Set<String> roleNames = user.getRoles().stream()
                 .map(RoleEntity::getName)
                 .collect(Collectors.toSet());
-        return new UserResponseDto(user.getId(), user.getUsername(), user.isEnabled(), roleNames, user.getCreatedAt().toString());
+        return new UserResponseDto(
+                user.getId(),
+                user.getUsername(),
+                user.getFullName(),
+                user.getEmail(),
+                user.isEnabled(),
+                roleNames,
+                user.getCreatedAt().toString()
+        );
     }
 
     public record CreateUserRequest(
@@ -171,6 +225,14 @@ public class UserManagementController {
             @NotBlank(message = "Password is mandatory")
             @Size(min = 8, message = "Password must be at least 8 characters long")
             String password,
+            String fullName,
+            String email,
+            Set<String> roles
+    ) {}
+
+    public record UpdateUserRequest(
+            String fullName,
+            String email,
             Set<String> roles
     ) {}
 
@@ -178,6 +240,8 @@ public class UserManagementController {
             Long id,
             @PiiData(type = PiiType.EMAIL, strategy = MaskStrategy.PARTIAL)
             String username,
+            String fullName,
+            String email,
             boolean enabled,
             Set<String> roles,
             String createdAt

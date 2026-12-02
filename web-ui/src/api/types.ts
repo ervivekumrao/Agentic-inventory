@@ -125,3 +125,53 @@ export interface ApiError {
   message: string;
   fieldErrors?: Record<string, string>;
 }
+
+export interface RoleEntity {
+  id?: number;
+  name: string;
+  description?: string;
+}
+
+export interface User {
+  id?: number;
+  username: string;
+  fullName?: string;
+  email?: string;
+  enabled: boolean;
+  roles: string[];
+  createdAt?: string;
+}
+
+export interface CreateUserRequest {
+  username: string;
+  password?: string;
+  fullName?: string;
+  email?: string;
+  roles: string[];
+}
+
+export interface UpdateUserRequest {
+  fullName?: string;
+  email?: string;
+  roles?: string[];
+}
+
+export interface UserProfile {
+  id?: number;
+  username: string;
+  fullName?: string;
+  email?: string;
+  enabled: boolean;
+  roles: string[];
+  createdAt?: string;
+}
+
+export interface UpdateProfileRequest {
+  fullName?: string;
+  email?: string;
+}
+
+export interface ChangePasswordRequest {
+  currentPassword: string;
+  newPassword: string;
+}

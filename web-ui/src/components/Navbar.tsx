@@ -1,23 +1,52 @@
-import React, { useState } from 'react';
-import { LayoutDashboard, Package, ShoppingCart, Clock, Bot, ShieldAlert, LogIn, LogOut, User, Menu, X } from 'lucide-react';
+import React, { useState, useRef, useEffect } from 'react';
+import { LayoutDashboard, Package, ShoppingCart, Clock, Bot, ShieldAlert, LogIn, LogOut, Menu, X, ChevronDown, Shield, Users, UserCheck } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
-export type TabType = 'dashboard' | 'inventory' | 'orders' | 'reservations' | 'chat' | 'logging';
+export type TabType = 'dashboard' | 'inventory' | 'orders' | 'reservations' | 'chat' | 'logging' | 'users';
 
 interface NavbarProps {
   activeTab: TabType;
   setActiveTab: (tab: TabType) => void;
   onOpenLogin: () => void;
+  onOpenProfile?: () => void;
 }
 
-export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenLogin }) => {
+export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenLogin, onOpenProfile }) => {
   const { user, logout, isAuthenticated } = useAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const userMenuRef = useRef<HTMLDivElement>(null);
 
   const handleTabClick = (tab: TabType) => {
     setActiveTab(tab);
     setMobileMenuOpen(false);
   };
+
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (userMenuRef.current && !userMenuRef.current.contains(event.target as Node)) {
+        setUserMenuOpen(false);
+      }
+    };
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setUserMenuOpen(false);
+      }
+    };
+
+    if (userMenuOpen) {
+      document.addEventListener('mousedown', handleClickOutside);
+      document.addEventListener('keydown', handleKeyDown);
+    }
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [userMenuOpen]);
+
+  const userInitial = user?.username ? user.username.charAt(0).toUpperCase() : 'U';
+  const userRole = user?.roles?.[0]?.replace('ROLE_', '') || 'USER';
 
   return (
     <header className="sticky top-0 z-50 bg-slate-900/90 backdrop-blur-md border-b border-slate-800 px-4 md:px-6 py-3 flex flex-wrap items-center justify-between shadow-xl">
@@ -135,26 +164,93 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenL
           <ShieldAlert className="w-4 h-4" />
           Log Admin
         </button>
+
+        {isAuthenticated && (userRole === 'ADMIN' || userRole === 'MANAGER') && (
+          <button
+            role="tab"
+            aria-selected={activeTab === 'users'}
+            onClick={() => handleTabClick('users')}
+            className={`w-full md:w-auto flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium transition-all focus:outline-none focus:ring-2 focus:ring-purple-500 ${
+              activeTab === 'users'
+                ? 'bg-purple-500/15 text-purple-400 border border-purple-500/30 shadow-md'
+                : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/50'
+            }`}
+          >
+            <Users className="w-4 h-4" />
+            Users
+          </button>
+        )}
       </nav>
 
       <div className={`w-full md:w-auto ${mobileMenuOpen ? 'flex' : 'hidden'} md:flex items-center gap-4 mt-3 md:mt-0 justify-end`}>
         {isAuthenticated && user ? (
-          <div className="flex items-center gap-3">
-            <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-800/80 border border-slate-700 text-xs text-slate-300">
-              <User className="w-3.5 h-3.5 text-sky-400" />
-              <span className="font-semibold">{user.username}</span>
-              <span className="text-[10px] bg-sky-950 text-sky-300 px-1.5 py-0.5 rounded border border-sky-800">
-                {user.roles?.[0]?.replace('ROLE_', '') || 'USER'}
-              </span>
-            </div>
+          <div className="relative" ref={userMenuRef}>
             <button
-              onClick={logout}
-              aria-label="Sign Out"
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium transition-colors border border-slate-700 focus:outline-none focus:ring-2 focus:ring-slate-400"
+              onClick={() => setUserMenuOpen((prev) => !prev)}
+              aria-label="User Account Menu"
+              aria-expanded={userMenuOpen}
+              aria-haspopup="true"
+              className="flex items-center gap-2.5 p-1 pl-1.5 pr-3 rounded-full bg-slate-800/80 hover:bg-slate-800 border border-slate-700/80 transition-all focus:outline-none focus:ring-2 focus:ring-sky-500 hover:border-slate-600 group shadow-sm"
             >
-              <LogOut className="w-3.5 h-3.5" />
-              Sign Out
+              <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-sky-500 to-indigo-600 flex items-center justify-center font-bold text-xs text-white shadow-md group-hover:scale-105 transition-transform">
+                {userInitial}
+              </div>
+              <span className="text-xs font-medium text-slate-200 max-w-[100px] truncate hidden sm:inline-block">
+                {user.username}
+              </span>
+              <ChevronDown className={`w-3.5 h-3.5 text-slate-400 transition-transform duration-200 ${userMenuOpen ? 'rotate-180' : ''}`} />
             </button>
+
+            {userMenuOpen && (
+              <div
+                className="absolute right-0 mt-2 w-56 rounded-xl bg-slate-900 border border-slate-800 shadow-2xl p-2 z-50 text-slate-200 focus:outline-none animate-in fade-in slide-in-from-top-2 duration-150"
+                role="menu"
+                aria-orientation="vertical"
+              >
+                {/* Account Details Header */}
+                <div className="px-3 py-2.5 rounded-lg bg-slate-950/60 border border-slate-800/80 mb-1 flex items-center gap-3">
+                  <div className="w-9 h-9 rounded-full bg-gradient-to-tr from-sky-500 to-indigo-600 flex items-center justify-center font-bold text-sm text-white shrink-0 shadow-inner">
+                    {userInitial}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-xs font-semibold text-slate-100 truncate">{user.username}</p>
+                    <div className="flex items-center gap-1 mt-0.5">
+                      <Shield className="w-3 h-3 text-sky-400" />
+                      <span className="text-[10px] text-sky-300 font-medium tracking-wider">
+                        {userRole}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <button
+                  onClick={() => {
+                    setUserMenuOpen(false);
+                    if (onOpenProfile) onOpenProfile();
+                  }}
+                  role="menuitem"
+                  className="w-full flex items-center gap-2 px-3 py-2 text-xs font-medium text-slate-300 hover:text-sky-400 hover:bg-sky-500/10 rounded-lg transition-colors border border-transparent hover:border-sky-500/20 group"
+                >
+                  <UserCheck className="w-4 h-4 text-slate-400 group-hover:text-sky-400 transition-colors" />
+                  My Profile & Security
+                </button>
+
+                <div className="my-1 border-t border-slate-800/80" />
+
+                {/* Sign Out Action */}
+                <button
+                  onClick={() => {
+                    setUserMenuOpen(false);
+                    logout();
+                  }}
+                  role="menuitem"
+                  className="w-full flex items-center gap-2 px-3 py-2 text-xs font-medium text-slate-300 hover:text-rose-400 hover:bg-rose-500/10 rounded-lg transition-colors border border-transparent hover:border-rose-500/20 group"
+                >
+                  <LogOut className="w-4 h-4 text-slate-400 group-hover:text-rose-400 transition-colors" />
+                  Sign Out
+                </button>
+              </div>
+            )}
           </div>
         ) : (
           <button
@@ -170,3 +266,4 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenL
     </header>
   );
 };
+

@@ -24,14 +24,22 @@ public class AuthResponse {
     private String tokenType = "Bearer";
     private long expiresIn;
     private String username;
+    private String fullName;
+    private String email;
     private List<String> roles;
 
     public AuthResponse() {}
 
     public AuthResponse(String accessToken, long expiresIn, String username, List<String> roles) {
+        this(accessToken, expiresIn, username, null, null, roles);
+    }
+
+    public AuthResponse(String accessToken, long expiresIn, String username, String fullName, String email, List<String> roles) {
         this.accessToken = accessToken;
         this.expiresIn = expiresIn;
         this.username = username;
+        this.fullName = fullName;
+        this.email = email;
         this.roles = roles;
     }
 
@@ -65,6 +73,22 @@ public class AuthResponse {
 
     public void setUsername(String username) {
         this.username = username;
+    }
+
+    public String getFullName() {
+        return fullName;
+    }
+
+    public void setFullName(String fullName) {
+        this.fullName = fullName;
+    }
+
+    public String getEmail() {
+        return email;
+    }
+
+    public void setEmail(String email) {
+        this.email = email;
     }
 
     public List<String> getRoles() {

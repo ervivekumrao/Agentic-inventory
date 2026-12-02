@@ -8,6 +8,8 @@ import { PurchaseOrdersView } from './components/PurchaseOrdersView';
 import { ReservationConsoleView } from './components/ReservationConsoleView';
 import { AgenticWorkspace } from './components/AgenticWorkspace';
 import { LoggingAdmin } from './components/LoggingAdmin';
+import { UserManagementView } from './components/UserManagementView';
+import { UserProfileModal } from './components/UserProfileModal';
 import { LoginModal } from './components/LoginModal';
 import { LoginScreen } from './components/LoginScreen';
 
@@ -24,6 +26,7 @@ export const AppContent: React.FC = () => {
   const { isAuthenticated } = useAuth();
   const [activeTab, setActiveTab] = useState<TabType>('dashboard');
   const [isLoginOpen, setIsLoginOpen] = useState(false);
+  const [isProfileOpen, setIsProfileOpen] = useState(false);
 
   if (!isAuthenticated) {
     return <LoginScreen />;
@@ -35,6 +38,7 @@ export const AppContent: React.FC = () => {
         activeTab={activeTab}
         setActiveTab={setActiveTab}
         onOpenLogin={() => setIsLoginOpen(true)}
+        onOpenProfile={() => setIsProfileOpen(true)}
       />
 
       <main className="flex-1 p-6 max-w-7xl mx-auto w-full">
@@ -44,9 +48,11 @@ export const AppContent: React.FC = () => {
         {activeTab === 'reservations' && <ReservationConsoleView />}
         {activeTab === 'chat' && <AgenticWorkspace />}
         {activeTab === 'logging' && <LoggingAdmin />}
+        {activeTab === 'users' && <UserManagementView />}
       </main>
 
       <LoginModal isOpen={isLoginOpen} onClose={() => setIsLoginOpen(false)} />
+      <UserProfileModal isOpen={isProfileOpen} onClose={() => setIsProfileOpen(false)} />
     </div>
   );
 };
