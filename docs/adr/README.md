@@ -18,3 +18,4 @@ This directory documents key architectural decisions made for the **Smart Invent
 | **[ADR-0010](0010-pgvector-interaction-learning-feedback-loop.md)** | pgvector Interaction Learning Feedback Loop & Active Learning Engine | Approved & Implemented | 2026-05-20 |
 | **[ADR-0011](0011-multi-location-stock-positions-and-hot-sku-bucketed-counters.md)** | Multi-Location Stock Positions and Hot-SKU Bucketed Counter Architecture | Proposed | 2026-11-19 |
 | **[ADR-0021](0021-portable-reservation-strategies.md)** | Portable Reservation Strategies and Database Support Matrix | Accepted | 2026-12-02 |
+| **[ADR-0022](0022-podman-first-container-lifecycle-and-resilience.md)** | Daemonless Podman-First Container Lifecycle & Industrial Resilience Architecture | Accepted | 2026-12-03 |

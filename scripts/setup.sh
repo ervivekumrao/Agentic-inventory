@@ -137,6 +137,8 @@ usage() {
     echo "Commands:"
     echo "  fresh [db_type]        Destroy existing env (including volumes) and create fresh (seeds data)"
     echo "  up [db_type]           Start environment (does not re-seed by default)"
+    echo "  stop                   Gracefully stop all running containers (preserves volumes & state)"
+    echo "  restart [service]      Gracefully restart containers or specific service"
     echo "  destroy                Stop and remove containers (preserves volumes)"
     echo "  clean                  Clean all containers, volumes, networks, and images related to project"
     echo "  reload [service]       Rebuild and reload service(s) (inventory-service, catalog-service, forecasting-service, all)"
@@ -342,6 +344,31 @@ case "$COMMAND" in
             echo "   To seed data manually, run: ./scripts/setup.sh seed"
         fi
         echo "✅ Environment running!"
+        ;;
+    stop)
+        echo "🛑 Gracefully stopping all containers..."
+        COMPOSE_ARGS=()
+        if [ -f "$ENV_FILE" ]; then
+            COMPOSE_ARGS+=(--env-file "$ENV_FILE")
+        fi
+        $DOCKER_COMPOSE --profile "*" "${COMPOSE_ARGS[@]}" -f "$COMPOSE_FILE" stop
+        echo "✅ Containers stopped gracefully."
+        ;;
+    restart)
+        SERVICE_NAME=$2
+        COMPOSE_ARGS=()
+        if [ -f "$ENV_FILE" ]; then
+            COMPOSE_ARGS+=(--env-file "$ENV_FILE")
+        fi
+        if [ -n "$SERVICE_NAME" ] && [ "$SERVICE_NAME" != "all" ]; then
+            echo "🔄 Gracefully restarting [$SERVICE_NAME]..."
+            $DOCKER_COMPOSE "${COMPOSE_ARGS[@]}" -f "$COMPOSE_FILE" restart "$SERVICE_NAME"
+            echo "✅ [$SERVICE_NAME] restarted."
+        else
+            echo "🔄 Gracefully restarting all containers..."
+            $DOCKER_COMPOSE --profile "*" "${COMPOSE_ARGS[@]}" -f "$COMPOSE_FILE" restart
+            echo "✅ All containers restarted."
+        fi
         ;;
     destroy)
         echo "🛑 Stopping and removing containers (preserving volumes)..."

@@ -16,6 +16,7 @@ services:
   postgres:
     image: postgres:15
     container_name: postgres_db
+    restart: unless-stopped
     profiles:
       - postgres
     environment:
@@ -38,6 +39,8 @@ services:
   pgbouncer:
     image: edoburu/pgbouncer:latest
     container_name: pgbouncer_proxy
+    restart: unless-stopped
+    stop_grace_period: 30s
     profiles:
       - postgres
     environment:
@@ -63,6 +66,7 @@ services:
   mssql:
     image: mcr.microsoft.com/mssql/server:2022-latest
     container_name: mssql_db
+    restart: unless-stopped
     profiles:
       - mssql
     environment:
@@ -83,6 +87,7 @@ services:
   mysql:
     image: mysql:8
     container_name: mysql_db
+    restart: unless-stopped
     profiles:
       - mysql
     environment:
@@ -104,6 +109,7 @@ services:
   oracle:
     image: gvenzl/oracle-free:slim-faststart
     container_name: oracle_db
+    restart: unless-stopped
     profiles:
       - oracle
     environment:
@@ -124,6 +130,7 @@ services:
   db2:
     image: icr.io/db2_community/db2
     container_name: db2_db
+    restart: unless-stopped
     profiles:
       - db2
     environment:
@@ -146,6 +153,7 @@ services:
   mongo:
     image: mongo:6.0
     container_name: mongo_db
+    restart: unless-stopped
     ports:
       - "27017:27017"
     environment:
@@ -189,6 +197,7 @@ services:
   zookeeper:
     image: confluentinc/cp-zookeeper:7.5.0
     container_name: zookeeper
+    restart: unless-stopped
     environment:
       ZOOKEEPER_CLIENT_PORT: 2181
     ports:
@@ -205,6 +214,7 @@ services:
   kafka:
     image: confluentinc/cp-kafka:7.5.0
     container_name: kafka
+    restart: unless-stopped
     depends_on:
       - zookeeper
     environment:
@@ -229,6 +239,7 @@ services:
   prometheus:
     image: prom/prometheus:v2.50.0
     container_name: prometheus
+    restart: unless-stopped
     ports:
       - "9090:9090"
     volumes:
@@ -245,6 +256,7 @@ services:
   grafana:
     image: grafana/grafana:10.3.3
     container_name: grafana
+    restart: unless-stopped
     ports:
       - "3000:3000"
     environment:
@@ -263,6 +275,7 @@ services:
       context: ../inventory-service
       dockerfile: Dockerfile
     container_name: inventory-service
+    stop_grace_period: 30s
     ports:
       - "8081:8081"
     environment:
@@ -301,9 +314,22 @@ services:
       redis:
         condition: service_healthy
         required: false
-    restart: on-failure
+    deploy:
+      update_config:
+        parallelism: 1
+        delay: 10s
+        order: start-first
+      restart_policy:
+        condition: on-failure
+      resources:
+        limits:
+          cpus: '1.50'
+          memory: 1536M
+        reservations:
+          cpus: '0.25'
+          memory: 512M
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8081/actuator/health"]
+      test: ["CMD", "curl", "-f", "http://127.0.0.1:8081/actuator/health"]
       interval: 10s
       timeout: 5s
       retries: 10
@@ -316,6 +342,7 @@ services:
       context: ../catalog-service
       dockerfile: Dockerfile
     container_name: catalog-service
+    stop_grace_period: 30s
     ports:
       - "8082:8082"
     environment:
@@ -329,8 +356,22 @@ services:
       redis:
         condition: service_healthy
         required: false
+    deploy:
+      update_config:
+        parallelism: 1
+        delay: 10s
+        order: start-first
+      restart_policy:
+        condition: on-failure
+      resources:
+        limits:
+          cpus: '1.00'
+          memory: 1024M
+        reservations:
+          cpus: '0.20'
+          memory: 256M
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8082/actuator/health"]
+      test: ["CMD", "curl", "-f", "http://127.0.0.1:8082/actuator/health"]
       interval: 10s
       timeout: 5s
       retries: 10
@@ -343,14 +384,31 @@ services:
       context: ../forecasting-service
       dockerfile: Dockerfile
     container_name: forecasting-service
+    stop_grace_period: 30s
     ports:
       - "8083:8083"
     environment:
       - FORECASTING_API_KEY=${FORECASTING_API_KEY:?FORECASTING_API_KEY must be set}
       - ALLOW_INSECURE_DEV=${ALLOW_INSECURE_DEV:-false}
     depends_on:
-      - inventory-service
-      - catalog-service
+      inventory-service:
+        condition: service_healthy
+      catalog-service:
+        condition: service_healthy
+    deploy:
+      update_config:
+        parallelism: 1
+        delay: 10s
+        order: start-first
+      restart_policy:
+        condition: on-failure
+      resources:
+        limits:
+          cpus: '1.00'
+          memory: 1024M
+        reservations:
+          cpus: '0.20'
+          memory: 256M
     healthcheck:
       test: ["CMD", "python", "/app/healthcheck.py"]
       interval: 30s

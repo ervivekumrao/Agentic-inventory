@@ -383,12 +383,16 @@ Then open:
 
 ```bash
 ./scripts/setup.sh up postgres          # start an existing environment
+./scripts/setup.sh stop                 # gracefully stop all running containers (preserves state)
+./scripts/setup.sh restart              # gracefully restart all running containers
 ./scripts/setup.sh reload all           # rebuild services without touching databases
 ./scripts/setup.sh seed                 # re-seed sample data
 ./scripts/setup.sh destroy              # stop and remove containers, keep volumes
 ./scripts/setup.sh clean                # remove containers, volumes, networks and images (deletes data)
 ```
 
+> **Container Engine Selection:** Podman is the default rootless, daemonless engine. `setup.sh` detects `podman compose` / `podman-compose` automatically, with Docker as a fallback when Podman is not installed. Override with `CONTAINER_ENGINE=podman|docker`.
+>
 > `fresh` also accepts `mysql`, `mssql`, `oracle` and `db2` profiles. Only PostgreSQL is verified end to end today; see [Database support](#database-support).
 
 ### Accounts and secrets
