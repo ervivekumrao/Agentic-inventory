@@ -16,7 +16,7 @@ import urllib.request
 import sys
 
 try:
-    with urllib.request.urlopen("http://localhost:8083/health", timeout=5) as response:
+    with urllib.request.urlopen("http://127.0.0.1:8083/health", timeout=5) as response:
         if response.status == 200:
             sys.exit(0)
 except Exception:

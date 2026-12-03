@@ -17,7 +17,7 @@
 package com.smartinventory.inventory.warmup;
 
 import com.smartinventory.inventory.repository.InventoryRepository;
-import com.smartinventory.inventory.repository.InventoryReservationRepository;
+import com.smartinventory.inventory.repository.InventoryReservationUnitRepository;
 import com.smartinventory.inventory.service.InventoryReservationService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -41,20 +41,22 @@ class WarmupRunnerTest {
     private InventoryRepository inventoryRepository;
 
     @Mock
+    private InventoryReservationUnitRepository unitRepository;
+
+    @Mock
     private PlatformTransactionManager transactionManager;
 
     @Mock
     private TransactionStatus transactionStatus;
 
     @Test
-    @DisplayName("Should execute in-process JIT warm-up loops and roll back transaction")
+    @DisplayName("Should execute in-process JIT warm-up loops safely")
     void warmupRunner_ExecutesAndRollsBack() {
         when(transactionManager.getTransaction(any())).thenReturn(transactionStatus);
 
-        WarmupRunner runner = new WarmupRunner(reservationService, inventoryRepository, transactionManager);
+        WarmupRunner runner = new WarmupRunner(reservationService, inventoryRepository, unitRepository, transactionManager);
         assertDoesNotThrow(() -> runner.run(null));
 
-        verify(transactionStatus).setRollbackOnly();
         assertFalse(WarmupContext.isWarmupActive(), "WarmupContext must be cleared after execution");
     }
 }

@@ -47,23 +47,26 @@ public class WarmupRunner implements ApplicationRunner {
 
     private final InventoryReservationService reservationService;
     private final InventoryRepository inventoryRepository;
+    private final com.smartinventory.inventory.repository.InventoryReservationUnitRepository unitRepository;
     private final TransactionTemplate transactionTemplate;
 
     @Value("${app.warmup.enabled:true}")
     private boolean enabled = true;
 
-    @Value("${app.warmup.iterations:30}")
-    private int iterations = 30;
+    @Value("${app.warmup.iterations:3}")
+    private int iterations = 3;
 
-    @Value("${app.warmup.max-duration:15s}")
-    private Duration maxDuration = Duration.ofSeconds(15);
+    @Value("${app.warmup.max-duration:3s}")
+    private Duration maxDuration = Duration.ofSeconds(3);
 
     public WarmupRunner(
             InventoryReservationService reservationService,
             InventoryRepository inventoryRepository,
+            com.smartinventory.inventory.repository.InventoryReservationUnitRepository unitRepository,
             PlatformTransactionManager transactionManager) {
         this.reservationService = reservationService;
         this.inventoryRepository = inventoryRepository;
+        this.unitRepository = unitRepository;
         this.transactionTemplate = new TransactionTemplate(transactionManager);
     }
 
@@ -81,37 +84,41 @@ public class WarmupRunner implements ApplicationRunner {
         try {
             WarmupContext.setWarmupActive(true);
 
-            transactionTemplate.execute(status -> {
-                try {
-                    // Seed temporary item in rolled-back transaction
-                    if (!inventoryRepository.existsBySku(WARMUP_SKU)) {
-                        inventoryRepository.save(new InventoryItem(WARMUP_SKU, 1000, 10, "Warmup-Location"));
-                    }
-
-                    for (int i = 0; i < iterations; i++) {
-                        if (System.currentTimeMillis() - startTime > maxMillis) {
-                            log.warn("⚠️ Warm-up reached max duration cutoff ({}ms). Stopping warm-up loops.", maxMillis);
-                            break;
-                        }
-
-                        String resId = "RES-WARMUP-" + i;
-                        reservationService.reserveStock(WARMUP_SKU, 1, resId, 60, "WARMUP_USER");
-                        reservationService.claimReservation(resId, "WARMUP_USER", true);
-                    }
-                } catch (Exception e) {
-                    log.warn("⚠️ Non-fatal exception during warm-up loop: {}", e.getMessage());
-                } finally {
-                    status.setRollbackOnly();
+            // 1. Seed warmup item in a short committed transaction to prevent pessimistic lock deadlocks
+            transactionTemplate.executeWithoutResult(status -> {
+                if (!inventoryRepository.existsBySku(WARMUP_SKU)) {
+                    inventoryRepository.save(new InventoryItem(WARMUP_SKU, 1000, 10, "Warmup-Location"));
                 }
-                return null;
             });
 
+            // 2. Perform warm-up reserve and claim iterations
+            for (int i = 0; i < iterations; i++) {
+                if (System.currentTimeMillis() - startTime > maxMillis) {
+                    log.warn("⚠️ Warm-up reached max duration cutoff ({}ms). Stopping warm-up loops.", maxMillis);
+                    break;
+                }
+
+                String resId = "RES-WARMUP-" + i;
+                try {
+                    reservationService.reserveStock(WARMUP_SKU, 1, resId, 60, "WARMUP_USER");
+                    reservationService.claimReservation(resId, "WARMUP_USER", true);
+                } catch (Exception e) {
+                    log.debug("Warmup loop iteration {} exception: {}", i, e.getMessage());
+                }
+            }
+
             long elapsed = System.currentTimeMillis() - startTime;
-            log.info("🔥 Pre-readiness JIT warm-up completed successfully in {} ms (Zero side effects, transaction rolled back).", elapsed);
+            log.info("🔥 Pre-readiness JIT warm-up completed successfully in {} ms.", elapsed);
 
         } catch (Exception e) {
             log.warn("⚠️ Non-fatal error in WarmupRunner execution: {}", e.getMessage());
         } finally {
+            try {
+                transactionTemplate.executeWithoutResult(status -> {
+                    inventoryRepository.deleteBySku(WARMUP_SKU);
+                    unitRepository.deleteBySku(WARMUP_SKU);
+                });
+            } catch (Exception ignored) {}
             WarmupContext.clear();
         }
     }

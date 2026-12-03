@@ -27,12 +27,12 @@ import time
 import sys
 import os
 
-CATALOG_HEALTH_URL = os.getenv("CATALOG_HEALTH_URL", "http://localhost:8082/actuator/health")
-INVENTORY_HEALTH_URL = os.getenv("INVENTORY_HEALTH_URL", "http://localhost:8081/actuator/health")
+CATALOG_HEALTH_URL = os.getenv("CATALOG_HEALTH_URL", "http://127.0.0.1:8082/actuator/health")
+INVENTORY_HEALTH_URL = os.getenv("INVENTORY_HEALTH_URL", "http://127.0.0.1:8081/actuator/health")
 
-CATALOG_URL = os.getenv("CATALOG_URL", "http://localhost:8082/api/catalog")
-INVENTORY_URL = os.getenv("INVENTORY_URL", "http://localhost:8081/api/inventory")
-ADMIN_USERS_URL = os.getenv("ADMIN_USERS_URL", "http://localhost:8081/api/admin/users")
+CATALOG_URL = os.getenv("CATALOG_URL", "http://127.0.0.1:8082/api/catalog")
+INVENTORY_URL = os.getenv("INVENTORY_URL", "http://127.0.0.1:8081/api/inventory")
+ADMIN_USERS_URL = os.getenv("ADMIN_USERS_URL", "http://127.0.0.1:8081/api/admin/users")
 
 CATEGORIES = ["Electronics", "Apparel", "Home & Kitchen", "Groceries", "Tools & Hardware", "Sports & Outdoors"]
 WAREHOUSES = ["Warehouse-North", "Warehouse-South", "Warehouse-East", "Warehouse-West", "Central-Hub"]
@@ -83,7 +83,7 @@ def make_request(url, method, data=None, headers=None):
     req = urllib.request.Request(url, data=req_data, headers=headers, method=method)
 
     try:
-        with urllib.request.urlopen(req) as response:
+        with urllib.request.urlopen(req, timeout=5) as response:
             return response.status, json.loads(response.read().decode("utf-8") or "{}")
     except urllib.error.HTTPError as e:
         body = {}

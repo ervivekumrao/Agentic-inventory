@@ -13,6 +13,9 @@
 # limitations under the License.
 
 spring:
+  autoconfigure:
+    exclude:
+      - net.devh.boot.grpc.server.autoconfigure.GrpcServerSecurityAutoConfiguration
   threads:
     virtual:
       enabled: true
@@ -70,11 +73,14 @@ management:
     health:
       probes:
         enabled: true
+      show-details: never
   health:
     livenessstate:
       enabled: true
     readinessstate:
       enabled: true
+    kafka:
+      enabled: false
     redis:
       enabled: false
     data-redis:
@@ -113,6 +119,10 @@ app:
     default-viewer-password: ${APP_SECURITY_DEFAULT_VIEWER_PASSWORD:viewer123}
 
 grpc:
+  server:
+    port: -1
+    security:
+      enabled: false
   client:
     catalog-service:
       address: 'static://${CATALOG_GRPC_HOST:localhost}:${CATALOG_GRPC_PORT:9082}'

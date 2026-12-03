@@ -144,6 +144,7 @@ usage() {
     echo "  reload [service]       Rebuild and reload service(s) (inventory-service, catalog-service, forecasting-service, all)"
     echo "  seed                   Run sample data seeding manually"
     echo "  train                  Generate dataset & retrain ML intent classifier"
+    echo "  test                   Run complete pre-commit local CI test suite"
     echo ""
     echo "Supported DB Types:"
     echo "  postgres (default), mssql, mysql, oracle, db2"
@@ -405,6 +406,9 @@ case "$COMMAND" in
         python3 scripts/generate_training_data.py
         python3 forecasting-service/train_classifier.py
         echo "✅ ML Intent Classifier model retrained and updated successfully!"
+        ;;
+    test|ci)
+        ./scripts/ci_test_local.sh
         ;;
     *)
         echo "❌ Unknown command: $COMMAND"

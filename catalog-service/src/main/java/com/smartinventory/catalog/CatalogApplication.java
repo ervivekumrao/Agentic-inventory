@@ -19,7 +19,11 @@ package com.smartinventory.catalog;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 
-@SpringBootApplication
+@SpringBootApplication(
+        excludeName = {
+                "net.devh.boot.grpc.server.autoconfigure.GrpcServerSecurityAutoConfiguration"
+        }
+)
 public class CatalogApplication {
     public static void main(String[] args) {
         SpringApplication.run(CatalogApplication.class, args);
