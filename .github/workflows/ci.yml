@@ -109,15 +109,19 @@ jobs:
 
       - name: Ensure Docker Daemon is Ready
         run: |
-          sudo systemctl start docker || true
-          sudo chmod 666 /var/run/docker.sock || true
+          if ! docker info >/dev/null 2>&1; then
+            sudo systemctl start docker || true
+          fi
+          if [ -z "${DOCKER_HOST:-}" ] && [ -S /var/run/docker.sock ]; then
+            sudo chmod 666 /var/run/docker.sock || true
+            echo "DOCKER_HOST=unix:///var/run/docker.sock" >> "$GITHUB_ENV"
+          fi
           docker info
 
       - name: Run Certified Database Integration Test
         env:
-          DOCKER_HOST: unix:///var/run/docker.sock
           TESTCONTAINERS_RYUK_DISABLED: "true"
-        run: ./gradlew :integration-tests:test -PdbMatrix=${{ matrix.db }}
+        run: ./gradlew :integration-tests:test -PdbMatrix=${{ matrix.db }} -DrequireDocker=true --stacktrace
 
   test-supported-databases:
     name: Supported/Experimental Database (${{ matrix.db }})
@@ -150,13 +154,17 @@ jobs:
 
       - name: Ensure Docker Daemon is Ready
         run: |
-          sudo systemctl start docker || true
-          sudo chmod 666 /var/run/docker.sock || true
+          if ! docker info >/dev/null 2>&1; then
+            sudo systemctl start docker || true
+          fi
+          if [ -z "${DOCKER_HOST:-}" ] && [ -S /var/run/docker.sock ]; then
+            sudo chmod 666 /var/run/docker.sock || true
+            echo "DOCKER_HOST=unix:///var/run/docker.sock" >> "$GITHUB_ENV"
+          fi
           docker info
 
       - name: Run Supported Database Integration Test
         env:
-          DOCKER_HOST: unix:///var/run/docker.sock
           TESTCONTAINERS_RYUK_DISABLED: "true"
         continue-on-error: ${{ matrix.db == 'oracle' || matrix.db == 'db2' }}
-        run: ./gradlew :integration-tests:test -PdbMatrix=${{ matrix.db }}
+        run: ./gradlew :integration-tests:test -PdbMatrix=${{ matrix.db }} -DrequireDocker=true --stacktrace

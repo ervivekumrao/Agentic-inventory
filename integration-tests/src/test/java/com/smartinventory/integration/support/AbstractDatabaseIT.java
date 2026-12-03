@@ -55,12 +55,15 @@ public abstract class AbstractDatabaseIT {
             throw new IllegalArgumentException("Unsupported -PdbMatrix value: '" + targetDb + "'. Allowed values: " + SUPPORTED_DATABASES);
         }
 
-        dockerAvailable = isDockerAvailable();
+        if ("h2".equals(targetDb)) {
+            dockerAvailable = false;
+            log.info("Running integration test suite against embedded H2 database (basic mode).");
+        } else {
+            dockerAvailable = isDockerAvailable();
+        }
         JdbcDatabaseContainer<?> container = null;
 
-        if ("h2".equals(targetDb)) {
-            log.info("Running integration test suite against embedded H2 database (basic mode).");
-        } else if (dockerAvailable) {
+        if (!"h2".equals(targetDb) && dockerAvailable) {
             try {
                 switch (targetDb) {
                     case "mysql" -> {
@@ -109,10 +112,11 @@ public abstract class AbstractDatabaseIT {
                 container.start();
                 log.info("Testcontainers database [{}] started successfully. JDBC URL: {}", targetDb, container.getJdbcUrl());
             } catch (Exception e) {
+                dockerFailureCause = e;
                 log.error("Failed to start Testcontainers container for target database '{}': {}", targetDb, e.getMessage(), e);
                 container = null;
             }
-        } else {
+        } else if (!"h2".equals(targetDb)) {
             log.warn("Non-H2 database target '{}' requested via -PdbMatrix, but Docker is not available.", targetDb);
         }
         databaseContainer = container;
@@ -121,7 +125,13 @@ public abstract class AbstractDatabaseIT {
     @BeforeAll
     static void checkDockerRequirement() {
         if (!"h2".equals(targetDb) && databaseContainer == null) {
-            log.warn("Testcontainers container is not running for target database '{}'. Integration test suite executing against embedded H2 database in fallback mode.", targetDb);
+            boolean failFast = "true".equalsIgnoreCase(System.getenv("CI"))
+                    || Boolean.getBoolean("requireDocker");
+            String message = "Testcontainers container is not running for target database '" + targetDb + "'.";
+            if (failFast) {
+                throw new AssertionError(message + " Failing fast because CI=true or -DrequireDocker=true.", dockerFailureCause);
+            }
+            log.warn("{} Integration test suite executing against embedded H2 database in fallback mode.", message);
         }
     }
 

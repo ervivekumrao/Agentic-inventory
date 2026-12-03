@@ -76,4 +76,5 @@ val dbMatrixProp = (project.findProperty("dbMatrix") as String?) ?: "h2"
 tasks.named<Test>("test") {
     useJUnitPlatform()
     systemProperty("dbMatrix", dbMatrixProp)
+    System.getProperty("requireDocker")?.let { systemProperty("requireDocker", it) }
 }
