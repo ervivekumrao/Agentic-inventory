@@ -115,6 +115,7 @@ jobs:
 
       - name: Run Certified Database Integration Test
         env:
+          DOCKER_HOST: unix:///var/run/docker.sock
           REQUIRE_DOCKER: "true"
           TESTCONTAINERS_RYUK_DISABLED: "true"
         run: ./gradlew :integration-tests:test -PdbMatrix=${{ matrix.db }}
@@ -156,6 +157,7 @@ jobs:
 
       - name: Run Supported Database Integration Test
         env:
+          DOCKER_HOST: unix:///var/run/docker.sock
           REQUIRE_DOCKER: "true"
           TESTCONTAINERS_RYUK_DISABLED: "true"
         continue-on-error: ${{ matrix.db == 'oracle' || matrix.db == 'db2' }}
