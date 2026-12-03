@@ -22,6 +22,7 @@ import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
@@ -43,32 +44,62 @@ public class JwtTokenProvider {
 
     private final SecretKey key;
     private final long jwtExpirationInMs;
+    private final long refreshTokenExpirationInMs;
 
+    @Autowired
     public JwtTokenProvider(
             @Value("${app.jwt.secret:}") String jwtSecret,
-            @Value("${app.jwt.expiration-ms:86400000}") long jwtExpirationInMs) {
+            @Value("${app.jwt.expiration-ms:900000}") long jwtExpirationInMs,
+            @Value("${app.jwt.refresh-expiration-ms:604800000}") long refreshTokenExpirationInMs) {
         if (jwtSecret == null || jwtSecret.isBlank() || jwtSecret.getBytes(StandardCharsets.UTF_8).length < 32) {
             throw new IllegalArgumentException("JWT secret (app.jwt.secret) must be configured and at least 32 bytes (256 bits) long.");
         }
         this.key = Keys.hmacShaKeyFor(jwtSecret.getBytes(StandardCharsets.UTF_8));
         this.jwtExpirationInMs = jwtExpirationInMs;
+        this.refreshTokenExpirationInMs = refreshTokenExpirationInMs;
+    }
+
+    public JwtTokenProvider(String jwtSecret, long jwtExpirationInMs) {
+        this(jwtSecret, jwtExpirationInMs, 604800000L);
     }
 
     /**
-     * Generates a signed JWT token for the given authenticated user.
+     * Generates a signed JWT access token for the given authenticated user.
      */
     public String generateToken(Authentication authentication) {
         String username = authentication.getName();
-        Date now = new Date();
-        Date expiryDate = new Date(now.getTime() + jwtExpirationInMs);
-
         List<String> roles = authentication.getAuthorities().stream()
                 .map(GrantedAuthority::getAuthority)
                 .collect(Collectors.toList());
+        return generateTokenForUsername(username, roles);
+    }
+
+    /**
+     * Generates a signed JWT access token for a username and role list.
+     */
+    public String generateTokenForUsername(String username, List<String> roles) {
+        Date now = new Date();
+        Date expiryDate = new Date(now.getTime() + jwtExpirationInMs);
 
         return Jwts.builder()
                 .subject(username)
                 .claim("roles", roles)
+                .issuedAt(now)
+                .expiration(expiryDate)
+                .signWith(key)
+                .compact();
+    }
+
+    /**
+     * Generates a signed JWT refresh token for a given username.
+     */
+    public String generateRefreshToken(String username) {
+        Date now = new Date();
+        Date expiryDate = new Date(now.getTime() + refreshTokenExpirationInMs);
+
+        return Jwts.builder()
+                .subject(username)
+                .claim("type", "refresh")
                 .issuedAt(now)
                 .expiration(expiryDate)
                 .signWith(key)
@@ -102,5 +133,9 @@ public class JwtTokenProvider {
 
     public long getJwtExpirationInMs() {
         return jwtExpirationInMs;
+    }
+
+    public long getRefreshTokenExpirationInMs() {
+        return refreshTokenExpirationInMs;
     }
 }

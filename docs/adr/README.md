@@ -17,5 +17,7 @@ This directory documents key architectural decisions made for the **Smart Invent
 | **[ADR-0009](0009-centralized-algorithm-agnostic-hashing-framework.md)** | Centralized Algorithm-Agnostic Hashing Framework | Approved | 2026-05-20 |
 | **[ADR-0010](0010-pgvector-interaction-learning-feedback-loop.md)** | pgvector Interaction Learning Feedback Loop & Active Learning Engine | Approved & Implemented | 2026-05-20 |
 | **[ADR-0011](0011-multi-location-stock-positions-and-hot-sku-bucketed-counters.md)** | Multi-Location Stock Positions and Hot-SKU Bucketed Counter Architecture | Proposed | 2026-11-19 |
+| **[ADR-0016](0016-httponly-cookie-session-token-architecture.md)** | HttpOnly Cookie Session vs LocalStorage JWT Architecture | Accepted (Option 2) | 2026-12-03 |
 | **[ADR-0021](0021-portable-reservation-strategies.md)** | Portable Reservation Strategies and Database Support Matrix | Accepted | 2026-12-02 |
 | **[ADR-0022](0022-podman-first-container-lifecycle-and-resilience.md)** | Daemonless Podman-First Container Lifecycle & Industrial Resilience Architecture | Accepted | 2026-12-03 |
+| **[ADR-0023](0023-session-refresh-token-architecture-and-401-403-auto-logout.md)** | Session Refresh Token Architecture and Automatic 401/403 Session Cleanup | Accepted | 2026-12-03 |

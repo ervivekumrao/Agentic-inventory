@@ -189,8 +189,15 @@ configure_env() {
         db_type="postgres"
     fi
 
-    local jwt_secret="${APP_JWT_SECRET:-$(generate_jwt_secret)}"
-    local forecasting_key="${FORECASTING_API_KEY:-$(generate_forecasting_key)}"
+    local existing_jwt=""
+    local existing_fc=""
+    if [ -f "$ENV_FILE" ]; then
+        existing_jwt=$(grep ^APP_JWT_SECRET= "$ENV_FILE" | cut -d= -f2- || true)
+        existing_fc=$(grep ^FORECASTING_API_KEY= "$ENV_FILE" | cut -d= -f2- || true)
+    fi
+
+    local jwt_secret="${APP_JWT_SECRET:-${existing_jwt:-$(generate_jwt_secret)}}"
+    local forecasting_key="${FORECASTING_API_KEY:-${existing_fc:-$(generate_forecasting_key)}}"
 
     echo "⚙️ Configuring environment for DB: $db_type..."
 

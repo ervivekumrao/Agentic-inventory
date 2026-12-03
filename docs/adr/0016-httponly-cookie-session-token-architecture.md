@@ -1,9 +1,7 @@
 # ADR 0016: HttpOnly Cookie Session vs LocalStorage JWT Architecture
 
 ## Status
-Proposed (GATE - Awaiting Approval)
-
-> **Current implementation note:** The UI currently uses `localStorage` (`smart_inventory_jwt`) in `AuthContext.tsx` until task T4.2 is implemented.
+Accepted & Implemented (Option 2: Short-Lived Access Token + Refresh Token via ADR 0023)
 
 ## Context
 Currently, `AuthContext.tsx` stores the JWT bearer token in browser `localStorage` (`localStorage.getItem('smart_inventory_token')`). Tokens stored in `localStorage` are vulnerable to Cross-Site Scripting (XSS) exfiltration if an attacker injects malicious scripts into the frontend DOM context.

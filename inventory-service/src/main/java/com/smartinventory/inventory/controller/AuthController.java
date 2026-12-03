@@ -19,67 +19,95 @@ package com.smartinventory.inventory.controller;
 import com.smartinventory.inventory.dto.AuthRequest;
 import com.smartinventory.inventory.dto.AuthResponse;
 import com.smartinventory.inventory.exception.RateLimitExceededException;
+import com.smartinventory.inventory.model.RefreshToken;
 import com.smartinventory.inventory.model.UserEntity;
+import com.smartinventory.inventory.repository.RefreshTokenRepository;
 import com.smartinventory.inventory.repository.UserRepository;
 import com.smartinventory.inventory.security.LoginRateLimiterService;
 import com.smartinventory.inventory.security.jwt.JwtTokenProvider;
+import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.time.Instant;
+import java.util.HexFormat;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 /**
- * Controller providing user authentication and JWT token issuance endpoints.
+ * Controller providing user authentication, JWT token issuance, session refresh, and logout endpoints.
  */
 @RestController
 @RequestMapping("/api/auth")
 public class AuthController {
 
+    private static final Logger log = LoggerFactory.getLogger(AuthController.class);
+
     private final AuthenticationManager authenticationManager;
     private final JwtTokenProvider tokenProvider;
     private final LoginRateLimiterService rateLimiterService;
     private final UserRepository userRepository;
+    private final RefreshTokenRepository refreshTokenRepository;
 
     @Autowired
     public AuthController(
             AuthenticationManager authenticationManager,
             JwtTokenProvider tokenProvider,
             LoginRateLimiterService rateLimiterService,
-            @Autowired(required = false) UserRepository userRepository) {
+            @Autowired(required = false) UserRepository userRepository,
+            @Autowired(required = false) RefreshTokenRepository refreshTokenRepository) {
         this.authenticationManager = authenticationManager;
         this.tokenProvider = tokenProvider;
         this.rateLimiterService = rateLimiterService;
         this.userRepository = userRepository;
+        this.refreshTokenRepository = refreshTokenRepository;
     }
 
     public AuthController(
             AuthenticationManager authenticationManager,
             JwtTokenProvider tokenProvider,
             LoginRateLimiterService rateLimiterService) {
-        this(authenticationManager, tokenProvider, rateLimiterService, null);
+        this(authenticationManager, tokenProvider, rateLimiterService, null, null);
     }
 
     public AuthController(AuthenticationManager authenticationManager, JwtTokenProvider tokenProvider) {
-        this(authenticationManager, tokenProvider, new LoginRateLimiterService(), null);
+        this(authenticationManager, tokenProvider, new LoginRateLimiterService(), null, null);
+    }
+
+    private String hashToken(String token) {
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            byte[] hash = digest.digest(token.getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(hash);
+        } catch (NoSuchAlgorithmException e) {
+            return String.valueOf(token.hashCode());
+        }
     }
 
     @PostMapping("/login")
     public ResponseEntity<AuthResponse> authenticateUser(
             @Valid @RequestBody AuthRequest loginRequest,
-            HttpServletRequest request) {
+            HttpServletRequest request,
+            HttpServletResponse response) {
 
         String clientIp = (request != null && request.getRemoteAddr() != null) ? request.getRemoteAddr() : "127.0.0.1";
         String username = (loginRequest != null && loginRequest.getUsername() != null) ? loginRequest.getUsername().trim().toLowerCase() : "";
@@ -98,9 +126,31 @@ public class AuthController {
             );
 
             rateLimiterService.resetAttempts(rateLimitKey);
-
             SecurityContextHolder.getContext().setAuthentication(authentication);
-            String jwt = tokenProvider.generateToken(authentication);
+
+            String accessToken = tokenProvider.generateToken(authentication);
+            String refreshTokenStr = tokenProvider.generateRefreshToken(authentication.getName());
+
+            if (refreshTokenRepository != null) {
+                try {
+                    refreshTokenRepository.revokeAllByUsername(authentication.getName());
+                    Instant expiresAt = Instant.now().plusMillis(tokenProvider.getRefreshTokenExpirationInMs());
+                    refreshTokenRepository.save(new RefreshToken(authentication.getName(), hashToken(refreshTokenStr), expiresAt));
+                } catch (Exception e) {
+                    log.warn("Failed to persist RefreshToken: {}", e.getMessage());
+                }
+            }
+
+            if (response != null) {
+                ResponseCookie cookie = ResponseCookie.from("refreshToken", refreshTokenStr)
+                        .httpOnly(true)
+                        .secure(false)
+                        .path("/api/auth")
+                        .maxAge(tokenProvider.getRefreshTokenExpirationInMs() / 1000)
+                        .sameSite("Lax")
+                        .build();
+                response.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());
+            }
 
             List<String> roles = authentication.getAuthorities().stream()
                     .map(GrantedAuthority::getAuthority)
@@ -111,7 +161,7 @@ public class AuthController {
             String email = user != null ? user.getEmail() : null;
 
             return ResponseEntity.ok(new AuthResponse(
-                    jwt,
+                    accessToken,
                     tokenProvider.getJwtExpirationInMs(),
                     authentication.getName(),
                     fullName,
@@ -125,7 +175,126 @@ public class AuthController {
     }
 
     public ResponseEntity<AuthResponse> authenticateUser(@Valid @RequestBody AuthRequest loginRequest) {
-        return authenticateUser(loginRequest, null);
+        return authenticateUser(loginRequest, null, null);
+    }
+
+    @PostMapping("/refresh")
+    public ResponseEntity<?> refreshToken(
+            HttpServletRequest request,
+            HttpServletResponse response,
+            @RequestBody(required = false) Map<String, String> body) {
+
+        String refreshTokenStr = null;
+        if (request != null && request.getCookies() != null) {
+            for (Cookie cookie : request.getCookies()) {
+                if ("refreshToken".equals(cookie.getName())) {
+                    refreshTokenStr = cookie.getValue();
+                    break;
+                }
+            }
+        }
+        if ((refreshTokenStr == null || refreshTokenStr.isBlank()) && body != null) {
+            refreshTokenStr = body.get("refreshToken");
+        }
+
+        if (refreshTokenStr == null || refreshTokenStr.isBlank() || !tokenProvider.validateToken(refreshTokenStr)) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(Map.of("error", "UNAUTHORIZED", "message", "Refresh token is missing, invalid, or expired"));
+        }
+
+        String username = tokenProvider.getUsernameFromJwt(refreshTokenStr);
+        String tokenHash = hashToken(refreshTokenStr);
+
+        if (refreshTokenRepository != null) {
+            Optional<RefreshToken> storedToken = refreshTokenRepository.findByTokenHashAndRevokedFalse(tokenHash);
+            if (storedToken.isEmpty() || storedToken.get().getExpiresAt().isBefore(Instant.now())) {
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                        .body(Map.of("error", "UNAUTHORIZED", "message", "Refresh token is revoked or expired on server"));
+            }
+        }
+
+        UserEntity user = userRepository != null ? userRepository.findByUsername(username).orElse(null) : null;
+        if (user != null && !user.isEnabled()) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(Map.of("error", "UNAUTHORIZED", "message", "User account is disabled"));
+        }
+
+        List<String> roles = user != null
+                ? user.getRoles().stream().map(r -> r.getName()).collect(Collectors.toList())
+                : List.of("ROLE_USER");
+
+        String newAccessToken = tokenProvider.generateTokenForUsername(username, roles);
+        String newRefreshTokenStr = tokenProvider.generateRefreshToken(username);
+
+        if (refreshTokenRepository != null) {
+            try {
+                refreshTokenRepository.revokeByTokenHash(tokenHash);
+                Instant expiresAt = Instant.now().plusMillis(tokenProvider.getRefreshTokenExpirationInMs());
+                refreshTokenRepository.save(new RefreshToken(username, hashToken(newRefreshTokenStr), expiresAt));
+            } catch (Exception e) {
+                log.warn("Failed to rotate RefreshToken: {}", e.getMessage());
+            }
+        }
+
+        if (response != null) {
+            ResponseCookie cookie = ResponseCookie.from("refreshToken", newRefreshTokenStr)
+                    .httpOnly(true)
+                    .secure(false)
+                    .path("/api/auth")
+                    .maxAge(tokenProvider.getRefreshTokenExpirationInMs() / 1000)
+                    .sameSite("Lax")
+                    .build();
+            response.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());
+        }
+
+        return ResponseEntity.ok(new AuthResponse(
+                newAccessToken,
+                tokenProvider.getJwtExpirationInMs(),
+                username,
+                user != null ? user.getFullName() : null,
+                user != null ? user.getEmail() : null,
+                roles
+        ));
+    }
+
+    @PostMapping("/logout")
+    public ResponseEntity<Map<String, Object>> logout(
+            HttpServletRequest request,
+            HttpServletResponse response,
+            Authentication authentication) {
+
+        String refreshTokenStr = null;
+        if (request != null && request.getCookies() != null) {
+            for (Cookie cookie : request.getCookies()) {
+                if ("refreshToken".equals(cookie.getName())) {
+                    refreshTokenStr = cookie.getValue();
+                    break;
+                }
+            }
+        }
+
+        if (refreshTokenStr != null && refreshTokenRepository != null) {
+            try {
+                refreshTokenRepository.revokeByTokenHash(hashToken(refreshTokenStr));
+            } catch (Exception ignored) {}
+        }
+        if (authentication != null && refreshTokenRepository != null) {
+            try {
+                refreshTokenRepository.revokeAllByUsername(authentication.getName());
+            } catch (Exception ignored) {}
+        }
+
+        if (response != null) {
+            ResponseCookie cookie = ResponseCookie.from("refreshToken", "")
+                    .httpOnly(true)
+                    .path("/api/auth")
+                    .maxAge(0)
+                    .build();
+            response.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());
+        }
+
+        SecurityContextHolder.clearContext();
+        return ResponseEntity.ok(Map.of("message", "Logged out successfully"));
     }
 
     @GetMapping("/me")

@@ -16,6 +16,7 @@
 
 package com.smartinventory.inventory.config;
 
+import com.smartinventory.inventory.security.jwt.JwtAuthenticationEntryPoint;
 import com.smartinventory.inventory.security.jwt.JwtAuthenticationFilter;
 import com.smartinventory.inventory.security.jwt.JwtTokenProvider;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -48,16 +49,19 @@ import java.util.List;
 public class SecurityConfig {
 
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
+    private final JwtAuthenticationEntryPoint jwtAuthenticationEntryPoint;
 
     @Autowired
     public SecurityConfig(
             @Autowired(required = false) JwtTokenProvider tokenProvider,
-            @Autowired(required = false) UserDetailsService userDetailsService) {
+            @Autowired(required = false) UserDetailsService userDetailsService,
+            @Autowired(required = false) JwtAuthenticationEntryPoint jwtAuthenticationEntryPoint) {
         if (tokenProvider != null && userDetailsService != null) {
             this.jwtAuthenticationFilter = new JwtAuthenticationFilter(tokenProvider, userDetailsService);
         } else {
             this.jwtAuthenticationFilter = null;
         }
+        this.jwtAuthenticationEntryPoint = jwtAuthenticationEntryPoint;
     }
 
     @Bean
@@ -103,6 +107,9 @@ public class SecurityConfig {
             )
             .httpBasic(AbstractHttpConfigurer::disable);
 
+        if (jwtAuthenticationEntryPoint != null) {
+            http.exceptionHandling(eh -> eh.authenticationEntryPoint(jwtAuthenticationEntryPoint));
+        }
         if (jwtAuthenticationFilter != null) {
             http.addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
         }
