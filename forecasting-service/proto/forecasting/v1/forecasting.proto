@@ -1,0 +1,39 @@
+syntax = "proto3";
+
+package forecasting.v1;
+
+option java_multiple_files = true;
+option java_package = "com.smartinventory.forecasting.grpc.v1";
+option java_outer_classname = "ForecastingProto";
+
+service ForecastingService {
+  rpc GenerateForecast (GenerateForecastRequest) returns (GenerateForecastResponse);
+  rpc SubmitFeedback (SubmitFeedbackRequest) returns (SubmitFeedbackResponse);
+}
+
+message GenerateForecastRequest {
+  string sku = 1;
+  repeated int32 historical_sales = 2;
+  int32 horizon = 3;
+}
+
+message GenerateForecastResponse {
+  string sku = 1;
+  int32 forecasted_demand = 2;
+  double confidence_score = 3;
+  string model_version = 4;
+}
+
+message SubmitFeedbackRequest {
+  string original_query = 1;
+  string user_correction = 2;
+  string corrected_intent = 3;
+  string sort_field = 4;
+  string sort_order = 5;
+  string rating = 6;
+}
+
+message SubmitFeedbackResponse {
+  string status = 1;
+  string message = 2;
+}

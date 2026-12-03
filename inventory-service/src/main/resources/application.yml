@@ -111,3 +111,12 @@ app:
     default-manager-password: ${APP_SECURITY_DEFAULT_MANAGER_PASSWORD:manager123}
     default-operator-password: ${APP_SECURITY_DEFAULT_OPERATOR_PASSWORD:operator123}
     default-viewer-password: ${APP_SECURITY_DEFAULT_VIEWER_PASSWORD:viewer123}
+
+grpc:
+  client:
+    catalog-service:
+      address: 'static://${CATALOG_GRPC_HOST:localhost}:${CATALOG_GRPC_PORT:9082}'
+      negotiationType: PLAINTEXT
+    forecasting-service:
+      address: 'static://${FORECASTING_GRPC_HOST:localhost}:${FORECASTING_GRPC_PORT:9083}'
+      negotiationType: PLAINTEXT

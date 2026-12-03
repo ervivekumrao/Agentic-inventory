@@ -41,13 +41,48 @@ public class CatalogCacheService {
     private long lastFetchTimeMs = 0L;
 
     public List<Map<String, Object>> getCatalogList(RestClient restClient, String catalogServiceUrl) {
+        return getCatalogList(restClient, catalogServiceUrl, null);
+    }
+
+    public List<Map<String, Object>> getCatalogList(
+            RestClient restClient,
+            String catalogServiceUrl,
+            com.smartinventory.catalog.grpc.v1.CatalogServiceGrpc.CatalogServiceBlockingStub catalogGrpcStub) {
+
         if (isCacheValid()) {
             return getCachedListOptimistic();
         }
 
-        // Fetch fresh data from catalog-service
+        // 1. Attempt high-speed gRPC query if gRPC stub is available
+        if (catalogGrpcStub != null) {
+            try {
+                log.debug("Catalog cache expired. Querying catalog-service via internal gRPC...");
+                com.smartinventory.catalog.grpc.v1.ListCatalogItemsResponse response = catalogGrpcStub.listCatalogItems(
+                        com.smartinventory.catalog.grpc.v1.ListCatalogItemsRequest.newBuilder().build());
+
+                if (response != null && response.getItemsCount() > 0) {
+                    List<Map<String, Object>> freshList = new ArrayList<>();
+                    for (com.smartinventory.catalog.grpc.v1.CatalogItemMessage item : response.getItemsList()) {
+                        Map<String, Object> map = new HashMap<>();
+                        map.put("sku", item.getSku());
+                        map.put("name", item.getName());
+                        map.put("category", item.getCategory());
+                        map.put("price", item.getPrice());
+                        map.put("description", item.getDescription());
+                        freshList.add(map);
+                    }
+                    updateCache(freshList);
+                    log.debug("Successfully updated catalog cache via gRPC with {} items", freshList.size());
+                    return freshList;
+                }
+            } catch (Exception e) {
+                log.warn("Catalog gRPC query failed: {}. Falling back to REST...", e.getMessage());
+            }
+        }
+
+        // 2. Fallback to REST HTTP endpoint
         try {
-            log.debug("Catalog cache expired or empty. Querying catalog-service at {}", catalogServiceUrl);
+            log.debug("Querying catalog-service REST endpoint at {}", catalogServiceUrl);
             List<Map<String, Object>> freshList = restClient.get()
                     .uri(catalogServiceUrl + "/api/catalog")
                     .retrieve()
@@ -55,11 +90,11 @@ public class CatalogCacheService {
 
             if (freshList != null && !freshList.isEmpty()) {
                 updateCache(freshList);
-                log.debug("Successfully updated catalog cache with {} products", freshList.size());
+                log.debug("Successfully updated catalog cache via REST with {} products", freshList.size());
                 return freshList;
             }
         } catch (Exception e) {
-            log.warn("Catalog service fetch failed at {}: {}. Serving cached catalog metadata.", catalogServiceUrl, e.getMessage());
+            log.warn("Catalog REST service fetch failed at {}: {}. Serving cached metadata.", catalogServiceUrl, e.getMessage());
         }
 
         return getCachedListOptimistic();

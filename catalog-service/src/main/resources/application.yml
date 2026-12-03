@@ -22,6 +22,10 @@ spring:
       auto-index-creation: true
 server:
   port: ${SERVER_PORT:8082}
+
+grpc:
+  server:
+    port: ${GRPC_SERVER_PORT:9082}
 management:
   metrics:
     distribution:

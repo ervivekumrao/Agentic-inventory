@@ -14,9 +14,12 @@
  * limitations under the License.
  */
 
+import com.google.protobuf.gradle.*
+
 plugins {
     alias(libs.plugins.spring.boot)
     alias(libs.plugins.spring.dependency.management)
+    id("com.google.protobuf")
     id("java")
 }
 
@@ -43,8 +46,42 @@ dependencies {
     implementation(libs.micrometer.prometheus)
     implementation(libs.spring.boot.starter.actuator)
 
+    // gRPC & Protobuf
+    implementation(libs.grpc.server.spring.boot.starter)
+    implementation(libs.grpc.stub)
+    implementation(libs.grpc.protobuf)
+    implementation(libs.grpc.netty.shaded)
+    implementation(libs.protobuf.java)
+    implementation("javax.annotation:javax.annotation-api:1.3.2")
+
     testImplementation(libs.spring.boot.starter.test)
     testImplementation(libs.spring.security.test)
+}
+
+sourceSets {
+    main {
+        proto {
+            srcDir("$rootDir/proto")
+        }
+    }
+}
+
+protobuf {
+    protoc {
+        artifact = "com.google.protobuf:protoc:3.25.5"
+    }
+    plugins {
+        id("grpc") {
+            artifact = "io.grpc:protoc-gen-grpc-java:1.69.0"
+        }
+    }
+    generateProtoTasks {
+        ofSourceSet("main").forEach {
+            it.plugins {
+                id("grpc")
+            }
+        }
+    }
 }
 
 tasks.named<Jar>("jar") {

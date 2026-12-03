@@ -59,6 +59,12 @@ public class AiAgentService {
     @Value("${forecasting.service.api-key:${FORECASTING_API_KEY:}}")
     private String forecastingApiKey;
 
+    @net.devh.boot.grpc.client.inject.GrpcClient("catalog-service")
+    private com.smartinventory.catalog.grpc.v1.CatalogServiceGrpc.CatalogServiceBlockingStub catalogGrpcStub;
+
+    @net.devh.boot.grpc.client.inject.GrpcClient("forecasting-service")
+    private com.smartinventory.forecasting.grpc.v1.ForecastingServiceGrpc.ForecastingServiceBlockingStub forecastingGrpcStub;
+
     @Autowired
     public AiAgentService(InventoryRepository inventoryRepository, CatalogCacheService catalogCacheService, RuntimeConfigService runtimeConfigService) {
         this.inventoryRepository = inventoryRepository;
@@ -154,7 +160,7 @@ public class AiAgentService {
         log.debug("Hydrated server-managed inventory context with {} items", contextList.size());
 
         // 2. Always build catalog context server-side from CatalogCacheService
-        List<Map<String, Object>> catalogList = catalogCacheService.getCatalogList(restClient, catalogServiceUrl);
+        List<Map<String, Object>> catalogList = catalogCacheService.getCatalogList(restClient, catalogServiceUrl, catalogGrpcStub);
         request.setCatalogContext(catalogList != null ? catalogList : List.of());
         log.debug("Hydrated server-managed catalog context with {} products", request.getCatalogContext().size());
 

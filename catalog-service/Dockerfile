@@ -21,5 +21,5 @@ RUN chown appuser:appgroup /app.jar
 USER 10001
 EXPOSE 8082
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
-  CMD curl -f http://localhost:8082/actuator/health || exit 1
+  CMD curl -f http://127.0.0.1:8082/actuator/health || exit 1
 ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75.0", "-XX:InitialRAMPercentage=50.0", "-jar", "/app.jar"]

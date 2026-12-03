@@ -14,9 +14,12 @@
  * limitations under the License.
  */
 
+import com.google.protobuf.gradle.*
+
 plugins {
     alias(libs.plugins.spring.boot)
     alias(libs.plugins.spring.dependency.management)
+    id("com.google.protobuf")
     id("java")
 }
 
@@ -63,9 +66,43 @@ dependencies {
     implementation("net.javacrumbs.shedlock:shedlock-spring:5.16.0")
     implementation("net.javacrumbs.shedlock:shedlock-provider-jdbc-template:5.16.0")
 
+    // gRPC & Protobuf
+    implementation(libs.grpc.client.spring.boot.starter)
+    implementation(libs.grpc.stub)
+    implementation(libs.grpc.protobuf)
+    implementation(libs.grpc.netty.shaded)
+    implementation(libs.protobuf.java)
+    implementation("javax.annotation:javax.annotation-api:1.3.2")
+
     testImplementation(libs.spring.boot.starter.test)
     testImplementation(libs.spring.kafka.test)
     testImplementation(libs.spring.security.test)
+}
+
+sourceSets {
+    main {
+        proto {
+            srcDir("$rootDir/proto")
+        }
+    }
+}
+
+protobuf {
+    protoc {
+        artifact = "com.google.protobuf:protoc:3.25.5"
+    }
+    plugins {
+        create("grpc") {
+            artifact = "io.grpc:protoc-gen-grpc-java:1.69.0"
+        }
+    }
+    generateProtoTasks {
+        ofSourceSet("main").forEach {
+            it.plugins {
+                create("grpc")
+            }
+        }
+    }
 }
 
 tasks.register<JavaExec>("runMigrationSeeder") {
@@ -117,4 +154,3 @@ tasks.register<Exec>("buildWebUi") {
 tasks.named("processResources") {
     dependsOn("buildWebUi")
 }
-

@@ -44,6 +44,12 @@ app = FastAPI(
     version="1.0.0"
 )
 
+from app.grpc_server import start_grpc_server
+
+@app.on_event("startup")
+def on_startup():
+    start_grpc_server(port=9083)
+
 # Enable CORS for web dashboard access securely without wildcard origins (CWE-942)
 allowed_origins_env = os.getenv("ALLOWED_ORIGINS", "http://localhost:8080,http://127.0.0.1:8080,http://localhost:3000")
 allowed_origins = [origin.strip() for origin in allowed_origins_env.split(",") if origin.strip()]

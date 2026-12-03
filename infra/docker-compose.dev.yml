@@ -57,6 +57,12 @@ services:
       LISTEN_PORT: 6432
     ports:
       - "6432:6432"
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z 127.0.0.1 6432 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
     depends_on:
       postgres:
         condition: service_healthy
@@ -250,6 +256,12 @@ services:
       - '--storage.tsdb.path=/prometheus'
       - '--web.console.libraries=/usr/share/prometheus/console_libraries'
       - '--web.console.templates=/usr/share/prometheus/consoles'
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:9090/-/healthy"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
     networks:
       - inventory-net
 
@@ -265,6 +277,12 @@ services:
       - GF_USERS_ALLOW_SIGN_UP=false
     volumes:
       - ./grafana/provisioning:/etc/grafana/provisioning
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:3000/api/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
     depends_on:
       - prometheus
     networks:
@@ -290,6 +308,10 @@ services:
       - FORECASTING_SERVICE_URL=http://forecasting-service:8083
       - FORECASTING_API_KEY=${FORECASTING_API_KEY:?FORECASTING_API_KEY must be set}
       - CATALOG_SERVICE_URL=http://catalog-service:8082
+      - CATALOG_GRPC_HOST=catalog-service
+      - CATALOG_GRPC_PORT=9082
+      - FORECASTING_GRPC_HOST=forecasting-service
+      - FORECASTING_GRPC_PORT=9083
       - SPRING_DATA_REDIS_HOST=redis
       - SPRING_DATA_REDIS_PORT=6379
       - SPRING_DATA_REDIS_PASSWORD=${REDIS_PASSWORD:-redispassword}
@@ -345,6 +367,7 @@ services:
     stop_grace_period: 30s
     ports:
       - "8082:8082"
+      - "9082:9082"
     environment:
       - SPRING_DATA_MONGODB_URI=mongodb://${MONGO_USER:-catalog}:${MONGO_PASSWORD:-catalog123}@mongo:27017/catalog?authSource=admin
       - SPRING_DATA_REDIS_HOST=redis
@@ -387,6 +410,7 @@ services:
     stop_grace_period: 30s
     ports:
       - "8083:8083"
+      - "9083:9083"
     environment:
       - FORECASTING_API_KEY=${FORECASTING_API_KEY:?FORECASTING_API_KEY must be set}
       - ALLOW_INSECURE_DEV=${ALLOW_INSECURE_DEV:-false}

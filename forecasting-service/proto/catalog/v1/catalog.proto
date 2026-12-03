@@ -1,0 +1,39 @@
+syntax = "proto3";
+
+package catalog.v1;
+
+option java_multiple_files = true;
+option java_package = "com.smartinventory.catalog.grpc.v1";
+option java_outer_classname = "CatalogProto";
+
+service CatalogService {
+  rpc GetCatalogItem (GetCatalogItemRequest) returns (GetCatalogItemResponse);
+  rpc ListCatalogItems (ListCatalogItemsRequest) returns (ListCatalogItemsResponse);
+}
+
+message GetCatalogItemRequest {
+  string sku = 1;
+}
+
+message CatalogItemMessage {
+  string sku = 1;
+  string name = 2;
+  string category = 3;
+  double price = 4;
+  string description = 5;
+}
+
+message GetCatalogItemResponse {
+  CatalogItemMessage item = 1;
+}
+
+message ListCatalogItemsRequest {
+  int32 page = 1;
+  int32 size = 2;
+  string category = 3;
+}
+
+message ListCatalogItemsResponse {
+  repeated CatalogItemMessage items = 1;
+  int32 total_items = 2;
+}

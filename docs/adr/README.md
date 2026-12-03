@@ -21,3 +21,4 @@ This directory documents key architectural decisions made for the **Smart Invent
 | **[ADR-0021](0021-portable-reservation-strategies.md)** | Portable Reservation Strategies and Database Support Matrix | Accepted | 2026-12-02 |
 | **[ADR-0022](0022-podman-first-container-lifecycle-and-resilience.md)** | Daemonless Podman-First Container Lifecycle & Industrial Resilience Architecture | Accepted | 2026-12-03 |
 | **[ADR-0023](0023-session-refresh-token-architecture-and-401-403-auto-logout.md)** | Session Refresh Token Architecture and Automatic 401/403 Session Cleanup | Accepted | 2026-12-03 |
+| **[ADR-0024](0024-internal-grpc-microservice-communication.md)** | Internal gRPC Microservice Communication Architecture | Accepted | 2026-12-03 |
