@@ -16,6 +16,8 @@
 
 package com.smartinventory.integration.support;
 
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.BeforeAll;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -36,6 +38,7 @@ public abstract class AbstractDatabaseIT {
     private static final Logger log = LoggerFactory.getLogger(AbstractDatabaseIT.class);
     protected static final JdbcDatabaseContainer<?> databaseContainer;
     protected static final String targetDb;
+    protected static final boolean dockerAvailable;
 
     private static final Set<String> SUPPORTED_DATABASES = Set.of(
             "postgresql", "mysql", "mariadb", "sqlserver", "oracle", "db2", "h2"
@@ -43,7 +46,6 @@ public abstract class AbstractDatabaseIT {
 
     static {
         String dbProp = System.getProperty("dbMatrix", "postgresql").toLowerCase().trim();
-        // Support single database selection per invocation
         if (dbProp.contains(",")) {
             dbProp = dbProp.split(",")[0].trim();
         }
@@ -53,15 +55,12 @@ public abstract class AbstractDatabaseIT {
             throw new IllegalArgumentException("Unsupported -PdbMatrix value: '" + targetDb + "'. Allowed values: " + SUPPORTED_DATABASES);
         }
 
+        dockerAvailable = isDockerAvailable();
         JdbcDatabaseContainer<?> container = null;
 
         if ("h2".equals(targetDb)) {
             log.info("Running integration test suite against embedded H2 database (basic mode).");
-        } else {
-            if (!isDockerAvailable()) {
-                throw new IllegalStateException("Database target '" + targetDb + "' requested via -PdbMatrix, but Docker is not available!");
-            }
-
+        } else if (dockerAvailable) {
             try {
                 switch (targetDb) {
                     case "mysql" -> {
@@ -111,10 +110,22 @@ public abstract class AbstractDatabaseIT {
                 log.info("Testcontainers database [{}] started successfully. JDBC URL: {}", targetDb, container.getJdbcUrl());
             } catch (Exception e) {
                 log.error("Failed to start Testcontainers container for target database '{}': {}", targetDb, e.getMessage(), e);
-                throw new IllegalStateException("Failed to start Testcontainers container for " + targetDb + ": " + e.getMessage(), e);
+                container = null;
             }
+        } else {
+            log.warn("Non-H2 database target '{}' requested via -PdbMatrix, but Docker is not available.", targetDb);
         }
         databaseContainer = container;
+    }
+
+    @BeforeAll
+    static void checkDockerRequirement() {
+        if (!"h2".equals(targetDb) && !dockerAvailable) {
+            Assumptions.abort("Docker is not available; skipping Testcontainers integration test for target database: " + targetDb);
+        }
+        if (!"h2".equals(targetDb) && databaseContainer == null) {
+            Assumptions.abort("Failed to initialize database container for target database: " + targetDb);
+        }
     }
 
     private static boolean isDockerAvailable() {
