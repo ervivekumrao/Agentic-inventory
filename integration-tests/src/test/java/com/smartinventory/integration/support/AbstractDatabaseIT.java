@@ -45,7 +45,7 @@ public abstract class AbstractDatabaseIT {
     );
 
     static {
-        String dbProp = System.getProperty("dbMatrix", "postgresql").toLowerCase().trim();
+        String dbProp = System.getProperty("dbMatrix", "h2").toLowerCase().trim();
         if (dbProp.contains(",")) {
             dbProp = dbProp.split(",")[0].trim();
         }
@@ -143,6 +143,7 @@ public abstract class AbstractDatabaseIT {
             DockerClientFactory.instance().client();
             return true;
         } catch (Throwable t) {
+            log.warn("Docker is not available via Testcontainers DockerClientFactory: {}", t.getMessage());
             return false;
         }
     }

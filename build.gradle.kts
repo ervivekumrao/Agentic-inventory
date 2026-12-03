@@ -21,6 +21,9 @@ plugins {
 }
 
 allprojects {
+    group = rootProject.group
+    version = rootProject.version
+
     repositories {
         google()
         mavenCentral()

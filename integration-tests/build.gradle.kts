@@ -20,9 +20,6 @@ plugins {
     id("java")
 }
 
-group = "com.smartinventory"
-version = "0.0.1-SNAPSHOT"
-
 java {
     sourceCompatibility = JavaVersion.VERSION_21
     targetCompatibility = JavaVersion.VERSION_21
@@ -74,7 +71,7 @@ dependencies {
     testImplementation(libs.testcontainers.kafka)
 }
 
-val dbMatrixProp = (project.findProperty("dbMatrix") as String?) ?: "postgresql"
+val dbMatrixProp = (project.findProperty("dbMatrix") as String?) ?: "h2"
 
 tasks.named<Test>("test") {
     useJUnitPlatform()

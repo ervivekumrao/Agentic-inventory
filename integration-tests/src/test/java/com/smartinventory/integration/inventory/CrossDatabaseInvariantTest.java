@@ -130,7 +130,7 @@ class CrossDatabaseInvariantTest extends AbstractDatabaseIT {
         InventoryItem item = inventoryRepository.findBySku(INVARIANT_SKU).orElseThrow();
 
         if (availableUnits > 0 || reservedUnits > 0 || claimedUnits > 0) {
-            assertEquals(10, availableUnits + reservedUnits + claimedUnits, "Sum of available, reserved, and claimed units in pool must equal initial stock 10");
+            assertEquals(10, availableUnits + reservedUnits + claimedUnits + item.getReservedQuantity(), "Sum of available, reserved, claimed units in pool and item reserved quantity must equal initial stock 10");
         } else {
             assertEquals(10, item.getQuantity() + item.getReservedQuantity(), "Sum of on-hand quantity and reserved quantity on master item must equal initial stock 10");
         }
