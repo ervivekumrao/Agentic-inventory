@@ -108,6 +108,8 @@ jobs:
         run: chmod +x gradlew
 
       - name: Run Certified Database Integration Test
+        env:
+          REQUIRE_DOCKER: "true"
         run: ./gradlew :integration-tests:test -PdbMatrix=${{ matrix.db }}
 
   test-supported-databases:
@@ -140,5 +142,7 @@ jobs:
         run: chmod +x gradlew
 
       - name: Run Supported Database Integration Test
+        env:
+          REQUIRE_DOCKER: "true"
         continue-on-error: ${{ matrix.db == 'oracle' || matrix.db == 'db2' }}
         run: ./gradlew :integration-tests:test -PdbMatrix=${{ matrix.db }}

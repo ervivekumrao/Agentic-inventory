@@ -120,13 +120,12 @@ public abstract class AbstractDatabaseIT {
 
     @BeforeAll
     static void checkDockerRequirement() {
-        boolean requireDocker = "true".equalsIgnoreCase(System.getenv("CI"))
-                || "true".equalsIgnoreCase(System.getProperty("requireDocker"))
+        boolean requireDocker = "true".equalsIgnoreCase(System.getProperty("requireDocker"))
                 || "true".equalsIgnoreCase(System.getenv("REQUIRE_DOCKER"));
 
         if (!"h2".equals(targetDb) && !dockerAvailable) {
             if (requireDocker) {
-                throw new AssertionError("Docker is not available, but Docker execution is required (CI/requireDocker=true) for target database: " + targetDb);
+                throw new AssertionError("Docker is not available, but Docker execution is required (REQUIRE_DOCKER=true) for target database: " + targetDb);
             }
             Assumptions.abort("Docker is not available; skipping Testcontainers integration test for target database: " + targetDb);
         }
