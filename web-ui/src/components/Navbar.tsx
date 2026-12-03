@@ -1,6 +1,38 @@
+/*
+ * Copyright (c) 2026 Vivek Umrao.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
 import React, { useState, useRef, useEffect } from 'react';
-import { LayoutDashboard, Package, ShoppingCart, Clock, Bot, ShieldAlert, LogIn, LogOut, Menu, X, ChevronDown, Shield, Users, UserCheck } from 'lucide-react';
+import {
+  LayoutDashboard,
+  Package,
+  ShoppingCart,
+  Clock,
+  Bot,
+  ShieldAlert,
+  LogIn,
+  LogOut,
+  Menu,
+  X,
+  ChevronDown,
+  Users,
+  UserCheck
+} from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { ThemeToggle } from './ui/ThemeToggle';
+import { UserAvatar } from './ui/UserAvatar';
 
 export type TabType = 'dashboard' | 'inventory' | 'orders' | 'reservations' | 'chat' | 'logging' | 'users';
 
@@ -51,26 +83,27 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenL
     const u = String(r).toUpperCase();
     return u.includes('ADMIN') || u.includes('MANAGER');
   });
-  const displayRole = userRoles[0] ? userRoles[0].replace('ROLE_', '') : 'USER';
+  const displayRole = userRoles[0] ? userRoles[0].replace('ROLE_', '').toUpperCase() : 'USER';
 
   return (
-    <header className="sticky top-0 z-50 bg-slate-900/90 backdrop-blur-md border-b border-slate-800 px-4 md:px-6 py-3 flex flex-wrap items-center justify-between shadow-xl">
+    <header className="sticky top-0 z-50 bg-slate-900/95 dark:bg-slate-900/95 light:bg-white/95 backdrop-blur-md border-b border-slate-800 dark:border-slate-800 light:border-slate-200 px-4 md:px-6 py-2.5 flex flex-wrap items-center justify-between shadow-xl transition-colors duration-200">
+      {/* Brand & Logo */}
       <div
         className="flex items-center gap-3 cursor-pointer focus:outline-none focus:ring-2 focus:ring-sky-500 rounded-lg p-1"
         onClick={() => handleTabClick('dashboard')}
         tabIndex={0}
         role="button"
-        aria-label="Smart Inventory Enterprise Home"
+        aria-label="Smart Inventory Home"
         onKeyDown={(e) => e.key === 'Enter' && handleTabClick('dashboard')}
       >
         <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-sky-500 to-indigo-600 flex items-center justify-center font-bold text-white shadow-lg shadow-sky-500/20">
           SI
         </div>
         <div>
-          <h1 className="text-base font-bold text-slate-100 tracking-tight flex items-center gap-2">
+          <h1 className="text-base font-bold text-slate-100 dark:text-slate-100 light:text-slate-800 tracking-tight flex items-center gap-2">
             Smart Inventory <span className="text-xs px-2 py-0.5 rounded-full bg-sky-500/10 text-sky-400 border border-sky-500/30">v1.0 Enterprise</span>
           </h1>
-          <p className="text-xs text-slate-400 hidden sm:block">High-Scale Telemetry & Agentic AI Hub</p>
+          <p className="text-xs text-slate-400 dark:text-slate-400 light:text-slate-500 hidden sm:block">High-Scale Telemetry & Agentic AI Hub</p>
         </div>
       </div>
 
@@ -85,7 +118,7 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenL
       </button>
 
       {/* Desktop & Mobile Navigation */}
-      <nav className={`w-full md:w-auto ${mobileMenuOpen ? 'block' : 'hidden'} md:flex items-center gap-1 bg-slate-950/60 p-1.5 rounded-xl border border-slate-800 mt-3 md:mt-0`} role="tablist" aria-label="Main Navigation">
+      <nav className={`w-full md:w-auto ${mobileMenuOpen ? 'block' : 'hidden'} md:flex items-center gap-1 bg-slate-950/60 dark:bg-slate-950/60 light:bg-slate-100 p-1.5 rounded-xl border border-slate-800 dark:border-slate-800 light:border-slate-200 mt-3 md:mt-0`} role="tablist" aria-label="Main Navigation">
         <button
           role="tab"
           aria-selected={activeTab === 'dashboard'}
@@ -187,7 +220,12 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenL
         )}
       </nav>
 
-      <div className={`w-full md:w-auto ${mobileMenuOpen ? 'flex' : 'hidden'} md:flex items-center gap-4 mt-3 md:mt-0 justify-end`}>
+      {/* Right Header Bar Actions: Theme Toggle & User Initial Account Button */}
+      <div className={`w-full md:w-auto ${mobileMenuOpen ? 'flex' : 'hidden'} md:flex items-center gap-3 mt-3 md:mt-0 justify-end`}>
+        {/* Dark / Light Theme Toggle Switch Pill */}
+        <ThemeToggle />
+
+        {/* Account Button (First Letter Circle + Dropdown Chevron) */}
         {isAuthenticated && user ? (
           <div className="relative" ref={userMenuRef}>
             <button
@@ -195,52 +233,48 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenL
               aria-label="User Account Menu"
               aria-expanded={userMenuOpen}
               aria-haspopup="true"
-              className="flex items-center gap-2.5 p-1 pl-1.5 pr-3 rounded-full bg-slate-800/80 hover:bg-slate-800 border border-slate-700/80 transition-all focus:outline-none focus:ring-2 focus:ring-sky-500 hover:border-slate-600 group shadow-sm"
+              className="flex items-center gap-2 p-1 pr-2.5 rounded-full bg-slate-800/80 dark:bg-slate-800/80 light:bg-slate-200/80 hover:bg-slate-800 border border-slate-700/80 dark:border-slate-700/80 light:border-slate-300 transition-all focus:outline-none focus:ring-2 focus:ring-sky-500 hover:border-slate-600 group shadow-sm"
             >
-              <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-sky-500 to-indigo-600 flex items-center justify-center font-bold text-xs text-white shadow-md group-hover:scale-105 transition-transform">
-                {userInitial}
-              </div>
-              <span className="text-xs font-medium text-slate-200 max-w-[100px] truncate hidden sm:inline-block">
+              {/* User initial avatar circle */}
+              <UserAvatar className="w-8 h-8 text-xs font-bold" userInitial={userInitial} />
+
+              <span className="text-xs font-semibold text-slate-200 dark:text-slate-200 light:text-slate-800 max-w-[100px] truncate hidden sm:inline-block">
                 {user.username}
               </span>
-              <ChevronDown className={`w-3.5 h-3.5 text-slate-400 transition-transform duration-200 ${userMenuOpen ? 'rotate-180' : ''}`} />
+
+              <ChevronDown className={`w-3.5 h-3.5 text-slate-400 dark:text-slate-400 light:text-slate-600 transition-transform duration-200 ${userMenuOpen ? 'rotate-180' : ''}`} />
             </button>
 
+            {/* Clean User Account Dropdown */}
             {userMenuOpen && (
               <div
-                className="absolute right-0 mt-2 w-56 rounded-xl bg-slate-900 border border-slate-800 shadow-2xl p-2 z-50 text-slate-200 focus:outline-none animate-in fade-in slide-in-from-top-2 duration-150"
+                className="absolute right-0 mt-2 w-64 rounded-2xl bg-slate-900 dark:bg-slate-900 light:bg-white border border-slate-800 dark:border-slate-800 light:border-slate-200 shadow-2xl p-3 z-50 text-slate-200 dark:text-slate-200 light:text-slate-800 focus:outline-none animate-in fade-in slide-in-from-top-2 duration-150"
                 role="menu"
                 aria-orientation="vertical"
               >
-                {/* Account Details Header */}
-                <div className="px-3 py-2.5 rounded-lg bg-slate-950/60 border border-slate-800/80 mb-1 flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-full bg-gradient-to-tr from-sky-500 to-indigo-600 flex items-center justify-center font-bold text-sm text-white shrink-0 shadow-inner">
-                    {userInitial}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-xs font-semibold text-slate-100 truncate">{user.username}</p>
-                    <div className="flex items-center gap-1 mt-0.5">
-                      <Shield className="w-3 h-3 text-sky-400" />
-                      <span className="text-[10px] text-sky-300 font-medium tracking-wider">
-                        {displayRole}
-                      </span>
-                    </div>
-                  </div>
+                {/* User Header Section */}
+                <div className="relative rounded-xl bg-gradient-to-r from-sky-600 to-indigo-600 p-4 text-white overflow-hidden mb-2 text-center shadow-md flex flex-col items-center">
+                  <UserAvatar className="w-14 h-14 text-xl shadow-lg ring-4 ring-white/30 mb-2" userInitial={userInitial} />
+                  <h3 className="text-sm font-bold tracking-tight text-white">{user.username}</h3>
+                  <span className="mt-1 text-[10px] bg-white/20 px-2.5 py-0.5 rounded-full font-semibold uppercase tracking-wider text-white">
+                    {displayRole}
+                  </span>
                 </div>
 
+                {/* Account Actions */}
                 <button
                   onClick={() => {
                     setUserMenuOpen(false);
                     if (onOpenProfile) onOpenProfile();
                   }}
                   role="menuitem"
-                  className="w-full flex items-center gap-2 px-3 py-2 text-xs font-medium text-slate-300 hover:text-sky-400 hover:bg-sky-500/10 rounded-lg transition-colors border border-transparent hover:border-sky-500/20 group"
+                  className="w-full flex items-center gap-2.5 px-3 py-2.5 text-xs font-semibold text-slate-300 dark:text-slate-300 light:text-slate-700 hover:text-sky-400 hover:bg-sky-500/10 rounded-xl transition-colors group mb-1"
                 >
                   <UserCheck className="w-4 h-4 text-slate-400 group-hover:text-sky-400 transition-colors" />
                   My Profile & Security
                 </button>
 
-                <div className="my-1 border-t border-slate-800/80" />
+                <div className="my-1 border-t border-slate-800 dark:border-slate-800 light:border-slate-200" />
 
                 {/* Sign Out Action */}
                 <button
@@ -249,7 +283,7 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenL
                     logout();
                   }}
                   role="menuitem"
-                  className="w-full flex items-center gap-2 px-3 py-2 text-xs font-medium text-slate-300 hover:text-rose-400 hover:bg-rose-500/10 rounded-lg transition-colors border border-transparent hover:border-rose-500/20 group"
+                  className="w-full flex items-center gap-2.5 px-3 py-2.5 text-xs font-semibold text-slate-300 dark:text-slate-300 light:text-slate-700 hover:text-rose-400 hover:bg-rose-500/10 rounded-xl transition-colors group"
                 >
                   <LogOut className="w-4 h-4 text-slate-400 group-hover:text-rose-400 transition-colors" />
                   Sign Out
@@ -271,4 +305,3 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenL
     </header>
   );
 };
-

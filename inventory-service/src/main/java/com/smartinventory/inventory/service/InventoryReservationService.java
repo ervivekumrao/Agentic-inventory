@@ -103,7 +103,7 @@ public class InventoryReservationService {
             @Autowired(required = false) AllocatorSelector allocatorSelector,
             @Autowired(required = false) UnitPoolSkipLockedAllocator unitPoolSkipLockedAllocator,
             @Autowired(required = false) ReservationProperties reservationProperties,
-            @Autowired(required = false) org.springframework.transaction.support.TransactionTemplate transactionTemplate) {
+            @Autowired(required = false) org.springframework.transaction.PlatformTransactionManager transactionManager) {
         this.unitRepository = unitRepository;
         this.reservationRepository = reservationRepository;
         this.inventoryRepository = inventoryRepository;
@@ -111,7 +111,7 @@ public class InventoryReservationService {
         this.eventPublisher = eventPublisher;
         this.outboxEventRepository = outboxEventRepository;
         this.reservationProperties = reservationProperties;
-        this.transactionTemplate = transactionTemplate;
+        this.transactionTemplate = transactionManager != null ? new org.springframework.transaction.support.TransactionTemplate(transactionManager) : null;
         ObjectMapper om = objectMapper != null ? objectMapper.copy() : new ObjectMapper();
         om.registerModule(new com.fasterxml.jackson.datatype.jsr310.JavaTimeModule());
         this.objectMapper = om;
@@ -392,26 +392,56 @@ public class InventoryReservationService {
 
     @Scheduled(fixedRate = 15000)
     @SchedulerLock(name = "InventoryReservationService_cleanupExpiredReservations", lockAtLeastFor = "5s", lockAtMostFor = "2m")
-    @Transactional(isolation = Isolation.READ_COMMITTED)
     public void cleanupExpiredReservations() {
-        unitPoolSkipLockedAllocator.expire(Instant.now());
+        long startTime = System.currentTimeMillis();
+        long timeBudgetMs = 5000;
+        Instant now = Instant.now();
 
-        ReservationAllocator allocator = allocatorSelector.selectDefaultAllocator();
-        if (allocator != unitPoolSkipLockedAllocator) {
-            allocator.expire(Instant.now());
+        if (allocatorSelector != null) {
+            for (ReservationAllocator allocator : allocatorSelector.allAllocators()) {
+                allocator.expire(now);
+            }
+        } else {
+            unitPoolSkipLockedAllocator.expire(now);
         }
 
-        List<InventoryReservation> expiredHeaders = reservationRepository.findByStatusAndExpiresAtBefore(
-                InventoryReservation.STATUS_PENDING_PAYMENT,
-                Instant.now()
-        );
-        if (!expiredHeaders.isEmpty()) {
-            for (InventoryReservation res : expiredHeaders) {
+        while (System.currentTimeMillis() - startTime < timeBudgetMs) {
+            List<InventoryReservation> batch = reservationRepository.findTop500ByStatusAndExpiresAtBefore(
+                    InventoryReservation.STATUS_PENDING_PAYMENT,
+                    now
+            );
+            if (batch.isEmpty()) {
+                break;
+            }
+
+            if (transactionTemplate != null) {
+                transactionTemplate.executeWithoutResult(status -> processExpiredHeaderBatch(batch));
+            } else {
+                processExpiredHeaderBatch(batch);
+            }
+        }
+    }
+
+    private void processExpiredHeaderBatch(List<InventoryReservation> batch) {
+        for (InventoryReservation res : batch) {
+            if (com.smartinventory.inventory.service.reservation.CounterReservationAllocator.STRATEGY_NAME.equals(res.getAllocationStrategy())) {
+                ReservationAllocator counterAlloc = allocatorSelector != null
+                        ? allocatorSelector.getAllocator(com.smartinventory.inventory.service.reservation.CounterReservationAllocator.STRATEGY_NAME)
+                        : null;
+                if (counterAlloc instanceof com.smartinventory.inventory.service.reservation.CounterReservationAllocator cra) {
+                    cra.releaseWithStatus(res.getReservationId(), InventoryReservation.STATUS_EXPIRED);
+                } else if (counterAlloc != null) {
+                    counterAlloc.release(res.getReservationId());
+                    res.markExpired();
+                } else {
+                    res.markExpired();
+                }
+            } else {
                 res.markExpired();
             }
-            reservationRepository.saveAll(expiredHeaders);
-            log.info("Auto-reaper marked {} reservation headers as EXPIRED", expiredHeaders.size());
         }
+        reservationRepository.saveAll(batch);
+        log.info("Auto-reaper marked batch of {} reservation headers as EXPIRED", batch.size());
     }
 
     @Scheduled(fixedRate = 60000)

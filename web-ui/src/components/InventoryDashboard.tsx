@@ -121,6 +121,22 @@ export const InventoryDashboard: React.FC = () => {
         </div>
       )}
 
+      {/* Quick Actions Card */}
+      <div className="p-5 rounded-2xl bg-slate-900/80 border border-slate-800 shadow-lg flex items-center justify-between gap-4">
+        <div>
+          <h3 className="text-sm font-bold text-slate-100">Quick Inventory Management Actions</h3>
+          <p className="text-xs text-slate-400">Add new items directly or manage warehouse stock records</p>
+        </div>
+        <div className="flex items-center gap-3">
+          <a
+            href="/inventory?add=1"
+            className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs shadow-md transition-all"
+          >
+            <Package className="w-4 h-4" /> Add Item Modal
+          </a>
+        </div>
+      </div>
+
       {/* KPI Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="p-5 rounded-2xl bg-slate-900/80 border border-slate-800/80 shadow-lg relative overflow-hidden group">

@@ -17,30 +17,40 @@
 import { useAuth } from '../context/AuthContext';
 
 export type Permission =
+  | 'inventory:read'
   | 'inventory:create'
   | 'inventory:adjust'
   | 'inventory:import'
   | 'inventory:delete'
-  | 'po:create';
+  | 'po:create'
+  | 'po:approve'
+  | 'users:manage';
 
 export function useCan(permission: Permission): boolean {
   const { user } = useAuth();
-  if (!user || !user.roles) {
+  if (!user) {
     return false;
   }
 
-  const normalizedRoles = user.roles.map((r) => r.toUpperCase().replace('ROLE_', ''));
+  if (user.permissions && Array.isArray(user.permissions)) {
+    return user.permissions.includes(permission);
+  }
 
+  const normalizedRoles = (user.roles || []).map((r) => r.toUpperCase().replace('ROLE_', ''));
   const hasRole = (...roles: string[]) => roles.some((role) => normalizedRoles.includes(role));
 
   switch (permission) {
+    case 'inventory:read':
+      return true;
     case 'inventory:create':
     case 'inventory:adjust':
     case 'po:create':
       return hasRole('ADMIN', 'MANAGER', 'ENTRY_OPERATOR');
     case 'inventory:import':
+    case 'po:approve':
       return hasRole('ADMIN', 'MANAGER');
     case 'inventory:delete':
+    case 'users:manage':
       return hasRole('ADMIN');
     default:
       return false;

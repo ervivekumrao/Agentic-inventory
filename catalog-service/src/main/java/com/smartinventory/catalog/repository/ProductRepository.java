@@ -17,6 +17,8 @@
 package com.smartinventory.catalog.repository;
 
 import com.smartinventory.catalog.model.Product;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.mongodb.repository.MongoRepository;
 import org.springframework.stereotype.Repository;
 
@@ -27,5 +29,6 @@ import java.util.Optional;
 public interface ProductRepository extends MongoRepository<Product, String> {
     Optional<Product> findBySku(String sku);
     List<Product> findByCategory(String category);
+    Page<Product> findByCategory(String category, Pageable pageable);
     boolean existsBySku(String sku);
 }

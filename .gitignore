@@ -150,7 +150,8 @@ replay_pid*
 # --- Node & Frontend ---
 **/node_modules/
 .npm/
-inventory-service/src/main/resources/static/assets/
+inventory-service/src/main/resources/static/*
+!inventory-service/src/main/resources/static/.gitkeep
 
 # --- Architecture Assessment Artifacts ---
 architecture-assessment/

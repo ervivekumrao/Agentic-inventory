@@ -34,11 +34,14 @@ describe('useCan hook', () => {
     );
 
     const permissions: Record<Permission, boolean> = {
+      'inventory:read': renderHook(() => useCan('inventory:read'), { wrapper }).result.current,
       'inventory:create': renderHook(() => useCan('inventory:create'), { wrapper }).result.current,
       'inventory:adjust': renderHook(() => useCan('inventory:adjust'), { wrapper }).result.current,
       'inventory:import': renderHook(() => useCan('inventory:import'), { wrapper }).result.current,
       'inventory:delete': renderHook(() => useCan('inventory:delete'), { wrapper }).result.current,
       'po:create': renderHook(() => useCan('po:create'), { wrapper }).result.current,
+      'po:approve': renderHook(() => useCan('po:approve'), { wrapper }).result.current,
+      'users:manage': renderHook(() => useCan('users:manage'), { wrapper }).result.current,
     };
 
     return permissions;
@@ -46,37 +49,49 @@ describe('useCan hook', () => {
 
   it('grants all permissions for ADMIN role', () => {
     const perms = getPermissionsForRole(['ROLE_ADMIN']);
+    expect(perms['inventory:read']).toBe(true);
     expect(perms['inventory:create']).toBe(true);
     expect(perms['inventory:adjust']).toBe(true);
     expect(perms['inventory:import']).toBe(true);
     expect(perms['inventory:delete']).toBe(true);
     expect(perms['po:create']).toBe(true);
+    expect(perms['po:approve']).toBe(true);
+    expect(perms['users:manage']).toBe(true);
   });
 
-  it('grants create, adjust, import, po:create but NOT delete for MANAGER role', () => {
+  it('grants create, adjust, import, po:create, po:approve but NOT delete for MANAGER role', () => {
     const perms = getPermissionsForRole(['ROLE_MANAGER']);
+    expect(perms['inventory:read']).toBe(true);
     expect(perms['inventory:create']).toBe(true);
     expect(perms['inventory:adjust']).toBe(true);
     expect(perms['inventory:import']).toBe(true);
     expect(perms['inventory:delete']).toBe(false);
     expect(perms['po:create']).toBe(true);
+    expect(perms['po:approve']).toBe(true);
+    expect(perms['users:manage']).toBe(false);
   });
 
   it('grants create, adjust, po:create but NOT import or delete for ENTRY_OPERATOR role', () => {
     const perms = getPermissionsForRole(['ROLE_ENTRY_OPERATOR']);
+    expect(perms['inventory:read']).toBe(true);
     expect(perms['inventory:create']).toBe(true);
     expect(perms['inventory:adjust']).toBe(true);
     expect(perms['inventory:import']).toBe(false);
     expect(perms['inventory:delete']).toBe(false);
     expect(perms['po:create']).toBe(true);
+    expect(perms['po:approve']).toBe(false);
+    expect(perms['users:manage']).toBe(false);
   });
 
-  it('denies all write permissions for USER role', () => {
+  it('denies write permissions for USER role', () => {
     const perms = getPermissionsForRole(['ROLE_USER']);
+    expect(perms['inventory:read']).toBe(true);
     expect(perms['inventory:create']).toBe(false);
     expect(perms['inventory:adjust']).toBe(false);
     expect(perms['inventory:import']).toBe(false);
     expect(perms['inventory:delete']).toBe(false);
     expect(perms['po:create']).toBe(false);
+    expect(perms['po:approve']).toBe(false);
+    expect(perms['users:manage']).toBe(false);
   });
 });

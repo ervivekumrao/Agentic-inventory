@@ -51,18 +51,21 @@ public class InventoryService {
     private final EventPublisher eventPublisher;
     private final InventoryReservationUnitRepository unitRepository;
     private final OutboxEventRepository outboxEventRepository;
+    private final com.smartinventory.inventory.service.reservation.PoolTrimmer poolTrimmer;
 
     @Autowired
     public InventoryService(InventoryRepository inventoryRepository,
                             StockTransactionRepository transactionRepository,
                             @Autowired(required = false) EventPublisher eventPublisher,
                             @Autowired(required = false) InventoryReservationUnitRepository unitRepository,
-                            @Autowired(required = false) OutboxEventRepository outboxEventRepository) {
+                            @Autowired(required = false) OutboxEventRepository outboxEventRepository,
+                            @Autowired(required = false) com.smartinventory.inventory.service.reservation.PoolTrimmer poolTrimmer) {
         this.inventoryRepository = inventoryRepository;
         this.transactionRepository = transactionRepository;
         this.eventPublisher = eventPublisher;
         this.unitRepository = unitRepository;
         this.outboxEventRepository = outboxEventRepository;
+        this.poolTrimmer = poolTrimmer != null ? poolTrimmer : (unitRepository != null ? new com.smartinventory.inventory.service.reservation.PoolTrimmer(unitRepository) : null);
     }
 
     public List<InventoryItem> getAllInventory() {
@@ -192,14 +195,25 @@ public class InventoryService {
                     return new IllegalArgumentException("Inventory item not found for SKU: " + sku);
                 });
 
+        long reservedUnits = (unitRepository != null ? unitRepository.countBySkuAndStatus(sku, com.smartinventory.inventory.model.InventoryReservationUnit.STATUS_RESERVED) : 0) + item.getReservedQuantity();
         int newQuantity = item.getQuantity() + quantityChange;
         if (newQuantity < 0) {
             log.warn("Insufficient stock for SKU: {}. Current: {}, Requested change: {}", sku, item.getQuantity(), quantityChange);
             throw new IllegalArgumentException("Insufficient stock for SKU: " + sku + ". Current: " + item.getQuantity() + ", Requested change: " + quantityChange);
         }
 
+        if (newQuantity < reservedUnits) {
+            log.warn("Cannot reduce stock for SKU {}. Current: {}, Change: {}, Total reserved units: {}", sku, item.getQuantity(), quantityChange, reservedUnits);
+            throw new IllegalArgumentException("Cannot reduce stock for SKU " + sku + " below total reserved quantity (" + reservedUnits + ")");
+        }
+
         item.setQuantity(newQuantity);
         InventoryItem updated = inventoryRepository.save(item);
+
+        if (quantityChange < 0 && poolTrimmer != null) {
+            long maxAvailableAllowed = newQuantity - reservedUnits;
+            poolTrimmer.trimTo(sku, maxAvailableAllowed);
+        }
 
         transactionRepository.save(new StockTransaction(sku, quantityChange, transactionType, referenceId));
         saveOutboxEvent(sku, newQuantity, transactionType);

@@ -124,6 +124,14 @@ class InventoryServiceTest {
     }
 
     @Test
+    void adjustStock_shouldThrowException_whenReducingBelowReservedUnits() {
+        when(inventoryRepository.findBySku("SKU-001")).thenReturn(Optional.of(item));
+        when(unitRepository.countBySkuAndStatus("SKU-001", "RESERVED")).thenReturn(45L);
+
+        assertThrows(IllegalArgumentException.class, () -> inventoryService.adjustStock("SKU-001", -10, "ADJUSTMENT", "AUDIT"));
+    }
+
+    @Test
     void adjustStock_shouldThrowException_whenItemNotFound() {
         when(inventoryRepository.findBySku("UNKNOWN")).thenReturn(Optional.empty());
 

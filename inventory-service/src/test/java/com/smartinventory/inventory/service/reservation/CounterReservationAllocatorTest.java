@@ -127,6 +127,19 @@ class CounterReservationAllocatorTest {
     }
 
     @Test
+    @DisplayName("Claim counter reservation throws IllegalStateException when stock atomic update fails")
+    void testClaimThrowsIllegalStateExceptionWhenStockAtomicFails() {
+        InventoryReservation header = new InventoryReservation("RES-FAIL", SKU, 5, Instant.now().plusSeconds(600));
+        header.setAllocationStrategy("COUNTER");
+
+        when(reservationRepository.findById("RES-FAIL")).thenReturn(Optional.of(header));
+        when(reservationRepository.updateStatusAtomic("RES-FAIL", InventoryReservation.STATUS_COMPLETED, InventoryReservation.STATUS_PENDING_PAYMENT)).thenReturn(1);
+        when(inventoryRepository.claimCounterStockAtomic(SKU, 5)).thenReturn(0);
+
+        assertThrows(IllegalStateException.class, () -> allocator.claim("RES-FAIL"));
+    }
+
+    @Test
     @DisplayName("Claim after release or expiry fails")
     void testClaimAfterReleaseFails() {
         InventoryReservation header = new InventoryReservation("RES-EXPIRED", SKU, 2, Instant.now().minusSeconds(60));

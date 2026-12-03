@@ -14,7 +14,7 @@
 
 FROM eclipse-temurin:21-jre-jammy AS builder
 WORKDIR /app
-ARG JAR_FILE=build/libs/*.jar
+ARG JAR_FILE=build/libs/inventory-service-0.0.1-SNAPSHOT.jar
 ARG BUILD_JWT_SECRET=build-time-training-secret-key-64-bytes-min-length-0123456789abcdef
 
 COPY ${JAR_FILE} app.jar

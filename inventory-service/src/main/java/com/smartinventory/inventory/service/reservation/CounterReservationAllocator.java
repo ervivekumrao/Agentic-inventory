@@ -38,12 +38,22 @@ public class CounterReservationAllocator implements ReservationAllocator {
 
     private final InventoryRepository inventoryRepository;
     private final InventoryReservationRepository reservationRepository;
+    private final PoolTrimmer poolTrimmer;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public CounterReservationAllocator(
+            InventoryRepository inventoryRepository,
+            InventoryReservationRepository reservationRepository,
+            @org.springframework.beans.factory.annotation.Autowired(required = false) PoolTrimmer poolTrimmer) {
+        this.inventoryRepository = inventoryRepository;
+        this.reservationRepository = reservationRepository;
+        this.poolTrimmer = poolTrimmer;
+    }
 
     public CounterReservationAllocator(
             InventoryRepository inventoryRepository,
             InventoryReservationRepository reservationRepository) {
-        this.inventoryRepository = inventoryRepository;
-        this.reservationRepository = reservationRepository;
+        this(inventoryRepository, reservationRepository, null);
     }
 
     @Override
@@ -60,6 +70,13 @@ public class CounterReservationAllocator implements ReservationAllocator {
             throw new IllegalArgumentException("Insufficient inventory available to reserve " + quantity + " units for SKU: " + sku);
         }
 
+        if (poolTrimmer != null) {
+            Optional<com.smartinventory.inventory.model.InventoryItem> itemOpt = inventoryRepository.findBySku(sku);
+            if (itemOpt.isPresent()) {
+                poolTrimmer.trimTo(sku, itemOpt.get().getQuantity());
+            }
+        }
+
         return new ReservationResult(
                 reservationId,
                 sku,
@@ -73,6 +90,11 @@ public class CounterReservationAllocator implements ReservationAllocator {
     @Override
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public boolean release(String reservationId) {
+        return releaseWithStatus(reservationId, InventoryReservation.STATUS_FAILED);
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public boolean releaseWithStatus(String reservationId, String targetStatus) {
         Optional<InventoryReservation> resOpt = reservationRepository.findById(reservationId);
         if (resOpt.isEmpty()) {
             return false;
@@ -87,7 +109,7 @@ public class CounterReservationAllocator implements ReservationAllocator {
             return false;
         }
 
-        int headerUpdated = reservationRepository.updateStatusAtomic(reservationId, InventoryReservation.STATUS_FAILED, InventoryReservation.STATUS_PENDING_PAYMENT);
+        int headerUpdated = reservationRepository.updateStatusAtomic(reservationId, targetStatus, InventoryReservation.STATUS_PENDING_PAYMENT);
         if (headerUpdated == 0) {
             Optional<InventoryReservation> reRead = reservationRepository.findById(reservationId);
             if (reRead.isPresent() && (InventoryReservation.STATUS_FAILED.equals(reRead.get().getStatus()) || InventoryReservation.STATUS_EXPIRED.equals(reRead.get().getStatus()))) {
@@ -96,8 +118,9 @@ public class CounterReservationAllocator implements ReservationAllocator {
             return false;
         }
 
+        res.setStatus(targetStatus);
         int updated = inventoryRepository.releaseCounterStockAtomic(res.getSku(), res.getQuantity());
-        log.info("Released counter reservation {} for SKU {} (rows updated: {})", reservationId, res.getSku(), updated);
+        log.info("Released counter reservation {} for SKU {} with status {} (rows updated: {})", reservationId, res.getSku(), targetStatus, updated);
         return true;
     }
 
@@ -130,7 +153,7 @@ public class CounterReservationAllocator implements ReservationAllocator {
         int stockUpdated = inventoryRepository.claimCounterStockAtomic(res.getSku(), res.getQuantity());
         if (stockUpdated == 0) {
             log.error("Failed to claim counter stock for SKU {}: reserved quantity was less than requested {}", res.getSku(), res.getQuantity());
-            return -1;
+            throw new IllegalStateException("Failed to claim counter stock for SKU " + res.getSku() + ": reserved quantity was less than requested " + res.getQuantity());
         }
 
         log.info("Claimed counter reservation {} for SKU {}", reservationId, res.getSku());
@@ -148,7 +171,7 @@ public class CounterReservationAllocator implements ReservationAllocator {
         int count = 0;
         for (InventoryReservation res : expired) {
             if (STRATEGY_NAME.equals(res.getAllocationStrategy())) {
-                boolean released = release(res.getReservationId());
+                boolean released = releaseWithStatus(res.getReservationId(), InventoryReservation.STATUS_EXPIRED);
                 if (released) {
                     count++;
                 }

@@ -85,5 +85,5 @@ protobuf {
 }
 
 tasks.named<Jar>("jar") {
-    enabled = true
+    archiveClassifier.set("plain")
 }

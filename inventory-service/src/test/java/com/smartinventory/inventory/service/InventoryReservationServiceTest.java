@@ -24,6 +24,9 @@ import com.smartinventory.inventory.repository.InventoryRepository;
 import com.smartinventory.inventory.repository.InventoryReservationRepository;
 import com.smartinventory.inventory.repository.InventoryReservationUnitRepository;
 import com.smartinventory.inventory.repository.StockTransactionRepository;
+import com.smartinventory.inventory.service.reservation.AllocatorSelector;
+import com.smartinventory.inventory.service.reservation.CounterReservationAllocator;
+import com.smartinventory.inventory.service.reservation.UnitPoolSkipLockedAllocator;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -194,5 +197,32 @@ class InventoryReservationServiceTest {
         assertEquals(InventoryReservationUnit.STATUS_AVAILABLE, unit1.getStatus());
         assertNull(unit1.getReservationId());
         verify(unitRepository, times(1)).saveAll(anyList());
+    }
+
+    @Test
+    void cleanupExpiredReservations_shouldReleaseCounterStock_whenKillSwitchOnAndDefaultIsUnitPool() {
+        CounterReservationAllocator counterAllocator = new CounterReservationAllocator(inventoryRepository, reservationRepository);
+        UnitPoolSkipLockedAllocator poolAllocator = new UnitPoolSkipLockedAllocator(unitRepository, inventoryRepository);
+        AllocatorSelector selector = new AllocatorSelector(List.of(poolAllocator, counterAllocator), null, null);
+
+        org.springframework.test.util.ReflectionTestUtils.setField(reservationService, "allocatorSelector", selector);
+        org.springframework.test.util.ReflectionTestUtils.setField(reservationService, "killSwitch", true);
+
+        InventoryReservation counterHeader = new InventoryReservation("RES-COUNTER", "SKU-TEST", 3, Instant.now().minusSeconds(10));
+        counterHeader.setAllocationStrategy(CounterReservationAllocator.STRATEGY_NAME);
+
+        when(reservationRepository.findTop500ByStatusAndExpiresAtBefore(eq(InventoryReservation.STATUS_PENDING_PAYMENT), any(Instant.class)))
+                .thenReturn(List.of(counterHeader));
+        lenient().when(reservationRepository.findByStatusAndExpiresAtBefore(eq(InventoryReservation.STATUS_PENDING_PAYMENT), any(Instant.class)))
+                .thenReturn(List.of());
+        when(reservationRepository.findById("RES-COUNTER")).thenReturn(Optional.of(counterHeader));
+        when(reservationRepository.updateStatusAtomic(eq("RES-COUNTER"), anyString(), eq(InventoryReservation.STATUS_PENDING_PAYMENT)))
+                .thenReturn(1);
+        when(inventoryRepository.releaseCounterStockAtomic("SKU-TEST", 3)).thenReturn(1);
+
+        reservationService.cleanupExpiredReservations();
+
+        verify(inventoryRepository, times(1)).releaseCounterStockAtomic("SKU-TEST", 3);
+        verify(reservationRepository, times(1)).updateStatusAtomic("RES-COUNTER", InventoryReservation.STATUS_EXPIRED, InventoryReservation.STATUS_PENDING_PAYMENT);
     }
 }

@@ -42,6 +42,14 @@ public class CatalogService {
         return productRepository.findAll();
     }
 
+    public org.springframework.data.domain.Page<Product> getProductsPaged(String category, org.springframework.data.domain.Pageable pageable) {
+        log.trace("Querying paged products for category: {}", category);
+        if (category != null && !category.isBlank()) {
+            return productRepository.findByCategory(category, pageable);
+        }
+        return productRepository.findAll(pageable);
+    }
+
     public Optional<Product> getProductById(String id) {
         log.trace("Querying product by id: {}", id);
         return productRepository.findById(id);

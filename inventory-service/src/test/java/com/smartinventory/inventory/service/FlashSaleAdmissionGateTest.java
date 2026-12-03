@@ -28,7 +28,9 @@ import org.springframework.data.redis.core.ValueOperations;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -52,21 +54,20 @@ class FlashSaleAdmissionGateTest {
 
     @Test
     void tryAdmitRequest_coldKey_syncsFromDatabase() {
-        when(redisTemplate.hasKey(anyString())).thenReturn(false);
         when(redisTemplate.opsForValue()).thenReturn(valueOperations);
+        when(valueOperations.decrement("flash_sale:tokens:SKU-COLD", 2)).thenReturn(null).thenReturn(98L);
         when(inventoryRepository.findBySku("SKU-COLD")).thenReturn(Optional.of(new InventoryItem("SKU-COLD", 100, 10, "WH-MAIN")));
-        when(valueOperations.decrement("flash_sale:tokens:SKU-COLD", 2)).thenReturn(98L);
+        when(valueOperations.setIfAbsent(eq("flash_sale:tokens:SKU-COLD"), eq("100"), any())).thenReturn(true);
 
         boolean admitted = gate.tryAdmitRequest("SKU-COLD", 2);
 
         assertTrue(admitted);
         verify(inventoryRepository).findBySku("SKU-COLD");
-        verify(valueOperations).decrement("flash_sale:tokens:SKU-COLD", 2);
+        verify(valueOperations, times(2)).decrement("flash_sale:tokens:SKU-COLD", 2);
     }
 
     @Test
     void tryAdmitRequest_whenDepleted_returnsFalse() {
-        when(redisTemplate.hasKey(anyString())).thenReturn(true);
         when(redisTemplate.opsForValue()).thenReturn(valueOperations);
         when(valueOperations.decrement("flash_sale:tokens:SKU-DEPLETED", 5)).thenReturn(-1L);
 

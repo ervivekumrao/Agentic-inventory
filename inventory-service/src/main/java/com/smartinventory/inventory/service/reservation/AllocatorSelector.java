@@ -63,6 +63,10 @@ public class AllocatorSelector {
         }
     }
 
+    public java.util.Collection<ReservationAllocator> allAllocators() {
+        return allocators.values();
+    }
+
     public ReservationAllocator getAllocator(String strategyName) {
         if (strategyName != null && allocators.containsKey(strategyName)) {
             return allocators.get(strategyName);

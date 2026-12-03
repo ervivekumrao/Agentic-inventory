@@ -107,5 +107,6 @@ ingress:
   tls: []
 
 security:
-  jwtSecret: ""
-  forecastingApiKey: ""
+  jwtSecret: "change-me-super-secret-jwt-key-min-32-chars-long!"
+  forecastingApiKey: "change-me-forecasting-key"
+  grpcInternalAuthToken: "change-me-grpc-internal-token"

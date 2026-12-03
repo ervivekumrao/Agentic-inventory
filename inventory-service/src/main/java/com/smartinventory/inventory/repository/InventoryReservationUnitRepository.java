@@ -36,6 +36,9 @@ public interface InventoryReservationUnitRepository extends JpaRepository<Invent
 
     long countBySkuAndStatus(String sku, String status);
 
+    @Query("SELECT u FROM InventoryReservationUnit u WHERE u.sku = :sku AND u.status = :status ORDER BY u.id ASC")
+    List<InventoryReservationUnit> findTop500BySkuAndStatusOrderByIdAsc(@Param("sku") String sku, @Param("status") String status, org.springframework.data.domain.Pageable pageable);
+
     @Query("SELECT u.status, COUNT(u) FROM InventoryReservationUnit u WHERE u.sku = :sku GROUP BY u.status")
     List<Object[]> countUnitsByStatusGrouped(@Param("sku") String sku);
 

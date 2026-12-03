@@ -47,6 +47,7 @@ dependencies {
     implementation(libs.spring.boot.starter.validation)
     implementation(libs.springdoc.openapi)
     implementation(libs.commons.lang3)
+    implementation(libs.caffeine)
     implementation("org.flywaydb:flyway-core")
     implementation("org.flywaydb:flyway-database-postgresql")
     implementation("org.flywaydb:flyway-mysql")
@@ -137,20 +138,46 @@ tasks.register<Jar>("buildSeederJar") {
 }
 
 tasks.named<Jar>("jar") {
-    enabled = true
+    archiveClassifier.set("plain")
 }
 
 tasks.register<Exec>("buildWebUi") {
     group = "build"
     description = "Builds the modern React 19 SPA frontend from web-ui/ into inventory-service static resources."
     workingDir = file("${rootDir}/web-ui")
+
+    inputs.dir(file("${rootDir}/web-ui/src"))
+    inputs.file(file("${rootDir}/web-ui/package-lock.json"))
+    inputs.file(file("${rootDir}/web-ui/vite.config.ts"))
+    outputs.dir(file("src/main/resources/static"))
+
     if (org.gradle.internal.os.OperatingSystem.current().isWindows) {
-        commandLine("cmd", "/c", "npm install && npm run build")
+        commandLine("cmd", "/c", "npm ci && npm run build")
     } else {
-        commandLine("sh", "-c", "npm install && npm run build")
+        commandLine("sh", "-c", "npm ci && npm run build")
+    }
+}
+
+tasks.register("verifyWebUiBundle") {
+    group = "verification"
+    description = "Verifies that the compiled React SPA bundle index.html exists in static resources before packaging."
+    doLast {
+        val skipWebUi = project.hasProperty("skipWebUi")
+        val indexHtml = file("src/main/resources/static/index.html")
+        if (!indexHtml.exists()) {
+            if (skipWebUi) {
+                logger.warn("WARNING: Building inventory-service JAR without compiled Web UI bundle (-PskipWebUi active). Frontend index.html is missing!")
+            } else {
+                throw GradleException("Web UI bundle index.html was not found in src/main/resources/static/. Run 'npm ci && npm run build' in web-ui/ or pass -PskipWebUi to bypass.")
+            }
+        }
     }
 }
 
 tasks.named("processResources") {
     dependsOn("buildWebUi")
+}
+
+tasks.named("bootJar") {
+    dependsOn("verifyWebUiBundle")
 }

@@ -85,6 +85,11 @@ spec:
                 secretKeyRef:
                   name: {{ include "smart-inventory.fullname" . }}-secrets
                   key: FORECASTING_API_KEY
+            - name: GRPC_INTERNAL_AUTH_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "smart-inventory.fullname" . }}-secrets
+                  key: GRPC_INTERNAL_AUTH_TOKEN
           resources:
             {{- toYaml .Values.inventoryService.resources | nindent 12 }}
           startupProbe:

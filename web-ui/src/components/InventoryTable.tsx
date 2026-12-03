@@ -35,7 +35,8 @@ import { ItemDrawer } from './ItemDrawer';
 import { Toast, ToastType } from './ui/Toast';
 
 export const InventoryTable: React.FC = () => {
-  const { token } = useAuth();
+  const { user, token } = useAuth();
+  const userRole = user?.roles?.[0]?.replace('ROLE_', '') || 'USER';
   const canCreateItem = useCan('inventory:create');
   const canImport = useCan('inventory:import');
 
@@ -97,6 +98,11 @@ export const InventoryTable: React.FC = () => {
 
   // Fetch available locations
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('add') === '1' && canCreateItem) {
+      setIsAddModalOpen(true);
+    }
+
     getLocations()
       .then((locs) => setLocations(locs))
       .catch(() => {
@@ -106,7 +112,7 @@ export const InventoryTable: React.FC = () => {
           { code: 'Central-Hub', name: 'Central Hub' },
         ]);
       });
-  }, []);
+  }, [canCreateItem]);
 
   // Sync state to URL search parameters
   useEffect(() => {
@@ -353,25 +359,33 @@ export const InventoryTable: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-2">
-          {canImport && (
-            <button
-              onClick={() => setIsImportWizardOpen(true)}
-              className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 hover:border-slate-700 text-slate-300 hover:text-white text-xs font-semibold transition-all focus:outline-none focus:ring-2 focus:ring-sky-500"
-            >
-              <Upload className="w-3.5 h-3.5 text-sky-400" />
-              Import CSV
-            </button>
-          )}
+          <button
+            onClick={() => canImport && setIsImportWizardOpen(true)}
+            disabled={!canImport}
+            title={!canImport ? `Requires Manager or Admin. You are signed in as ${userRole}.` : undefined}
+            className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border transition-all focus:outline-none ${
+              canImport
+                ? 'bg-slate-950 border-slate-800 hover:border-slate-700 text-slate-300 hover:text-white'
+                : 'bg-slate-900 border-slate-800/50 text-slate-600 cursor-not-allowed opacity-60'
+            }`}
+          >
+            <Upload className="w-3.5 h-3.5 text-sky-400" />
+            Import CSV
+          </button>
 
-          {canCreateItem && (
-            <button
-              onClick={() => setIsAddModalOpen(true)}
-              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white text-xs font-bold shadow-md shadow-sky-500/20 transition-all focus:outline-none focus:ring-2 focus:ring-sky-400"
-            >
-              <Plus className="w-4 h-4" />
-              Add Item
-            </button>
-          )}
+          <button
+            onClick={() => canCreateItem && setIsAddModalOpen(true)}
+            disabled={!canCreateItem}
+            title={!canCreateItem ? `Requires Operator, Manager or Admin. You are signed in as ${userRole}.` : undefined}
+            className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold shadow-md transition-all focus:outline-none ${
+              canCreateItem
+                ? 'bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white shadow-sky-500/20'
+                : 'bg-slate-800 border border-slate-700 text-slate-500 cursor-not-allowed opacity-60 shadow-none'
+            }`}
+          >
+            <Plus className="w-4 h-4" />
+            Add Item
+          </button>
 
           <button
             onClick={fetchInventory}
@@ -411,8 +425,43 @@ export const InventoryTable: React.FC = () => {
               ))
             ) : (
               <tr>
-                <td colSpan={columns.length} className="px-5 py-8 text-center text-slate-500 text-xs">
-                  {loading ? 'Loading inventory records...' : 'No inventory records match the current filters.'}
+                <td colSpan={columns.length} className="px-5 py-10 text-center text-slate-400 text-xs">
+                  {loading ? (
+                    'Loading inventory records...'
+                  ) : (searchQuery || (warehouseFilter && warehouseFilter !== 'ALL') || lowStockOnly) ? (
+                    'No inventory records match the current filters.'
+                  ) : (
+                    <div className="space-y-3">
+                      <h4 className="text-base font-bold text-slate-200">No inventory yet</h4>
+                      <p className="text-slate-400 text-xs">Get started by creating your first inventory item or importing a CSV file.</p>
+                      <div className="flex items-center justify-center gap-3 pt-1">
+                        <button
+                          onClick={() => canCreateItem && setIsAddModalOpen(true)}
+                          disabled={!canCreateItem}
+                          title={!canCreateItem ? `Requires Operator, Manager or Admin. You are signed in as ${userRole}.` : undefined}
+                          className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all ${
+                            canCreateItem
+                              ? 'bg-sky-500 hover:bg-sky-400 text-slate-950 shadow-md shadow-sky-500/20'
+                              : 'bg-slate-800 text-slate-500 cursor-not-allowed opacity-60'
+                          }`}
+                        >
+                          <Plus className="w-4 h-4" /> Add Item
+                        </button>
+                        <button
+                          onClick={() => canImport && setIsImportWizardOpen(true)}
+                          disabled={!canImport}
+                          title={!canImport ? `Requires Manager or Admin. You are signed in as ${userRole}.` : undefined}
+                          className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold border transition-all ${
+                            canImport
+                              ? 'bg-slate-950 border-slate-800 text-slate-300 hover:text-white'
+                              : 'bg-slate-900 border-slate-800/50 text-slate-600 cursor-not-allowed opacity-60'
+                          }`}
+                        >
+                          <Upload className="w-3.5 h-3.5 text-sky-400" /> Import CSV
+                        </button>
+                      </div>
+                    </div>
+                  )}
                 </td>
               </tr>
             )}

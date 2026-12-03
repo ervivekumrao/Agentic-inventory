@@ -257,7 +257,7 @@ public class UnitPoolSkipLockedAllocator implements ReservationAllocator {
                 unitRepository.saveAll(newUnits);
                 log.info("Replenished reservation pool for SKU: {} with {} new units", sku, unitsToCreate);
             }
-        } catch (Exception e) {
+        } catch (org.springframework.dao.PessimisticLockingFailureException | org.springframework.dao.QueryTimeoutException e) {
             log.debug("Replenishment contention for SKU {}: {}", sku, e.getMessage());
         } finally {
             lock.unlock();

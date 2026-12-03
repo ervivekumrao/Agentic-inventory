@@ -27,6 +27,7 @@ public class AuthResponse {
     private String fullName;
     private String email;
     private List<String> roles;
+    private java.util.Collection<String> permissions;
 
     public AuthResponse() {}
 
@@ -41,6 +42,7 @@ public class AuthResponse {
         this.fullName = fullName;
         this.email = email;
         this.roles = roles;
+        this.permissions = com.smartinventory.inventory.security.RolePermissionMatrix.getPermissionsForRoles(roles);
     }
 
     public String getAccessToken() {
@@ -97,5 +99,14 @@ public class AuthResponse {
 
     public void setRoles(List<String> roles) {
         this.roles = roles;
+        this.permissions = com.smartinventory.inventory.security.RolePermissionMatrix.getPermissionsForRoles(roles);
+    }
+
+    public java.util.Collection<String> getPermissions() {
+        return permissions;
+    }
+
+    public void setPermissions(java.util.Collection<String> permissions) {
+        this.permissions = permissions;
     }
 }

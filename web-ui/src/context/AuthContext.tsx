@@ -4,12 +4,13 @@ import axios from 'axios';
 interface User {
   username: string;
   roles: string[];
+  permissions?: string[];
 }
 
 interface AuthContextType {
   user: User | null;
   token: string | null;
-  login: (token: string, username: string, roles: string[]) => void;
+  login: (token: string, username: string, roles: string[], permissions?: string[]) => void;
   logout: () => void;
   isAuthenticated: boolean;
 }
@@ -81,10 +82,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return saved ? JSON.parse(saved) : null;
   });
 
-  const login = (newToken: string, username: string, roles: string[]) => {
+  const login = (newToken: string, username: string, roles: string[], permissions?: string[]) => {
     axios.defaults.headers.common['Authorization'] = `Bearer ${newToken}`;
     setToken(newToken);
-    const userInfo = { username, roles };
+    const userInfo = { username, roles, permissions };
     setUser(userInfo);
     localStorage.setItem('smart_inventory_jwt', newToken);
     localStorage.setItem('smart_inventory_user', JSON.stringify(userInfo));

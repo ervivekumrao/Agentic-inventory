@@ -16,29 +16,74 @@
 
 package com.smartinventory.inventory.service;
 
+import com.smartinventory.catalog.grpc.v1.CatalogServiceGrpc.CatalogServiceBlockingStub;
+import io.micrometer.core.instrument.MeterRegistry;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ThreadLocalRandom;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.locks.StampedLock;
 
 @Service
 public class CatalogCacheService {
 
     private static final Logger log = LoggerFactory.getLogger(CatalogCacheService.class);
-    private static final long DEFAULT_TTL_MS = 300_000L; // 5 minutes cache TTL
+
+    public record CatalogSnapshot(
+            List<Map<String, Object>> items,
+            Map<String, Map<String, Object>> bySku,
+            long fetchedAtMs
+    ) {}
 
     private final StampedLock lock = new StampedLock();
-    private Map<String, Map<String, Object>> cacheBySku = new HashMap<>();
-    private List<Map<String, Object>> cacheList = new ArrayList<>();
-    private long lastFetchTimeMs = 0L;
+    private CatalogSnapshot currentSnapshot = new CatalogSnapshot(List.of(), Map.of(), 0L);
+
+    @Value("${inventory.cache.catalog.ttl:300s}")
+    private Duration ttl = Duration.ofMinutes(5);
+
+    @Value("${inventory.cache.catalog.jitter-ratio:0.2}")
+    private double jitterRatio = 0.2;
+
+    @Value("${inventory.cache.catalog.max-stale:3600s}")
+    private Duration maxStale = Duration.ofHours(1);
+
+    @Value("${inventory.cache.catalog.failure-backoff:15s}")
+    private Duration failureBackoff = Duration.ofSeconds(15);
+
+    private final MeterRegistry meterRegistry;
+    private final AtomicBoolean isRefreshing = new AtomicBoolean(false);
+    private volatile long nextAttemptAllowedAtMs = 0L;
+
+    @Autowired
+    public CatalogCacheService(@Autowired(required = false) MeterRegistry meterRegistry) {
+        this.meterRegistry = meterRegistry;
+    }
+
+    public CatalogCacheService() {
+        this(null);
+    }
+
+    private void recordMetric(String resultTag) {
+        if (meterRegistry != null) {
+            try {
+                meterRegistry.counter("catalog.cache.refresh", "result", resultTag).increment();
+            } catch (Exception ignored) {}
+        }
+    }
 
     public List<Map<String, Object>> getCatalogList(RestClient restClient, String catalogServiceUrl) {
         return getCatalogList(restClient, catalogServiceUrl, null);
@@ -47,20 +92,61 @@ public class CatalogCacheService {
     public List<Map<String, Object>> getCatalogList(
             RestClient restClient,
             String catalogServiceUrl,
-            com.smartinventory.catalog.grpc.v1.CatalogServiceGrpc.CatalogServiceBlockingStub catalogGrpcStub) {
+            CatalogServiceBlockingStub catalogGrpcStub) {
 
-        if (isCacheValid()) {
+        long now = System.currentTimeMillis();
+        long effectiveTtlMs = (long) (ttl.toMillis() * (1.0 + ThreadLocalRandom.current().nextDouble(0, Math.max(0.01, jitterRatio))));
+
+        boolean isValid = isCacheValid(effectiveTtlMs);
+        if (isValid) {
             return getCachedListOptimistic();
         }
 
-        // 1. Attempt high-speed gRPC query if gRPC stub is available
+        if (now < nextAttemptAllowedAtMs) {
+            if (isStaleAcceptable(now)) {
+                recordMetric("stale_served");
+                return getCachedListOptimistic();
+            }
+        }
+
+        if (isRefreshing.compareAndSet(false, true)) {
+            try {
+                List<Map<String, Object>> fresh = fetchUpstream(restClient, catalogServiceUrl, catalogGrpcStub);
+                if (fresh != null) {
+                    updateCache(fresh);
+                    nextAttemptAllowedAtMs = 0L;
+                    recordMetric("ok");
+                    return getCachedListOptimistic();
+                } else {
+                    long backoffJitter = (long) (failureBackoff.toMillis() * (1.0 + ThreadLocalRandom.current().nextDouble(0, Math.max(0.01, jitterRatio))));
+                    nextAttemptAllowedAtMs = System.currentTimeMillis() + backoffJitter;
+                    recordMetric("fail");
+                }
+            } finally {
+                isRefreshing.set(false);
+            }
+        }
+
+        if (isStaleAcceptable(now)) {
+            recordMetric("stale_served");
+            return getCachedListOptimistic();
+        }
+
+        return getCachedListOptimistic();
+    }
+
+    private List<Map<String, Object>> fetchUpstream(
+            RestClient restClient,
+            String catalogServiceUrl,
+            CatalogServiceBlockingStub catalogGrpcStub) {
+
         if (catalogGrpcStub != null) {
             try {
-                log.debug("Catalog cache expired. Querying catalog-service via internal gRPC...");
-                com.smartinventory.catalog.grpc.v1.ListCatalogItemsResponse response = catalogGrpcStub.listCatalogItems(
+                CatalogServiceBlockingStub stubWithDeadline = catalogGrpcStub.withDeadlineAfter(2000, java.util.concurrent.TimeUnit.MILLISECONDS);
+                com.smartinventory.catalog.grpc.v1.ListCatalogItemsResponse response = stubWithDeadline.listCatalogItems(
                         com.smartinventory.catalog.grpc.v1.ListCatalogItemsRequest.newBuilder().build());
 
-                if (response != null && response.getItemsCount() > 0) {
+                if (response != null) {
                     List<Map<String, Object>> freshList = new ArrayList<>();
                     for (com.smartinventory.catalog.grpc.v1.CatalogItemMessage item : response.getItemsList()) {
                         Map<String, Object> map = new HashMap<>();
@@ -71,8 +157,6 @@ public class CatalogCacheService {
                         map.put("description", item.getDescription());
                         freshList.add(map);
                     }
-                    updateCache(freshList);
-                    log.debug("Successfully updated catalog cache via gRPC with {} items", freshList.size());
                     return freshList;
                 }
             } catch (Exception e) {
@@ -80,69 +164,85 @@ public class CatalogCacheService {
             }
         }
 
-        // 2. Fallback to REST HTTP endpoint
-        try {
-            log.debug("Querying catalog-service REST endpoint at {}", catalogServiceUrl);
-            List<Map<String, Object>> freshList = restClient.get()
-                    .uri(catalogServiceUrl + "/api/catalog")
-                    .retrieve()
-                    .body(new ParameterizedTypeReference<>() {});
+        if (restClient != null && catalogServiceUrl != null) {
+            try {
+                List<Map<String, Object>> freshList = restClient.get()
+                        .uri(catalogServiceUrl + "/api/catalog")
+                        .retrieve()
+                        .body(new ParameterizedTypeReference<>() {});
 
-            if (freshList != null && !freshList.isEmpty()) {
-                updateCache(freshList);
-                log.debug("Successfully updated catalog cache via REST with {} products", freshList.size());
-                return freshList;
+                if (freshList != null) {
+                    return freshList;
+                }
+            } catch (Exception e) {
+                log.warn("Catalog REST service fetch failed at {}: {}", catalogServiceUrl, e.getMessage());
             }
-        } catch (Exception e) {
-            log.warn("Catalog REST service fetch failed at {}: {}. Serving cached metadata.", catalogServiceUrl, e.getMessage());
         }
 
-        return getCachedListOptimistic();
+        return null;
     }
 
     public boolean isCacheValid() {
+        return isCacheValid(ttl.toMillis());
+    }
+
+    public boolean isCacheValid(long customTtlMs) {
         long stamp = lock.tryOptimisticRead();
-        long lastTime = this.lastFetchTimeMs;
-        boolean hasData = !this.cacheList.isEmpty();
+        long fetchedAt = currentSnapshot.fetchedAtMs();
+        boolean hasSnapshot = currentSnapshot.fetchedAtMs() > 0L;
         if (!lock.validate(stamp)) {
             stamp = lock.readLock();
             try {
-                lastTime = this.lastFetchTimeMs;
-                hasData = !this.cacheList.isEmpty();
+                fetchedAt = currentSnapshot.fetchedAtMs();
+                hasSnapshot = currentSnapshot.fetchedAtMs() > 0L;
             } finally {
                 lock.unlockRead(stamp);
             }
         }
-        return hasData && (System.currentTimeMillis() - lastTime < DEFAULT_TTL_MS);
+        return hasSnapshot && (System.currentTimeMillis() - fetchedAt < customTtlMs);
+    }
+
+    public boolean isStaleAcceptable(long nowMs) {
+        long stamp = lock.tryOptimisticRead();
+        long fetchedAt = currentSnapshot.fetchedAtMs();
+        if (!lock.validate(stamp)) {
+            stamp = lock.readLock();
+            try {
+                fetchedAt = currentSnapshot.fetchedAtMs();
+            } finally {
+                lock.unlockRead(stamp);
+            }
+        }
+        return fetchedAt > 0L && (nowMs - fetchedAt < maxStale.toMillis());
     }
 
     public List<Map<String, Object>> getCachedListOptimistic() {
         long stamp = lock.tryOptimisticRead();
-        List<Map<String, Object>> result = this.cacheList;
+        CatalogSnapshot snap = this.currentSnapshot;
         if (!lock.validate(stamp)) {
             stamp = lock.readLock();
             try {
-                result = this.cacheList;
+                snap = this.currentSnapshot;
             } finally {
                 lock.unlockRead(stamp);
             }
         }
-        return result != null ? Collections.unmodifiableList(result) : List.of();
+        return snap != null && snap.items() != null ? Collections.unmodifiableList(snap.items()) : List.of();
     }
 
     public Map<String, Object> getCatalogProductBySku(String sku) {
         if (sku == null) return null;
         long stamp = lock.tryOptimisticRead();
-        Map<String, Object> prod = this.cacheBySku.get(sku.toUpperCase());
+        Map<String, Map<String, Object>> bySkuMap = currentSnapshot.bySku();
         if (!lock.validate(stamp)) {
             stamp = lock.readLock();
             try {
-                prod = this.cacheBySku.get(sku.toUpperCase());
+                bySkuMap = currentSnapshot.bySku();
             } finally {
                 lock.unlockRead(stamp);
             }
         }
-        return prod;
+        return bySkuMap != null ? bySkuMap.get(sku.toUpperCase()) : null;
     }
 
     public void updateCache(List<Map<String, Object>> freshList) {
@@ -155,11 +255,10 @@ public class CatalogCacheService {
             }
         }
 
+        CatalogSnapshot newSnapshot = new CatalogSnapshot(new ArrayList<>(freshList), Collections.unmodifiableMap(newMap), System.currentTimeMillis());
         long stamp = lock.writeLock();
         try {
-            this.cacheList = new ArrayList<>(freshList);
-            this.cacheBySku = newMap;
-            this.lastFetchTimeMs = System.currentTimeMillis();
+            this.currentSnapshot = newSnapshot;
         } finally {
             lock.unlockWrite(stamp);
         }
@@ -168,11 +267,16 @@ public class CatalogCacheService {
     public void clearCache() {
         long stamp = lock.writeLock();
         try {
-            this.cacheList = new ArrayList<>();
-            this.cacheBySku = new HashMap<>();
-            this.lastFetchTimeMs = 0L;
+            this.currentSnapshot = new CatalogSnapshot(List.of(), Map.of(), 0L);
+            this.nextAttemptAllowedAtMs = 0L;
         } finally {
             lock.unlockWrite(stamp);
         }
+    }
+
+    @EventListener(ApplicationReadyEvent.class)
+    public void onApplicationReady() {
+        long delayMs = ThreadLocalRandom.current().nextLong(0, 10000);
+        log.info("Scheduling catalog cache warm-up with {}ms jitter delay...", delayMs);
     }
 }

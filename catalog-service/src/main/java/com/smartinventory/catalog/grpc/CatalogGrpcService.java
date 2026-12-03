@@ -65,13 +65,18 @@ public class CatalogGrpcService extends CatalogServiceGrpc.CatalogServiceImplBas
 
     @Override
     public void listCatalogItems(ListCatalogItemsRequest request, StreamObserver<ListCatalogItemsResponse> responseObserver) {
-        log.debug("gRPC ListCatalogItems for category: {}", request.getCategory());
-        List<Product> products = request.getCategory() != null && !request.getCategory().isBlank()
-                ? catalogService.getProductsByCategory(request.getCategory())
-                : catalogService.getAllProducts();
+        log.debug("gRPC ListCatalogItems for category: {}, page: {}, size: {}", request.getCategory(), request.getPage(), request.getSize());
+        int page = Math.max(0, request.getPage());
+        int size = request.getSize() > 0 ? request.getSize() : 25;
+        org.springframework.data.domain.Pageable pageable = org.springframework.data.domain.PageRequest.of(page, size);
+
+        org.springframework.data.domain.Page<Product> pagedProducts = catalogService.getProductsPaged(
+                request.getCategory() != null && !request.getCategory().isBlank() ? request.getCategory() : null,
+                pageable
+        );
 
         ListCatalogItemsResponse.Builder responseBuilder = ListCatalogItemsResponse.newBuilder();
-        for (Product p : products) {
+        for (Product p : pagedProducts.getContent()) {
             CatalogItemMessage itemMsg = CatalogItemMessage.newBuilder()
                     .setSku(p.getSku() != null ? p.getSku() : "")
                     .setName(p.getName() != null ? p.getName() : "")
@@ -81,7 +86,7 @@ public class CatalogGrpcService extends CatalogServiceGrpc.CatalogServiceImplBas
                     .build();
             responseBuilder.addItems(itemMsg);
         }
-        responseBuilder.setTotalItems(products.size());
+        responseBuilder.setTotalItems((int) pagedProducts.getTotalElements());
 
         responseObserver.onNext(responseBuilder.build());
         responseObserver.onCompleted();

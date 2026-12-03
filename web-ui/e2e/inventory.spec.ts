@@ -17,25 +17,42 @@
 import { test, expect } from '@playwright/test';
 
 test.describe('Inventory Management E2E Flow', () => {
-  test('manager can login, add item, adjust stock, and view transaction history', async ({ page }) => {
-    // 1. Navigate to Web UI & Login
+  test('viewer sees disabled Add Item and Import CSV buttons with role tooltip', async ({ page }) => {
     await page.goto('/');
 
-    const usernameInput = page.getByLabel(/username/i);
-    const passwordInput = page.getByLabel(/password/i);
+    await page.getByLabel(/username/i).fill('viewer');
+    await page.getByLabel(/password/i).fill('viewer123');
+    await page.getByRole('button', { name: /sign in/i }).click();
 
-    await usernameInput.fill('manager');
-    await passwordInput.fill('manager123');
+    await page.getByRole('tab', { name: /stock operations/i }).click();
+
+    const addButton = page.getByRole('button', { name: /add item/i }).first();
+    await expect(addButton).toBeDisabled();
+    await expect(addButton).toHaveAttribute('title', /Requires Operator, Manager or Admin/i);
+
+    const importButton = page.getByRole('button', { name: /import csv/i }).first();
+    await expect(importButton).toBeDisabled();
+    await expect(importButton).toHaveAttribute('title', /Requires Manager or Admin/i);
+  });
+
+  test('operator can login, add item, adjust stock, and view transaction history', async ({ page }) => {
+    // 1. Navigate to Web UI & Login as operator
+    await page.goto('/');
+
+    await page.getByLabel(/username/i).fill('operator');
+    await page.getByLabel(/password/i).fill('operator123');
     await page.getByRole('button', { name: /sign in/i }).click();
 
     // Verify authenticated & navigated to dashboard
-    await expect(page.getByText(/Smart Inventory/i)).toBeVisible();
+    await expect(page.getByText(/Operations Telemetry/i)).toBeVisible();
 
     // Navigate to Stock Operations tab
     await page.getByRole('tab', { name: /stock operations/i }).click();
 
     // 2. Open Add Item Modal & Add Item
-    await page.getByRole('button', { name: /add item/i }).click();
+    const addButton = page.getByRole('button', { name: /add item/i }).first();
+    await expect(addButton).toBeEnabled();
+    await addButton.click();
     await expect(page.getByText('Add New Inventory Item')).toBeVisible();
 
     const testSku = `E2E-SKU-${Date.now()}`;

@@ -48,9 +48,16 @@ spec:
           ports:
             - containerPort: 8082
               name: http
+            - containerPort: 9082
+              name: grpc
           env:
             - name: SPRING_DATA_MONGODB_URI
               value: {{ .Values.catalogService.env.springDataMongodbUri | quote }}
+            - name: GRPC_INTERNAL_AUTH_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "smart-inventory.fullname" . }}-secrets
+                  key: GRPC_INTERNAL_AUTH_TOKEN
           resources:
             {{- toYaml .Values.catalogService.resources | nindent 12 }}
           livenessProbe:
@@ -80,6 +87,10 @@ spec:
       targetPort: 8082
       protocol: TCP
       name: http
+    - port: 9082
+      targetPort: 9082
+      protocol: TCP
+      name: grpc
   selector:
     app.kubernetes.io/name: catalog-service
     app.kubernetes.io/instance: {{ .Release.Name }}
