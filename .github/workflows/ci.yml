@@ -107,6 +107,12 @@ jobs:
       - name: Make Gradle Wrapper Executable
         run: chmod +x gradlew
 
+      - name: Ensure Docker Daemon is Ready
+        run: |
+          sudo systemctl start docker || true
+          sudo chmod 666 /var/run/docker.sock || true
+          docker info
+
       - name: Run Certified Database Integration Test
         env:
           REQUIRE_DOCKER: "true"
@@ -141,6 +147,12 @@ jobs:
 
       - name: Make Gradle Wrapper Executable
         run: chmod +x gradlew
+
+      - name: Ensure Docker Daemon is Ready
+        run: |
+          sudo systemctl start docker || true
+          sudo chmod 666 /var/run/docker.sock || true
+          docker info
 
       - name: Run Supported Database Integration Test
         env:
