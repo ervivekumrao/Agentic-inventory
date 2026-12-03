@@ -110,6 +110,7 @@ jobs:
       - name: Run Certified Database Integration Test
         env:
           REQUIRE_DOCKER: "true"
+          TESTCONTAINERS_RYUK_DISABLED: "true"
         run: ./gradlew :integration-tests:test -PdbMatrix=${{ matrix.db }}
 
   test-supported-databases:
@@ -144,5 +145,6 @@ jobs:
       - name: Run Supported Database Integration Test
         env:
           REQUIRE_DOCKER: "true"
+          TESTCONTAINERS_RYUK_DISABLED: "true"
         continue-on-error: ${{ matrix.db == 'oracle' || matrix.db == 'db2' }}
         run: ./gradlew :integration-tests:test -PdbMatrix=${{ matrix.db }}

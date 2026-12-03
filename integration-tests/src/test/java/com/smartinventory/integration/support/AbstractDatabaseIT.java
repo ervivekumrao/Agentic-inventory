@@ -39,6 +39,7 @@ public abstract class AbstractDatabaseIT {
     protected static final JdbcDatabaseContainer<?> databaseContainer;
     protected static final String targetDb;
     protected static final boolean dockerAvailable;
+    protected static Throwable dockerFailureCause;
 
     private static final Set<String> SUPPORTED_DATABASES = Set.of(
             "postgresql", "mysql", "mariadb", "sqlserver", "oracle", "db2", "h2"
@@ -125,13 +126,14 @@ public abstract class AbstractDatabaseIT {
 
         if (!"h2".equals(targetDb) && !dockerAvailable) {
             if (requireDocker) {
-                throw new AssertionError("Docker is not available, but Docker execution is required (REQUIRE_DOCKER=true) for target database: " + targetDb);
+                throw new AssertionError("Docker is not available for target database '" + targetDb + "'. Failure cause: "
+                        + (dockerFailureCause != null ? dockerFailureCause.getMessage() : "unknown"), dockerFailureCause);
             }
             Assumptions.abort("Docker is not available; skipping Testcontainers integration test for target database: " + targetDb);
         }
         if (!"h2".equals(targetDb) && databaseContainer == null) {
             if (requireDocker) {
-                throw new AssertionError("Failed to initialize database container for target database: " + targetDb);
+                throw new AssertionError("Failed to initialize database container for target database: " + targetDb, dockerFailureCause);
             }
             Assumptions.abort("Failed to initialize database container for target database: " + targetDb);
         }
@@ -142,7 +144,8 @@ public abstract class AbstractDatabaseIT {
             DockerClientFactory.instance().client();
             return true;
         } catch (Throwable t) {
-            log.warn("Docker is not available via Testcontainers DockerClientFactory: {}", t.getMessage());
+            dockerFailureCause = t;
+            log.warn("Docker is not available via Testcontainers DockerClientFactory: {}", t.getMessage(), t);
             return false;
         }
     }
