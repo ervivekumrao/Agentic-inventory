@@ -49,4 +49,27 @@ public enum DatabaseType {
             return POSTGRESQL;
         }
     }
+
+    public static DatabaseType fromProductName(String jdbcProductName) {
+        if (jdbcProductName == null || jdbcProductName.trim().isEmpty()) {
+            throw new IllegalArgumentException("JDBC product name cannot be null or empty");
+        }
+        String pName = jdbcProductName.toLowerCase();
+        if (pName.contains("postgres") || pName.contains("h2")) {
+            return POSTGRESQL;
+        }
+        if (pName.contains("mariadb") || pName.contains("mysql")) {
+            return MYSQL;
+        }
+        if (pName.contains("sql server") || pName.contains("microsoft")) {
+            return MSSQL;
+        }
+        if (pName.contains("oracle")) {
+            return ORACLE;
+        }
+        if (pName.contains("db2")) {
+            return DB2;
+        }
+        throw new IllegalArgumentException("Unrecognized or unsupported JDBC database product name: " + jdbcProductName);
+    }
 }

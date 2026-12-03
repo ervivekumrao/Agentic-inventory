@@ -40,6 +40,8 @@ spring:
     properties:
       hibernate:
         dialect: ${SPRING_JPA_PROPERTIES_HIBERNATE_DIALECT:org.hibernate.dialect.PostgreSQLDialect}
+        jdbc:
+          time_zone: UTC
         boot:
           allow_jdbc_metadata_access: false
   kafka:

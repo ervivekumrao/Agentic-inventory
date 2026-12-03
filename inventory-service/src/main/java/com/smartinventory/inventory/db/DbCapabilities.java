@@ -18,12 +18,31 @@ package com.smartinventory.inventory.db;
 
 public record DbCapabilities(
         String product,
+        DatabaseType dialectType,
         int majorVersion,
         int minorVersion,
         boolean supportsSkipLocked,
         SkipLockedSyntax skipLockedSyntax,
         DbMaturity maturity
 ) {
+    public DbCapabilities(
+            String product,
+            int majorVersion,
+            int minorVersion,
+            boolean supportsSkipLocked,
+            SkipLockedSyntax skipLockedSyntax,
+            DbMaturity maturity
+    ) {
+        this(
+                product,
+                DatabaseType.fromProductName(product != null ? product : "H2"),
+                majorVersion,
+                minorVersion,
+                supportsSkipLocked,
+                skipLockedSyntax,
+                maturity
+        );
+    }
     public enum SkipLockedSyntax {
         FOR_UPDATE_SKIP_LOCKED,
         READPAST,

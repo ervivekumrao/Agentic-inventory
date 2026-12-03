@@ -38,6 +38,21 @@ public class GlobalExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
+    @ExceptionHandler(ReservationCongestionException.class)
+    public ResponseEntity<Map<String, Object>> handleReservationCongestionException(ReservationCongestionException ex) {
+        log.warn("Reservation congestion intercepted: {}", ex.getMessage());
+
+        Map<String, Object> body = new HashMap<>();
+        body.put("timestamp", Instant.now());
+        body.put("status", HttpStatus.TOO_MANY_REQUESTS.value());
+        body.put("error", "RESERVATION_CONGESTION");
+        body.put("message", ex.getMessage());
+
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                .header("Retry-After", "1")
+                .body(body);
+    }
+
     @ExceptionHandler(RateLimitExceededException.class)
     public ResponseEntity<Map<String, Object>> handleRateLimitExceededException(RateLimitExceededException ex) {
         log.warn("Rate limit violation intercepted: {}", ex.getMessage());

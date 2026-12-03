@@ -127,7 +127,11 @@ public class UserProfileController {
     }
 
     public record UpdateProfileRequest(
+            @jakarta.validation.constraints.Size(max = 100, message = "Full name cannot exceed 100 characters")
             String fullName,
+
+            @jakarta.validation.constraints.Email(message = "Email address must be valid")
+            @jakarta.validation.constraints.Size(max = 100, message = "Email address cannot exceed 100 characters")
             String email
     ) {}
 

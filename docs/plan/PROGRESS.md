@@ -40,3 +40,10 @@ Baseline recorded on untouched repository (`main` branch):
 | T2.6 | Suppliers and purchase-order creation | COMPLETED | b7b49d4 | Added Suppliers sub-tab & `NewSupplierModal`, `NewPoModal` supporting multi-line item PO creation with SKU dropdowns, role-gated Approve/Receive buttons, and RTL tests. |
 | T2.7 | Inventory table server-side paging/search/filters | COMPLETED | ab8aa6e | Refactored `InventoryTable` for server-side pagination (25/50/100 page size), debounced search (`q`), location & low-stock filtering, column sorting, URL query string state sync, and RTL tests. |
 | T2.8 | UI quality gates and build integrity | COMPLETED | aea9d9d | Removed `isIgnoreExitValue = true` from `buildWebUi` task, added `processResources` dependency on `buildWebUi`, untracked committed bundle assets in `.gitignore`, and added Playwright smoke test (`web-ui/e2e/inventory.spec.ts`). |
+| RM-1 | Resolve database type correctly | COMPLETED | in-progress | Added `DatabaseType.fromProductName`, `caps.dialectType()`, mapped MariaDB to `mysql` vendor location in Flyway. |
+| RM-2 | Remove silent PostgreSQL fallback | COMPLETED | in-progress | Removed native `@Query` `fetchAvailableUnitsForUpdate`, return `lockDao` result directly, optimized SKU lookups. |
+| RM-3 | Multi-database test harness | COMPLETED | in-progress | Supported single database selection per `-PdbMatrix`, added Testcontainers, updated GitHub CI matrix. |
+| RM-4 | Make COUNTER mode safe | COMPLETED | in-progress | Added `status = 'PENDING_PAYMENT'` transition gate, checked row counts, bounded `expire()` batch limit, added unit tests. |
+| RM-5 | Rebuild admission control | COMPLETED | in-progress | Created `ReservationAdmission` component with per-SKU semaphores, integrated into `reserveStock`, deleted filter. |
+| RM-6 | Top-up job and lock hold fixes | COMPLETED | in-progress | Processed top-up per SKU in short transactions, used `ReentrantLock` per SKU, configured Hibernate UTC timezone. |
+| RM-7 | Finish missing items | COMPLETED | in-progress | Set Oracle/DB2 drivers to `compileOnly`, added Playwright configuration & package.json scripts. |

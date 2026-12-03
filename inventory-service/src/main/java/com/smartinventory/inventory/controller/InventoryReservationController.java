@@ -27,6 +27,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import com.smartinventory.inventory.config.ReservationAdmission;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
@@ -45,9 +46,13 @@ public class InventoryReservationController {
     private static final Logger log = LoggerFactory.getLogger(InventoryReservationController.class);
 
     private final InventoryReservationService reservationService;
+    private final ReservationAdmission admission;
 
-    public InventoryReservationController(InventoryReservationService reservationService) {
+    public InventoryReservationController(
+            InventoryReservationService reservationService,
+            @org.springframework.beans.factory.annotation.Autowired(required = false) ReservationAdmission admission) {
         this.reservationService = reservationService;
+        this.admission = admission;
     }
 
     @PostMapping("/reserve")
@@ -58,6 +63,19 @@ public class InventoryReservationController {
         String username = authentication != null ? authentication.getName() : "ANONYMOUS";
         log.info("POST /api/inventory/reservations/reserve requested by user: {} for SKU: {}, qty: {}, ref: {}",
                 username, request.sku(), request.quantity(), request.reservationId());
+
+        if (admission != null) {
+            try (ReservationAdmission.Permit permit = admission.acquire(request.sku())) {
+                ReservationResult result = reservationService.reserveStock(
+                        request.sku(),
+                        request.quantity(),
+                        request.reservationId(),
+                        request.ttlSeconds(),
+                        username
+                );
+                return ResponseEntity.status(HttpStatus.CREATED).body(result);
+            }
+        }
 
         ReservationResult result = reservationService.reserveStock(
                 request.sku(),

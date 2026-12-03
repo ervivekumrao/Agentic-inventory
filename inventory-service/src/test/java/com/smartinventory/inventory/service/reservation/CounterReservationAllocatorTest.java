@@ -16,7 +16,6 @@
 
 package com.smartinventory.inventory.service.reservation;
 
-import com.smartinventory.inventory.model.InventoryItem;
 import com.smartinventory.inventory.model.InventoryReservation;
 import com.smartinventory.inventory.repository.InventoryRepository;
 import com.smartinventory.inventory.repository.InventoryReservationRepository;
@@ -30,9 +29,6 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.Instant;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
@@ -91,6 +87,7 @@ class CounterReservationAllocatorTest {
         header.setAllocationStrategy("COUNTER");
 
         when(reservationRepository.findById("RES-3")).thenReturn(Optional.of(header));
+        when(reservationRepository.updateStatusAtomic("RES-3", InventoryReservation.STATUS_FAILED, InventoryReservation.STATUS_PENDING_PAYMENT)).thenReturn(1);
         when(inventoryRepository.releaseCounterStockAtomic(SKU, 3)).thenReturn(1);
 
         boolean released = allocator.release("RES-3");
@@ -100,18 +97,47 @@ class CounterReservationAllocatorTest {
     }
 
     @Test
+    @DisplayName("Release after claim fails and does not alter stock")
+    void testReleaseAfterClaimFails() {
+        InventoryReservation header = new InventoryReservation("RES-CLAIMED", SKU, 3, Instant.now().plusSeconds(600));
+        header.setStatus(InventoryReservation.STATUS_COMPLETED);
+
+        when(reservationRepository.findById("RES-CLAIMED")).thenReturn(Optional.of(header));
+
+        boolean released = allocator.release("RES-CLAIMED");
+
+        assertFalse(released, "Releasing a completed reservation must return false");
+        verify(inventoryRepository, never()).releaseCounterStockAtomic(anyString(), anyInt());
+    }
+
+    @Test
     @DisplayName("Claim counter reservation decrements reserved quantity")
     void testClaimSuccess() {
         InventoryReservation header = new InventoryReservation("RES-4", SKU, 2, Instant.now().plusSeconds(600));
         header.setAllocationStrategy("COUNTER");
 
         when(reservationRepository.findById("RES-4")).thenReturn(Optional.of(header));
+        when(reservationRepository.updateStatusAtomic("RES-4", InventoryReservation.STATUS_COMPLETED, InventoryReservation.STATUS_PENDING_PAYMENT)).thenReturn(1);
         when(inventoryRepository.claimCounterStockAtomic(SKU, 2)).thenReturn(1);
 
         int claimed = allocator.claim("RES-4");
 
-        assertTrue(claimed > 0);
+        assertEquals(2, claimed);
         verify(inventoryRepository, times(1)).claimCounterStockAtomic(SKU, 2);
+    }
+
+    @Test
+    @DisplayName("Claim after release or expiry fails")
+    void testClaimAfterReleaseFails() {
+        InventoryReservation header = new InventoryReservation("RES-EXPIRED", SKU, 2, Instant.now().minusSeconds(60));
+        header.setStatus(InventoryReservation.STATUS_EXPIRED);
+
+        when(reservationRepository.findById("RES-EXPIRED")).thenReturn(Optional.of(header));
+
+        int claimed = allocator.claim("RES-EXPIRED");
+
+        assertEquals(-1, claimed, "Claiming an expired/failed reservation must return -1");
+        verify(inventoryRepository, never()).claimCounterStockAtomic(anyString(), anyInt());
     }
 
     @Test

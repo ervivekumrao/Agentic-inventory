@@ -68,8 +68,7 @@ public class FlywayMigrationConfig {
         try (Connection conn = dataSource.getConnection()) {
             String name = conn.getMetaData().getDatabaseProductName().toLowerCase();
             if (name.contains("postgres")) return "postgresql";
-            if (name.contains("mariadb")) return "mariadb";
-            if (name.contains("mysql")) return "mysql";
+            if (name.contains("mariadb") || name.contains("mysql")) return "mysql";
             if (name.contains("sql server") || name.contains("microsoft")) return "sqlserver";
             if (name.contains("oracle")) return "oracle";
             if (name.contains("db2")) return "db2";

@@ -82,6 +82,19 @@ public class CounterReservationAllocator implements ReservationAllocator {
         if (InventoryReservation.STATUS_FAILED.equals(res.getStatus()) || InventoryReservation.STATUS_EXPIRED.equals(res.getStatus())) {
             return true;
         }
+        if (InventoryReservation.STATUS_COMPLETED.equals(res.getStatus())) {
+            log.warn("Cannot release completed reservation: {}", reservationId);
+            return false;
+        }
+
+        int headerUpdated = reservationRepository.updateStatusAtomic(reservationId, InventoryReservation.STATUS_FAILED, InventoryReservation.STATUS_PENDING_PAYMENT);
+        if (headerUpdated == 0) {
+            Optional<InventoryReservation> reRead = reservationRepository.findById(reservationId);
+            if (reRead.isPresent() && (InventoryReservation.STATUS_FAILED.equals(reRead.get().getStatus()) || InventoryReservation.STATUS_EXPIRED.equals(reRead.get().getStatus()))) {
+                return true;
+            }
+            return false;
+        }
 
         int updated = inventoryRepository.releaseCounterStockAtomic(res.getSku(), res.getQuantity());
         log.info("Released counter reservation {} for SKU {} (rows updated: {})", reservationId, res.getSku(), updated);
@@ -100,8 +113,26 @@ public class CounterReservationAllocator implements ReservationAllocator {
         if (InventoryReservation.STATUS_COMPLETED.equals(res.getStatus())) {
             return 0;
         }
+        if (!InventoryReservation.STATUS_PENDING_PAYMENT.equals(res.getStatus())) {
+            log.warn("Cannot claim non-pending reservation {} (status: {})", reservationId, res.getStatus());
+            return -1;
+        }
 
-        inventoryRepository.claimCounterStockAtomic(res.getSku(), res.getQuantity());
+        int headerUpdated = reservationRepository.updateStatusAtomic(reservationId, InventoryReservation.STATUS_COMPLETED, InventoryReservation.STATUS_PENDING_PAYMENT);
+        if (headerUpdated == 0) {
+            Optional<InventoryReservation> reRead = reservationRepository.findById(reservationId);
+            if (reRead.isPresent() && InventoryReservation.STATUS_COMPLETED.equals(reRead.get().getStatus())) {
+                return 0;
+            }
+            return -1;
+        }
+
+        int stockUpdated = inventoryRepository.claimCounterStockAtomic(res.getSku(), res.getQuantity());
+        if (stockUpdated == 0) {
+            log.error("Failed to claim counter stock for SKU {}: reserved quantity was less than requested {}", res.getSku(), res.getQuantity());
+            return -1;
+        }
+
         log.info("Claimed counter reservation {} for SKU {}", reservationId, res.getSku());
         return res.getQuantity();
     }
@@ -109,7 +140,7 @@ public class CounterReservationAllocator implements ReservationAllocator {
     @Override
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public int expire(Instant now) {
-        List<InventoryReservation> expired = reservationRepository.findByStatusAndExpiresAtBefore(
+        List<InventoryReservation> expired = reservationRepository.findTop500ByStatusAndExpiresAtBefore(
                 InventoryReservation.STATUS_PENDING_PAYMENT,
                 now
         );
@@ -117,10 +148,10 @@ public class CounterReservationAllocator implements ReservationAllocator {
         int count = 0;
         for (InventoryReservation res : expired) {
             if (STRATEGY_NAME.equals(res.getAllocationStrategy())) {
-                release(res.getReservationId());
-                res.markExpired();
-                reservationRepository.save(res);
-                count++;
+                boolean released = release(res.getReservationId());
+                if (released) {
+                    count++;
+                }
             }
         }
         return count;

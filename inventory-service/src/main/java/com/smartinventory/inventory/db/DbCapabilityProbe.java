@@ -52,7 +52,7 @@ public class DbCapabilityProbe {
 
     private DbCapabilities doProbe() {
         if (dataSource == null) {
-            return new DbCapabilities("H2", 2, 0, false, DbCapabilities.SkipLockedSyntax.NONE, DbCapabilities.DbMaturity.BASIC);
+            return new DbCapabilities("H2", DatabaseType.POSTGRESQL, 2, 0, false, DbCapabilities.SkipLockedSyntax.NONE, DbCapabilities.DbMaturity.BASIC);
         }
 
         try (Connection conn = dataSource.getConnection()) {
@@ -64,7 +64,7 @@ public class DbCapabilityProbe {
             return evaluateCapabilities(productName, majorVersion, minorVersion);
         } catch (SQLException e) {
             log.warn("Failed to inspect DatabaseMetaData from DataSource: {}. Defaulting to BASIC capability.", e.getMessage());
-            return new DbCapabilities("UNKNOWN", 0, 0, false, DbCapabilities.SkipLockedSyntax.NONE, DbCapabilities.DbMaturity.BASIC);
+            return new DbCapabilities("H2", DatabaseType.POSTGRESQL, 0, 0, false, DbCapabilities.SkipLockedSyntax.NONE, DbCapabilities.DbMaturity.BASIC);
         }
     }
 
@@ -73,7 +73,7 @@ public class DbCapabilityProbe {
 
         if (pName.contains("postgres")) {
             return new DbCapabilities(
-                    productName, majorVersion, minorVersion,
+                    productName, DatabaseType.POSTGRESQL, majorVersion, minorVersion,
                     true, DbCapabilities.SkipLockedSyntax.FOR_UPDATE_SKIP_LOCKED,
                     DbCapabilities.DbMaturity.CERTIFIED
             );
@@ -82,7 +82,7 @@ public class DbCapabilityProbe {
         if (pName.contains("mariadb")) {
             boolean supportsSkipLocked = (majorVersion > 10) || (majorVersion == 10 && minorVersion >= 6);
             return new DbCapabilities(
-                    productName, majorVersion, minorVersion,
+                    productName, DatabaseType.MYSQL, majorVersion, minorVersion,
                     supportsSkipLocked,
                     supportsSkipLocked ? DbCapabilities.SkipLockedSyntax.FOR_UPDATE_SKIP_LOCKED : DbCapabilities.SkipLockedSyntax.NONE,
                     supportsSkipLocked ? DbCapabilities.DbMaturity.CERTIFIED : DbCapabilities.DbMaturity.BASIC
@@ -92,7 +92,7 @@ public class DbCapabilityProbe {
         if (pName.contains("mysql")) {
             boolean supportsSkipLocked = (majorVersion >= 8);
             return new DbCapabilities(
-                    productName, majorVersion, minorVersion,
+                    productName, DatabaseType.MYSQL, majorVersion, minorVersion,
                     supportsSkipLocked,
                     supportsSkipLocked ? DbCapabilities.SkipLockedSyntax.FOR_UPDATE_SKIP_LOCKED : DbCapabilities.SkipLockedSyntax.NONE,
                     supportsSkipLocked ? DbCapabilities.DbMaturity.CERTIFIED : DbCapabilities.DbMaturity.BASIC
@@ -101,7 +101,7 @@ public class DbCapabilityProbe {
 
         if (pName.contains("sql server") || pName.contains("microsoft")) {
             return new DbCapabilities(
-                    productName, majorVersion, minorVersion,
+                    productName, DatabaseType.MSSQL, majorVersion, minorVersion,
                     true, DbCapabilities.SkipLockedSyntax.READPAST,
                     DbCapabilities.DbMaturity.SUPPORTED
             );
@@ -109,7 +109,7 @@ public class DbCapabilityProbe {
 
         if (pName.contains("oracle")) {
             return new DbCapabilities(
-                    productName, majorVersion, minorVersion,
+                    productName, DatabaseType.ORACLE, majorVersion, minorVersion,
                     true, DbCapabilities.SkipLockedSyntax.FOR_UPDATE_SKIP_LOCKED,
                     DbCapabilities.DbMaturity.EXPERIMENTAL
             );
@@ -117,7 +117,7 @@ public class DbCapabilityProbe {
 
         if (pName.contains("db2")) {
             return new DbCapabilities(
-                    productName, majorVersion, minorVersion,
+                    productName, DatabaseType.DB2, majorVersion, minorVersion,
                     true, DbCapabilities.SkipLockedSyntax.DB2_SKIP_LOCKED_DATA,
                     DbCapabilities.DbMaturity.EXPERIMENTAL
             );
@@ -125,6 +125,7 @@ public class DbCapabilityProbe {
 
         return new DbCapabilities(
                 productName != null ? productName : "H2/Embedded",
+                DatabaseType.POSTGRESQL,
                 majorVersion, minorVersion,
                 false, DbCapabilities.SkipLockedSyntax.NONE,
                 DbCapabilities.DbMaturity.BASIC

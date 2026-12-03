@@ -157,7 +157,7 @@ public class OutboxRelayService {
         if (outboxClaimDao != null && capabilityProbe != null) {
             try {
                 DbCapabilities caps = capabilityProbe.probeCapabilities();
-                DatabaseType dbType = DatabaseType.fromString(caps.product());
+                DatabaseType dbType = caps.dialectType();
                 List<OutboxEvent> locked = outboxClaimDao.lockPendingOutboxEvents(status, limit, dbType);
                 if (!locked.isEmpty()) {
                     return locked;

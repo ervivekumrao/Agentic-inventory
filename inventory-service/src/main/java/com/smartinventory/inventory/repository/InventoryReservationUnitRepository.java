@@ -28,13 +28,6 @@ import java.util.List;
 @Repository
 public interface InventoryReservationUnitRepository extends JpaRepository<InventoryReservationUnit, Long> {
 
-    /**
-     * Non-blocking reservation selection using FOR UPDATE SKIP LOCKED.
-     * Skips currently locked units by other concurrent checkouts and locks the next available units immediately.
-     */
-    @Query(value = "SELECT * FROM inventory_reservation_units WHERE sku = :sku AND status = 'AVAILABLE' LIMIT :count FOR UPDATE SKIP LOCKED", nativeQuery = true)
-    List<InventoryReservationUnit> fetchAvailableUnitsForUpdate(@Param("sku") String sku, @Param("count") int count);
-
     List<InventoryReservationUnit> findByReservationId(String reservationId);
 
     List<InventoryReservationUnit> findByReservationIdAndStatus(String reservationId, String status);

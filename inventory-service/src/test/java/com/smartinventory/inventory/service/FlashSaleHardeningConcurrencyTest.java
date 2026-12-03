@@ -114,7 +114,7 @@ class FlashSaleHardeningConcurrencyTest {
                     }
                 });
 
-        lenient().when(unitRepository.fetchAvailableUnitsForUpdate(eq(SKU), eq(1)))
+        lenient().when(unitRepository.findBySkuAndStatus(eq(SKU), eq(InventoryReservationUnit.STATUS_AVAILABLE)))
                 .thenAnswer(invocation -> {
                     synchronized (pool) {
                         for (InventoryReservationUnit u : pool) {

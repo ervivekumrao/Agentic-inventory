@@ -17,6 +17,7 @@
 package com.smartinventory.inventory.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.smartinventory.inventory.config.ReservationProperties;
 import com.smartinventory.inventory.kafka.EventPublisher;
 import com.smartinventory.inventory.kafka.StockUpdateEvent;
 import com.smartinventory.inventory.model.InventoryItem;
@@ -45,6 +46,7 @@ import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -79,6 +81,8 @@ public class InventoryReservationService {
     private final MeterRegistry meterRegistry;
     private final UnitPoolSkipLockedAllocator unitPoolSkipLockedAllocator;
     private final AllocatorSelector allocatorSelector;
+    private final ReservationProperties reservationProperties;
+    private final org.springframework.transaction.support.TransactionTemplate transactionTemplate;
 
     @Value("${inventory.reservation.kill-switch:false}")
     private boolean killSwitch = false;
@@ -97,13 +101,17 @@ public class InventoryReservationService {
             @Autowired(required = false) ObjectMapper objectMapper,
             @Autowired(required = false) MeterRegistry meterRegistry,
             @Autowired(required = false) AllocatorSelector allocatorSelector,
-            @Autowired(required = false) UnitPoolSkipLockedAllocator unitPoolSkipLockedAllocator) {
+            @Autowired(required = false) UnitPoolSkipLockedAllocator unitPoolSkipLockedAllocator,
+            @Autowired(required = false) ReservationProperties reservationProperties,
+            @Autowired(required = false) org.springframework.transaction.support.TransactionTemplate transactionTemplate) {
         this.unitRepository = unitRepository;
         this.reservationRepository = reservationRepository;
         this.inventoryRepository = inventoryRepository;
         this.transactionRepository = transactionRepository;
         this.eventPublisher = eventPublisher;
         this.outboxEventRepository = outboxEventRepository;
+        this.reservationProperties = reservationProperties;
+        this.transactionTemplate = transactionTemplate;
         ObjectMapper om = objectMapper != null ? objectMapper.copy() : new ObjectMapper();
         om.registerModule(new com.fasterxml.jackson.datatype.jsr310.JavaTimeModule());
         this.objectMapper = om;
@@ -111,7 +119,7 @@ public class InventoryReservationService {
 
         this.unitPoolSkipLockedAllocator = unitPoolSkipLockedAllocator != null
                 ? unitPoolSkipLockedAllocator
-                : new UnitPoolSkipLockedAllocator(unitRepository, inventoryRepository);
+                : new UnitPoolSkipLockedAllocator(unitRepository, inventoryRepository, null, null, reservationProperties);
 
         this.allocatorSelector = allocatorSelector != null
                 ? allocatorSelector
@@ -126,8 +134,22 @@ public class InventoryReservationService {
             EventPublisher eventPublisher,
             OutboxEventRepository outboxEventRepository,
             ObjectMapper objectMapper,
+            MeterRegistry meterRegistry,
+            AllocatorSelector allocatorSelector,
+            UnitPoolSkipLockedAllocator unitPoolSkipLockedAllocator) {
+        this(unitRepository, reservationRepository, inventoryRepository, transactionRepository, eventPublisher, outboxEventRepository, objectMapper, meterRegistry, allocatorSelector, unitPoolSkipLockedAllocator, null, null);
+    }
+
+    public InventoryReservationService(
+            InventoryReservationUnitRepository unitRepository,
+            InventoryReservationRepository reservationRepository,
+            InventoryRepository inventoryRepository,
+            StockTransactionRepository transactionRepository,
+            EventPublisher eventPublisher,
+            OutboxEventRepository outboxEventRepository,
+            ObjectMapper objectMapper,
             MeterRegistry meterRegistry) {
-        this(unitRepository, reservationRepository, inventoryRepository, transactionRepository, eventPublisher, outboxEventRepository, objectMapper, meterRegistry, null, null);
+        this(unitRepository, reservationRepository, inventoryRepository, transactionRepository, eventPublisher, outboxEventRepository, objectMapper, meterRegistry, null, null, null, null);
     }
 
     public InventoryReservationService(
@@ -138,7 +160,7 @@ public class InventoryReservationService {
             EventPublisher eventPublisher,
             OutboxEventRepository outboxEventRepository,
             ObjectMapper objectMapper) {
-        this(unitRepository, reservationRepository, inventoryRepository, transactionRepository, eventPublisher, outboxEventRepository, objectMapper, null, null, null);
+        this(unitRepository, reservationRepository, inventoryRepository, transactionRepository, eventPublisher, outboxEventRepository, objectMapper, null, null, null, null, null);
     }
 
     public InventoryReservationService(
@@ -147,7 +169,7 @@ public class InventoryReservationService {
             InventoryRepository inventoryRepository,
             StockTransactionRepository transactionRepository,
             EventPublisher eventPublisher) {
-        this(unitRepository, reservationRepository, inventoryRepository, transactionRepository, eventPublisher, null, null, null, null, null);
+        this(unitRepository, reservationRepository, inventoryRepository, transactionRepository, eventPublisher, null, null, null, null, null, null, null);
     }
 
     private void recordCounter(String metricName, String... tags) {
@@ -272,8 +294,10 @@ public class InventoryReservationService {
             return true;
         }
 
-        List<InventoryReservationUnit> units = unitRepository.findByReservationId(reservationId);
-        String sku = !units.isEmpty() ? units.get(0).getSku() : (headerOpt.isPresent() ? headerOpt.get().getSku() : null);
+        String sku = headerOpt.map(InventoryReservation::getSku).orElseGet(() -> {
+            List<InventoryReservationUnit> units = unitRepository.findByReservationId(reservationId);
+            return !units.isEmpty() ? units.get(0).getSku() : null;
+        });
 
         if (sku == null) {
             recordCounter("inventory.reservation.claims", "status", "FAILED");
@@ -407,16 +431,45 @@ public class InventoryReservationService {
 
     @Scheduled(fixedRate = 30000)
     @SchedulerLock(name = "InventoryReservationService_topUpPools", lockAtLeastFor = "5s", lockAtMostFor = "2m")
-    @Transactional(isolation = Isolation.READ_COMMITTED)
     public void topUpPools() {
         if (!topupEnabled) {
             return;
         }
-        List<InventoryItem> items = inventoryRepository.findAll();
-        for (InventoryItem item : items) {
-            long available = unitRepository.countBySkuAndStatus(item.getSku(), InventoryReservationUnit.STATUS_AVAILABLE);
-            if (available < (DEFAULT_MAX_POOL_SIZE * 0.4)) {
-                replenishPoolFromMasterLedger(item.getSku(), DEFAULT_MAX_POOL_SIZE);
+
+        List<String> targetSkus = new ArrayList<>();
+        if (reservationProperties != null && reservationProperties.getHotSkus() != null) {
+            targetSkus.addAll(reservationProperties.getHotSkus());
+        }
+
+        List<InventoryReservation> active = reservationRepository.findByStatus(InventoryReservation.STATUS_PENDING_PAYMENT);
+        for (InventoryReservation res : active) {
+            if (!targetSkus.contains(res.getSku())) {
+                targetSkus.add(res.getSku());
+            }
+        }
+
+        int poolSize = reservationProperties != null ? reservationProperties.getPoolSize() : 500;
+        int hotPoolSize = reservationProperties != null ? reservationProperties.getHotPoolSize() : 1000;
+
+        for (String sku : targetSkus) {
+            try {
+                if (transactionTemplate != null) {
+                    transactionTemplate.executeWithoutResult(status -> {
+                        long available = unitRepository.countBySkuAndStatus(sku, InventoryReservationUnit.STATUS_AVAILABLE);
+                        int target = (reservationProperties != null && reservationProperties.getHotSkus() != null && reservationProperties.getHotSkus().contains(sku)) ? hotPoolSize : poolSize;
+                        if (available < (target * 0.4)) {
+                            replenishPoolFromMasterLedger(sku, target);
+                        }
+                    });
+                } else {
+                    long available = unitRepository.countBySkuAndStatus(sku, InventoryReservationUnit.STATUS_AVAILABLE);
+                    int target = (reservationProperties != null && reservationProperties.getHotSkus() != null && reservationProperties.getHotSkus().contains(sku)) ? hotPoolSize : poolSize;
+                    if (available < (target * 0.4)) {
+                        replenishPoolFromMasterLedger(sku, target);
+                    }
+                }
+            } catch (Exception e) {
+                log.debug("Top-up skipped for SKU {}: {}", sku, e.getMessage());
             }
         }
     }

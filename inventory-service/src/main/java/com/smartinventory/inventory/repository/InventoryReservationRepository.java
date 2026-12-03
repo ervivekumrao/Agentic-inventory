@@ -26,6 +26,11 @@ import java.util.List;
 @Repository
 public interface InventoryReservationRepository extends JpaRepository<InventoryReservation, String> {
     List<InventoryReservation> findByStatusAndExpiresAtBefore(String status, Instant threshold);
+    List<InventoryReservation> findTop500ByStatusAndExpiresAtBefore(String status, Instant threshold);
     List<InventoryReservation> findByStatus(String status);
     long countBySkuAndStatus(String sku, String status);
+
+    @org.springframework.data.jpa.repository.Modifying(clearAutomatically = true, flushAutomatically = true)
+    @org.springframework.data.jpa.repository.Query("UPDATE InventoryReservation r SET r.status = :newStatus WHERE r.reservationId = :id AND r.status = :expectedStatus")
+    int updateStatusAtomic(@org.springframework.data.repository.query.Param("id") String id, @org.springframework.data.repository.query.Param("newStatus") String newStatus, @org.springframework.data.repository.query.Param("expectedStatus") String expectedStatus);
 }

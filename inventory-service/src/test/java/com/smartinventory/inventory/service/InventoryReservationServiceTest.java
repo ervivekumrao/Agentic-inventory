@@ -78,7 +78,7 @@ class InventoryReservationServiceTest {
     @Test
     void reserveStock_shouldSucceed_whenAvailableUnitsExist() {
         when(reservationRepository.findById("RES-123")).thenReturn(Optional.empty());
-        when(unitRepository.fetchAvailableUnitsForUpdate("SKU-TEST", 2)).thenReturn(List.of(unit1, unit2));
+        when(unitRepository.findBySkuAndStatus("SKU-TEST", InventoryReservationUnit.STATUS_AVAILABLE)).thenReturn(List.of(unit1, unit2));
 
         var result = reservationService.reserveStock("SKU-TEST", 2, "RES-123", 10);
 
@@ -104,13 +104,13 @@ class InventoryReservationServiceTest {
         assertNotNull(result);
         assertEquals(1, result.quantityReserved());
         assertEquals("RES-EXISTING", result.reservationId());
-        verify(unitRepository, never()).fetchAvailableUnitsForUpdate(anyString(), anyInt());
+        verify(unitRepository, never()).findBySkuAndStatus(anyString(), anyString());
     }
 
     @Test
     void reserveStock_shouldThrowException_whenInsufficientUnits() {
         when(reservationRepository.findById("RES-EMPTY")).thenReturn(Optional.empty());
-        when(unitRepository.fetchAvailableUnitsForUpdate("SKU-TEST", 5)).thenReturn(List.of());
+        when(unitRepository.findBySkuAndStatus("SKU-TEST", InventoryReservationUnit.STATUS_AVAILABLE)).thenReturn(List.of());
         when(inventoryRepository.findBySku("SKU-TEST")).thenReturn(Optional.of(new InventoryItem("SKU-TEST", 0, 5, "Warehouse-A")));
 
         assertThrows(IllegalArgumentException.class, () ->
