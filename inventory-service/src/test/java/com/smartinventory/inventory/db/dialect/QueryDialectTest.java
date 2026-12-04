@@ -41,8 +41,10 @@ class QueryDialectTest {
     void testPostgresDialect() {
         QueryDialect dialect = factory.getDialect(DatabaseType.POSTGRESQL);
         assertEquals(DatabaseType.POSTGRESQL, dialect.getDatabaseType());
-        assertTrue(dialect.getPaginationClause(10, 0).contains("LIMIT 10 OFFSET 0"));
-        assertTrue(dialect.getTopStockItemsQuery(5).toUpperCase().contains("5"));
+        assertEquals(" LIMIT ? OFFSET ?", dialect.getPaginationClause(10, 0));
+        assertArrayEquals(new Object[]{10, 0}, dialect.getPaginationParameters(10, 0));
+        assertTrue(dialect.getTopStockItemsQuery(5).toLowerCase().contains("limit ?"));
+        assertArrayEquals(new Object[]{5}, dialect.getTopStockItemsParameters(5));
         assertTrue(dialect.getReservationLockQuery("SKU-001", 5).contains("LIMIT ? FOR UPDATE SKIP LOCKED"));
         assertNotNull(dialect.getInventorySummaryQuery());
     }
@@ -51,8 +53,10 @@ class QueryDialectTest {
     void testMySqlDialect() {
         QueryDialect dialect = factory.getDialect(DatabaseType.MYSQL);
         assertEquals(DatabaseType.MYSQL, dialect.getDatabaseType());
-        assertTrue(dialect.getPaginationClause(10, 5).contains("LIMIT 10 OFFSET 5"));
-        assertTrue(dialect.getTopStockItemsQuery(5).toUpperCase().contains("5"));
+        assertEquals(" LIMIT ? OFFSET ?", dialect.getPaginationClause(10, 5));
+        assertArrayEquals(new Object[]{10, 5}, dialect.getPaginationParameters(10, 5));
+        assertTrue(dialect.getTopStockItemsQuery(5).toLowerCase().contains("limit ?"));
+        assertArrayEquals(new Object[]{5}, dialect.getTopStockItemsParameters(5));
         assertTrue(dialect.getReservationLockQuery("SKU-001", 5).contains("LIMIT ? FOR UPDATE SKIP LOCKED"));
     }
 
@@ -60,8 +64,10 @@ class QueryDialectTest {
     void testOracleDialect() {
         QueryDialect dialect = factory.getDialect(DatabaseType.ORACLE);
         assertEquals(DatabaseType.ORACLE, dialect.getDatabaseType());
-        assertTrue(dialect.getPaginationClause(10, 5).contains("FETCH NEXT 10 ROWS ONLY"));
-        assertTrue(dialect.getTopStockItemsQuery(5).contains("FETCH FIRST 5 ROWS ONLY"));
+        assertEquals(" OFFSET ? ROWS FETCH NEXT ? ROWS ONLY", dialect.getPaginationClause(10, 5));
+        assertArrayEquals(new Object[]{5, 10}, dialect.getPaginationParameters(10, 5));
+        assertTrue(dialect.getTopStockItemsQuery(5).contains("FETCH FIRST ? ROWS ONLY"));
+        assertArrayEquals(new Object[]{5}, dialect.getTopStockItemsParameters(5));
         assertTrue(dialect.getReservationLockQuery("SKU-001", 5).contains("FETCH FIRST ? ROWS ONLY) FOR UPDATE SKIP LOCKED"));
     }
 
@@ -69,8 +75,10 @@ class QueryDialectTest {
     void testSqlServerDialect() {
         QueryDialect dialect = factory.getDialect(DatabaseType.MSSQL);
         assertEquals(DatabaseType.MSSQL, dialect.getDatabaseType());
-        assertTrue(dialect.getPaginationClause(10, 5).contains("FETCH NEXT 10 ROWS ONLY"));
-        assertTrue(dialect.getTopStockItemsQuery(5).contains("SELECT TOP (5)"));
+        assertEquals(" OFFSET ? ROWS FETCH NEXT ? ROWS ONLY", dialect.getPaginationClause(10, 5));
+        assertArrayEquals(new Object[]{5, 10}, dialect.getPaginationParameters(10, 5));
+        assertTrue(dialect.getTopStockItemsQuery(5).contains("SELECT TOP (?)"));
+        assertArrayEquals(new Object[]{5}, dialect.getTopStockItemsParameters(5));
         assertTrue(dialect.getReservationLockQuery("SKU-001", 5).contains("WITH (UPDLOCK, READPAST, ROWLOCK)"));
         assertTrue(dialect.getReservationLockQuery("SKU-001", 5).contains("SELECT TOP (?)"));
     }
@@ -79,8 +87,10 @@ class QueryDialectTest {
     void testDb2Dialect() {
         QueryDialect dialect = factory.getDialect(DatabaseType.DB2);
         assertEquals(DatabaseType.DB2, dialect.getDatabaseType());
-        assertTrue(dialect.getPaginationClause(10, 5).contains("FETCH FIRST 10 ROWS ONLY"));
-        assertTrue(dialect.getTopStockItemsQuery(5).contains("FETCH FIRST 5 ROWS ONLY"));
+        assertEquals(" OFFSET ? ROWS FETCH FIRST ? ROWS ONLY", dialect.getPaginationClause(10, 5));
+        assertArrayEquals(new Object[]{5, 10}, dialect.getPaginationParameters(10, 5));
+        assertTrue(dialect.getTopStockItemsQuery(5).contains("FETCH FIRST ? ROWS ONLY"));
+        assertArrayEquals(new Object[]{5}, dialect.getTopStockItemsParameters(5));
         assertTrue(dialect.getReservationLockQuery("SKU-001", 5).contains("FETCH FIRST ? ROWS ONLY FOR UPDATE WITH RS USE AND KEEP UPDATE LOCKS SKIP LOCKED DATA"));
     }
 

@@ -44,15 +44,25 @@ public class SqlServerQueryDialect extends AbstractQueryDialect {
 
     @Override
     public String getPaginationClause(int limit, int offset) {
-        int safeLimit = SqlSanitizer.validateLimit(limit);
-        int safeOffset = SqlSanitizer.validateOffset(offset);
-        return String.format(" OFFSET %d ROWS FETCH NEXT %d ROWS ONLY", safeOffset, safeLimit);
+        SqlSanitizer.validateLimit(limit);
+        SqlSanitizer.validateOffset(offset);
+        return " OFFSET ? ROWS FETCH NEXT ? ROWS ONLY";
+    }
+
+    @Override
+    public Object[] getPaginationParameters(int limit, int offset) {
+        return new Object[] { SqlSanitizer.validateOffset(offset), SqlSanitizer.validateLimit(limit) };
     }
 
     @Override
     public String getTopStockItemsQuery(int limit) {
-        int safeLimit = SqlSanitizer.validateLimit(limit);
-        return "SELECT TOP (" + safeLimit + ") sku, quantity, warehouse_location FROM inventory_items ORDER BY quantity DESC";
+        SqlSanitizer.validateLimit(limit);
+        return "SELECT TOP (?) sku, quantity, warehouse_location FROM inventory_items ORDER BY quantity DESC";
+    }
+
+    @Override
+    public Object[] getTopStockItemsParameters(int limit) {
+        return new Object[] { SqlSanitizer.validateLimit(limit) };
     }
 
     @Override

@@ -47,7 +47,8 @@ COPY --from=builder /app/app.jar /app/app.jar
 COPY --from=builder /app/cds/app.jsa /app/cds/app.jsa
 COPY --from=builder /app/entrypoint.sh /app/entrypoint.sh
 
-RUN chmod +x /app/entrypoint.sh && \
+RUN mkdir -p /app/drivers && \
+    chmod +x /app/entrypoint.sh && \
     chown -R root:root /app && \
     chmod -R 555 /app && \
     chmod 444 /app/cds/app.jsa

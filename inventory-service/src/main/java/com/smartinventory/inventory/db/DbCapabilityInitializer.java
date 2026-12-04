@@ -19,7 +19,10 @@ package com.smartinventory.inventory.db;
 import com.smartinventory.inventory.config.ReservationProperties;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -29,27 +32,45 @@ public class DbCapabilityInitializer implements CommandLineRunner {
 
     private final DbCapabilityProbe capabilityProbe;
     private final ReservationProperties reservationProperties;
+    private final Environment environment;
 
-    public DbCapabilityInitializer(DbCapabilityProbe capabilityProbe, ReservationProperties reservationProperties) {
+    @Autowired
+    public DbCapabilityInitializer(
+            DbCapabilityProbe capabilityProbe,
+            ReservationProperties reservationProperties,
+            @Autowired(required = false) Environment environment) {
         this.capabilityProbe = capabilityProbe;
         this.reservationProperties = reservationProperties;
+        this.environment = environment;
+    }
+
+    public DbCapabilityInitializer(DbCapabilityProbe capabilityProbe, ReservationProperties reservationProperties) {
+        this(capabilityProbe, reservationProperties, null);
     }
 
     @Override
     public void run(String... args) {
         DbCapabilities capabilities = capabilityProbe.probeCapabilities();
+
+        if (environment != null && environment.acceptsProfiles(Profiles.of("prod"))
+                && capabilities.maturity() == DbCapabilities.DbMaturity.TEST_ONLY) {
+            throw new IllegalStateException("Refusing to start in 'prod' profile on test-only database ("
+                    + capabilities.product() + " " + capabilities.majorVersion() + "." + capabilities.minorVersion()
+                    + "). Configure a supported production database: " + DbCapabilityProbe.SUPPORTED_ENGINES_SUMMARY + ".");
+        }
+
         String effectiveStrategy = reservationProperties.resolveEffectiveStrategy(capabilities);
 
-        log.info("Detected database product: {}, version: {}.{}, capabilities: skip-locked={}, syntax={}, maturity={}. Effective reservation strategy: {}",
+        log.info("Detected database product: {}, version: {}.{}, dialect: {}, capabilities: skip-locked={}, syntax={}, maturity={}, probe={}. Effective reservation strategy: {}",
                 capabilities.product(), capabilities.majorVersion(), capabilities.minorVersion(),
-                capabilities.supportsSkipLocked(), capabilities.skipLockedSyntax(), capabilities.maturity(), effectiveStrategy);
+                capabilities.dialectType(), capabilities.supportsSkipLocked(), capabilities.skipLockedSyntax(),
+                capabilities.maturity(), capabilities.probeResult(), effectiveStrategy);
 
         if (capabilities.maturity() == DbCapabilities.DbMaturity.EXPERIMENTAL) {
             log.warn("Database engine {} is in EXPERIMENTAL support tier.", capabilities.product());
-        }
-
-        if (capabilities.maturity() == DbCapabilities.DbMaturity.BASIC || "COUNTER".equals(effectiveStrategy)) {
-            log.warn("Basic reservation mode: correct, but not intended for flash-sale traffic");
+        } else if (capabilities.maturity() == DbCapabilities.DbMaturity.TEST_ONLY) {
+            log.warn("Running on test-only embedded database {} {}.{}; not supported for production deployments.",
+                    capabilities.product(), capabilities.majorVersion(), capabilities.minorVersion());
         }
     }
 }

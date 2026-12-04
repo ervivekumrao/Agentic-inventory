@@ -24,6 +24,11 @@ ARCHIVE_FILE="/app/cds/app.jsa"
 
 JVM_FLAGS=("-XX:MaxRAMPercentage=75.0" "-XX:InitialRAMPercentage=50.0")
 
+if compgen -G "/app/drivers/*.jar" > /dev/null; then
+  echo "[Entrypoint] External JDBC drivers detected in /app/drivers; launching via PropertiesLauncher"
+  exec java "${JVM_FLAGS[@]}" -Dloader.path=/app/drivers -cp /app/app.jar org.springframework.boot.loader.launch.PropertiesLauncher "$@"
+fi
+
 if [ "${MODE}" == "baked" ] && [ -f "${ARCHIVE_FILE}" ]; then
   echo "[Entrypoint] Booting with baked AppCDS archive: ${ARCHIVE_FILE}"
   JVM_FLAGS+=("-XX:SharedArchiveFile=${ARCHIVE_FILE}" "-Xshare:auto")

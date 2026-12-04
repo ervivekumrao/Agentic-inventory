@@ -31,6 +31,7 @@ import java.util.Map;
 /**
  * Facade component implementing {@link QueryDialect} and delegating query generation
  * to polymorphic database dialects via {@link QueryDialectFactory}.
+ * Automatically resolves dialect from {@link DbCapabilityProbe} when {@code inventory.database.type=AUTO}.
  */
 @Service
 @Primary
@@ -38,29 +39,50 @@ public class DatabaseQueryGenerator implements QueryDialect {
 
     private static final Logger log = LoggerFactory.getLogger(DatabaseQueryGenerator.class);
 
-    private final DatabaseType databaseType;
+    private final DatabaseType explicitDatabaseType;
     private final QueryDialectFactory dialectFactory;
+    private final DbCapabilityProbe capabilityProbe;
 
     @Autowired
     public DatabaseQueryGenerator(
-            @Value("${inventory.database.type:POSTGRESQL}") String dbTypeStr,
-            QueryDialectFactory dialectFactory) {
-        this.databaseType = DatabaseType.fromString(dbTypeStr);
-        this.dialectFactory = dialectFactory;
-        log.info("Initialized DatabaseQueryGenerator for DB type: {} delegating to QueryDialectFactory", this.databaseType);
+            @Value("${inventory.database.type:AUTO}") String dbTypeStr,
+            QueryDialectFactory dialectFactory,
+            @Autowired(required = false) DbCapabilityProbe capabilityProbe) {
+        this.dialectFactory = dialectFactory != null ? dialectFactory : new QueryDialectFactory();
+        this.capabilityProbe = capabilityProbe;
+        if (dbTypeStr == null || dbTypeStr.isBlank() || "AUTO".equalsIgnoreCase(dbTypeStr.trim())) {
+            this.explicitDatabaseType = null;
+            log.info("Initialized DatabaseQueryGenerator in AUTO dialect detection mode via DbCapabilityProbe");
+        } else {
+            this.explicitDatabaseType = DatabaseType.fromString(dbTypeStr);
+            log.info("Initialized DatabaseQueryGenerator for explicit DB type: {} delegating to QueryDialectFactory", this.explicitDatabaseType);
+        }
+    }
+
+    public DatabaseQueryGenerator(String dbTypeStr, QueryDialectFactory dialectFactory) {
+        this(dbTypeStr, dialectFactory, null);
     }
 
     public DatabaseQueryGenerator(String dbTypeStr) {
-        this(dbTypeStr, new QueryDialectFactory());
+        this(dbTypeStr, new QueryDialectFactory(), null);
     }
 
     private QueryDialect activeDialect() {
-        return dialectFactory.getDialect(databaseType);
+        return dialectFactory.getDialect(getDatabaseType());
     }
 
     @Override
     public DatabaseType getDatabaseType() {
-        return databaseType;
+        if (explicitDatabaseType != null) {
+            return explicitDatabaseType;
+        }
+        if (capabilityProbe != null) {
+            DbCapabilities caps = capabilityProbe.probeMetadata();
+            if (caps != null && caps.dialectType() != null) {
+                return caps.dialectType();
+            }
+        }
+        return DatabaseType.POSTGRESQL;
     }
 
     @Override
@@ -69,8 +91,18 @@ public class DatabaseQueryGenerator implements QueryDialect {
     }
 
     @Override
+    public Object[] getPaginationParameters(int limit, int offset) {
+        return activeDialect().getPaginationParameters(limit, offset);
+    }
+
+    @Override
     public String getTopStockItemsQuery(int limit) {
         return activeDialect().getTopStockItemsQuery(limit);
+    }
+
+    @Override
+    public Object[] getTopStockItemsParameters(int limit) {
+        return activeDialect().getTopStockItemsParameters(limit);
     }
 
     @Override

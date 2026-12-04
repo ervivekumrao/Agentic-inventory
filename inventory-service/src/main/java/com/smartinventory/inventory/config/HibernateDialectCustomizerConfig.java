@@ -37,11 +37,22 @@ public class HibernateDialectCustomizerConfig {
         return (Map<String, Object> hibernateProperties) -> {
             Object explicitDialect = hibernateProperties.get("hibernate.dialect");
             if (explicitDialect == null || explicitDialect.toString().isBlank()) {
-                DbCapabilities caps = capabilityProbe.probeCapabilities();
+                DbCapabilities caps = capabilityProbe.probeMetadata();
+                if (caps == null) {
+                    caps = capabilityProbe.probeCapabilities();
+                }
                 DatabaseType dbType = caps.dialectType();
-                String derivedDialect = dbType.getHibernateDialect();
+                String product = caps.product() != null ? caps.product().toLowerCase() : "";
+                String derivedDialect;
+                if (product.contains("h2")) {
+                    derivedDialect = "org.hibernate.dialect.H2Dialect";
+                } else if (product.contains("mariadb")) {
+                    derivedDialect = "org.hibernate.dialect.MariaDBDialect";
+                } else {
+                    derivedDialect = dbType.getHibernateDialect();
+                }
                 hibernateProperties.put("hibernate.dialect", derivedDialect);
-                log.info("Derived Hibernate dialect [{}] from probed database type [{}]", derivedDialect, dbType);
+                log.info("Derived Hibernate dialect [{}] from probed database product [{}], type [{}]", derivedDialect, caps.product(), dbType);
             } else {
                 log.info("Using explicitly configured Hibernate dialect [{}]", explicitDialect);
             }

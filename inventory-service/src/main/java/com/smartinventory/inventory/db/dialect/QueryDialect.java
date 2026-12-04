@@ -32,14 +32,28 @@ public interface QueryDialect {
     DatabaseType getDatabaseType();
 
     /**
-     * Generates DB-specific pagination SQL clause.
+     * Generates DB-specific parameterised pagination SQL clause (using JDBC {@code ?} placeholders).
      */
     String getPaginationClause(int limit, int offset);
 
     /**
-     * Generates DB-specific query to retrieve top N inventory items sorted by quantity descending.
+     * Returns the ordered JDBC bind parameters matching {@link #getPaginationClause(int, int)}.
+     */
+    default Object[] getPaginationParameters(int limit, int offset) {
+        return new Object[] { limit, offset };
+    }
+
+    /**
+     * Generates DB-specific parameterised query to retrieve top N inventory items sorted by quantity descending.
      */
     String getTopStockItemsQuery(int limit);
+
+    /**
+     * Returns the ordered JDBC bind parameters matching {@link #getTopStockItemsQuery(int)}.
+     */
+    default Object[] getTopStockItemsParameters(int limit) {
+        return new Object[] { limit };
+    }
 
     /**
      * Generates DB-specific inventory valuation summary query.

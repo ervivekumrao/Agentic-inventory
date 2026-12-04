@@ -32,15 +32,18 @@ class DatabaseQueryGeneratorTest {
     void testDefaultDatabaseIsPostgres() {
         DatabaseQueryGenerator generator = new DatabaseQueryGenerator("");
         assertEquals(DatabaseType.POSTGRESQL, generator.getDatabaseType());
-        assertTrue(generator.getPaginationClause(10, 0).contains("LIMIT 10 OFFSET 0"));
+        assertEquals(" LIMIT ? OFFSET ?", generator.getPaginationClause(10, 0));
+        assertArrayEquals(new Object[]{10, 0}, generator.getPaginationParameters(10, 0));
     }
 
     @Test
     void testPostgreSQLQueryGeneration() {
         DatabaseQueryGenerator generator = new DatabaseQueryGenerator("POSTGRESQL");
         assertEquals(DatabaseType.POSTGRESQL, generator.getDatabaseType());
-        assertEquals(" LIMIT 10 OFFSET 5", generator.getPaginationClause(10, 5));
-        assertTrue(generator.getTopStockItemsQuery(5).toUpperCase().contains("5"));
+        assertEquals(" LIMIT ? OFFSET ?", generator.getPaginationClause(10, 5));
+        assertArrayEquals(new Object[]{10, 5}, generator.getPaginationParameters(10, 5));
+        assertTrue(generator.getTopStockItemsQuery(5).toLowerCase().contains("limit ?"));
+        assertArrayEquals(new Object[]{5}, generator.getTopStockItemsParameters(5));
         assertNotNull(generator.getInventorySummaryQuery());
     }
 
@@ -48,32 +51,36 @@ class DatabaseQueryGeneratorTest {
     void testMySQLQueryGeneration() {
         DatabaseQueryGenerator generator = new DatabaseQueryGenerator("mysql");
         assertEquals(DatabaseType.MYSQL, generator.getDatabaseType());
-        assertEquals(" LIMIT 10 OFFSET 5", generator.getPaginationClause(10, 5));
-        assertTrue(generator.getTopStockItemsQuery(5).toUpperCase().contains("5"));
+        assertEquals(" LIMIT ? OFFSET ?", generator.getPaginationClause(10, 5));
+        assertArrayEquals(new Object[]{10, 5}, generator.getPaginationParameters(10, 5));
+        assertTrue(generator.getTopStockItemsQuery(5).toLowerCase().contains("limit ?"));
     }
 
     @Test
     void testOracleQueryGeneration() {
         DatabaseQueryGenerator generator = new DatabaseQueryGenerator("ORACLE");
         assertEquals(DatabaseType.ORACLE, generator.getDatabaseType());
-        assertEquals(" OFFSET 5 ROWS FETCH NEXT 10 ROWS ONLY", generator.getPaginationClause(10, 5));
-        assertTrue(generator.getTopStockItemsQuery(5).contains("FETCH FIRST 5 ROWS ONLY"));
+        assertEquals(" OFFSET ? ROWS FETCH NEXT ? ROWS ONLY", generator.getPaginationClause(10, 5));
+        assertArrayEquals(new Object[]{5, 10}, generator.getPaginationParameters(10, 5));
+        assertTrue(generator.getTopStockItemsQuery(5).contains("FETCH FIRST ? ROWS ONLY"));
     }
 
     @Test
     void testMssqlQueryGeneration() {
         DatabaseQueryGenerator generator = new DatabaseQueryGenerator("MSSQL");
         assertEquals(DatabaseType.MSSQL, generator.getDatabaseType());
-        assertEquals(" OFFSET 5 ROWS FETCH NEXT 10 ROWS ONLY", generator.getPaginationClause(10, 5));
-        assertTrue(generator.getTopStockItemsQuery(5).contains("SELECT TOP (5)"));
+        assertEquals(" OFFSET ? ROWS FETCH NEXT ? ROWS ONLY", generator.getPaginationClause(10, 5));
+        assertArrayEquals(new Object[]{5, 10}, generator.getPaginationParameters(10, 5));
+        assertTrue(generator.getTopStockItemsQuery(5).contains("SELECT TOP (?)"));
     }
 
     @Test
     void testDb2QueryGeneration() {
         DatabaseQueryGenerator generator = new DatabaseQueryGenerator("DB2");
         assertEquals(DatabaseType.DB2, generator.getDatabaseType());
-        assertEquals(" OFFSET 5 ROWS FETCH FIRST 10 ROWS ONLY", generator.getPaginationClause(10, 5));
-        assertTrue(generator.getTopStockItemsQuery(5).contains("FETCH FIRST 5 ROWS ONLY"));
+        assertEquals(" OFFSET ? ROWS FETCH FIRST ? ROWS ONLY", generator.getPaginationClause(10, 5));
+        assertArrayEquals(new Object[]{5, 10}, generator.getPaginationParameters(10, 5));
+        assertTrue(generator.getTopStockItemsQuery(5).contains("FETCH FIRST ? ROWS ONLY"));
     }
 
     @Test
@@ -105,5 +112,18 @@ class DatabaseQueryGeneratorTest {
 
         int updated = generator.executeCustomUpdate("UPDATE test SET col = ?", "val");
         assertEquals(1, updated);
+    }
+
+    @Test
+    void testAutoModeResolvesDialectFromCapabilityProbe() {
+        DbCapabilityProbe probe = mock(DbCapabilityProbe.class);
+        when(probe.probeMetadata()).thenReturn(new DbCapabilities(
+                "MySQL", DatabaseType.MYSQL, 8, 4, true,
+                DbCapabilities.SkipLockedSyntax.FOR_UPDATE_SKIP_LOCKED,
+                DbCapabilities.DbMaturity.CERTIFIED));
+
+        DatabaseQueryGenerator generator = new DatabaseQueryGenerator("AUTO", new QueryDialectFactory(), probe);
+        assertEquals(DatabaseType.MYSQL, generator.getDatabaseType());
+        assertTrue(generator.getBulkUpsertItemSql().contains("ON DUPLICATE KEY UPDATE"));
     }
 }

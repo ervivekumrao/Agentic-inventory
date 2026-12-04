@@ -13,6 +13,8 @@
 # limitations under the License.
 
 spring:
+  lifecycle:
+    timeout-per-shutdown-phase: 30s
   autoconfigure:
     exclude:
       - net.devh.boot.grpc.server.autoconfigure.GrpcServerSecurityAutoConfiguration
@@ -63,16 +65,44 @@ catalog:
 
 server:
   port: ${SERVER_PORT:8081}
+  shutdown: graceful
 
 inventory:
   database:
-    type: ${INVENTORY_DB_TYPE:POSTGRESQL}
+    type: ${INVENTORY_DB_TYPE:AUTO}
+  flash-sale:
+    gate:
+      enabled: ${FLASH_SALE_GATE_ENABLED:false}
 
 management:
+  tracing:
+    sampling:
+      probability: ${OTEL_TRACING_SAMPLING_PROBABILITY:1.0}
+  otlp:
+    tracing:
+      endpoint: ${OTEL_EXPORTER_OTLP_ENDPOINT:http://localhost:4318/v1/traces}
+  prometheus:
+    scrape-token: ${METRICS_SCRAPE_TOKEN:}
+  info:
+    defaults:
+      enabled: false
+    env:
+      enabled: false
+    java:
+      enabled: false
+    os:
+      enabled: false
+    git:
+      enabled: false
+    build:
+      enabled: false
   endpoint:
     health:
       probes:
         enabled: true
+      group:
+        readiness:
+          include: readinessState,db,capabilityProbe
       show-details: never
   health:
     livenessstate:
@@ -94,9 +124,9 @@ management:
       exposure:
         include: health,info,prometheus,loggers
       cors:
-        allowed-origins: "*"
-        allowed-methods: "*"
-        allowed-headers: "*"
+        allowed-origins: ${ALLOWED_ORIGINS:http://localhost:5173,http://localhost:8081}
+        allowed-methods: GET,POST,OPTIONS
+        allowed-headers: Authorization,Content-Type,X-XSRF-TOKEN,X-Correlation-ID
   metrics:
     distribution:
       percentiles-histogram:
@@ -104,7 +134,7 @@ management:
 
 logging:
   pattern:
-    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] [%X{correlationId}] %-5level %logger{36} - %msg%n"
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] [%X{correlationId},%X{traceId},%X{spanId}] %-5level %logger{36} - %msg%n"
   level:
     root: INFO
     com.smartinventory.inventory: INFO
@@ -113,6 +143,7 @@ app:
   jwt:
     secret: ${APP_JWT_SECRET:}
   security:
+    cookie-secure: ${APP_SECURITY_COOKIE_SECURE:auto}
     default-admin-password: ${APP_SECURITY_DEFAULT_ADMIN_PASSWORD:admin123}
     default-manager-password: ${APP_SECURITY_DEFAULT_MANAGER_PASSWORD:manager123}
     default-operator-password: ${APP_SECURITY_DEFAULT_OPERATOR_PASSWORD:operator123}

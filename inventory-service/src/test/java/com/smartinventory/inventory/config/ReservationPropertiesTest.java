@@ -16,6 +16,7 @@
 
 package com.smartinventory.inventory.config;
 
+import com.smartinventory.inventory.db.DatabaseType;
 import com.smartinventory.inventory.db.DbCapabilities;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -37,15 +38,16 @@ class ReservationPropertiesTest {
     }
 
     @Test
-    @DisplayName("AUTO strategy selects COUNTER when database lacks skip-locked support")
-    void testAutoStrategySelectsCounter() {
+    @DisplayName("AUTO strategy fails fast with upgrade guidance when database lacks skip-locked support")
+    void testAutoStrategyFailsIfUnsupported() {
         ReservationProperties props = new ReservationProperties();
         props.setStrategy("AUTO");
 
-        DbCapabilities mysql57 = new DbCapabilities("MySQL", 5, 7, false, DbCapabilities.SkipLockedSyntax.NONE, DbCapabilities.DbMaturity.BASIC);
-        String effective = props.resolveEffectiveStrategy(mysql57);
+        DbCapabilities mysql57 = new DbCapabilities("MySQL", DatabaseType.MYSQL, 5, 7, false, DbCapabilities.SkipLockedSyntax.NONE, DbCapabilities.DbMaturity.UNSUPPORTED, "unsupported");
+        IllegalStateException ex = assertThrows(IllegalStateException.class, () -> props.resolveEffectiveStrategy(mysql57));
 
-        assertEquals("COUNTER", effective);
+        assertTrue(ex.getMessage().contains("does not support strict SKIP LOCKED reservations"));
+        assertTrue(ex.getMessage().contains("Upgrade to a supported database version"));
     }
 
     @Test
@@ -54,21 +56,22 @@ class ReservationPropertiesTest {
         ReservationProperties props = new ReservationProperties();
         props.setStrategy("UNIT_POOL_SKIP_LOCKED");
 
-        DbCapabilities mariadb105 = new DbCapabilities("MariaDB", 10, 5, false, DbCapabilities.SkipLockedSyntax.NONE, DbCapabilities.DbMaturity.BASIC);
+        DbCapabilities mariadb105 = new DbCapabilities("MariaDB", DatabaseType.MYSQL, 10, 5, false, DbCapabilities.SkipLockedSyntax.NONE, DbCapabilities.DbMaturity.UNSUPPORTED, "unsupported");
 
         IllegalStateException ex = assertThrows(IllegalStateException.class, () -> props.resolveEffectiveStrategy(mariadb105));
-        assertTrue(ex.getMessage().contains("Explicit reservation strategy 'UNIT_POOL_SKIP_LOCKED' requested, but detected database"));
+        assertTrue(ex.getMessage().contains("does not support strict SKIP LOCKED reservations"));
     }
 
     @Test
-    @DisplayName("Explicit COUNTER strategy succeeds on all database capabilities")
-    void testExplicitCounterStrategySucceeds() {
+    @DisplayName("COUNTER strategy is rejected under strict SKIP LOCKED policy (ADR 0027)")
+    void testCounterStrategyRejected() {
         ReservationProperties props = new ReservationProperties();
         props.setStrategy("COUNTER");
 
-        DbCapabilities h2 = new DbCapabilities("H2", 2, 0, false, DbCapabilities.SkipLockedSyntax.NONE, DbCapabilities.DbMaturity.BASIC);
-        String effective = props.resolveEffectiveStrategy(h2);
+        DbCapabilities postgres = new DbCapabilities("PostgreSQL", 16, 0, true, DbCapabilities.SkipLockedSyntax.FOR_UPDATE_SKIP_LOCKED, DbCapabilities.DbMaturity.CERTIFIED);
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () -> props.resolveEffectiveStrategy(postgres));
 
-        assertEquals("COUNTER", effective);
+        assertTrue(ex.getMessage().contains("Unsupported reservation strategy"));
+        assertTrue(ex.getMessage().contains("ADR 0027"));
     }
 }

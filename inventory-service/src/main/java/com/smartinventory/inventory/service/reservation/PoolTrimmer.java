@@ -56,8 +56,14 @@ public class PoolTrimmer {
             if (unitsToDelete.isEmpty()) {
                 break;
             }
-            unitRepository.deleteAllInBatch(unitsToDelete);
-            remainingSurplus -= unitsToDelete.size();
+            List<Long> ids = unitsToDelete.stream()
+                    .map(InventoryReservationUnit::getId)
+                    .toList();
+            int deleted = unitRepository.deleteAvailableByIds(ids);
+            if (deleted == 0) {
+                break;
+            }
+            remainingSurplus -= deleted;
         }
     }
 }

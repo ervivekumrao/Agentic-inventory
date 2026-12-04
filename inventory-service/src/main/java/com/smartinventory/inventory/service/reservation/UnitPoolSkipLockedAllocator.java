@@ -37,9 +37,12 @@ import com.smartinventory.inventory.config.ReservationProperties;
 
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.locks.ReentrantLock;
 
 @Component
@@ -47,6 +50,9 @@ public class UnitPoolSkipLockedAllocator implements ReservationAllocator {
 
     private static final Logger log = LoggerFactory.getLogger(UnitPoolSkipLockedAllocator.class);
     public static final String STRATEGY_NAME = "UNIT_POOL_SKIP_LOCKED";
+    private static final int MAX_LOCK_ATTEMPTS = 3;
+    private static final int BACKOFF_MIN_MS = 5;
+    private static final int BACKOFF_MAX_MS = 20;
 
     private final InventoryReservationUnitRepository unitRepository;
     private final InventoryRepository inventoryRepository;
@@ -96,11 +102,23 @@ public class UnitPoolSkipLockedAllocator implements ReservationAllocator {
     @Override
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public ReservationResult allocate(String sku, int quantity, String reservationId, Instant expiresAt, String reservedByUser) {
-        List<InventoryReservationUnit> lockedUnits = fetchAvailableUnits(sku, quantity);
+        List<InventoryReservationUnit> lockedUnits = new ArrayList<>(Math.max(quantity, 1));
+
+        for (int attempt = 1; attempt <= MAX_LOCK_ATTEMPTS; attempt++) {
+            List<InventoryReservationUnit> batch = fetchAvailableUnits(sku, quantity);
+            mergeUnique(lockedUnits, batch, quantity);
+            if (lockedUnits.size() >= quantity) {
+                break;
+            }
+            if (attempt < MAX_LOCK_ATTEMPTS) {
+                sleepJitteredBackoff();
+            }
+        }
 
         if (lockedUnits.size() < quantity) {
-            replenishPoolFromMasterLedger(sku, quantity);
-            lockedUnits = fetchAvailableUnits(sku, quantity);
+            replenishPoolFromMasterLedger(sku, quantity - lockedUnits.size());
+            List<InventoryReservationUnit> refillBatch = fetchAvailableUnits(sku, quantity);
+            mergeUnique(lockedUnits, refillBatch, quantity);
         }
 
         if (lockedUnits.size() < quantity) {
@@ -122,6 +140,51 @@ public class UnitPoolSkipLockedAllocator implements ReservationAllocator {
                 expiresAt,
                 "Stock successfully reserved with non-blocking SKIP LOCKED"
         );
+    }
+
+    private void mergeUnique(List<InventoryReservationUnit> target, List<InventoryReservationUnit> incoming, int maxNeeded) {
+        if (incoming == null || incoming.isEmpty() || target.size() >= maxNeeded) {
+            return;
+        }
+        Set<Long> seenIds = new HashSet<>();
+        for (InventoryReservationUnit existing : target) {
+            if (existing.getId() != null) {
+                seenIds.add(existing.getId());
+            }
+        }
+        for (InventoryReservationUnit candidate : incoming) {
+            if (candidate == null) {
+                continue;
+            }
+            if (candidate.getId() != null) {
+                if (seenIds.add(candidate.getId())) {
+                    target.add(candidate);
+                }
+            } else if (!containsByIdentity(target, candidate)) {
+                target.add(candidate);
+            }
+            if (target.size() >= maxNeeded) {
+                break;
+            }
+        }
+    }
+
+    private boolean containsByIdentity(List<InventoryReservationUnit> list, InventoryReservationUnit candidate) {
+        for (InventoryReservationUnit existing : list) {
+            if (existing == candidate) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    protected void sleepJitteredBackoff() {
+        long delayMs = ThreadLocalRandom.current().nextLong(BACKOFF_MIN_MS, BACKOFF_MAX_MS + 1L);
+        try {
+            Thread.sleep(delayMs);
+        } catch (InterruptedException ie) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     @Override

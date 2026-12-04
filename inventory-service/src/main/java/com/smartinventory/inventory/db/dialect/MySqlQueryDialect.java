@@ -51,9 +51,14 @@ public class MySqlQueryDialect extends AbstractQueryDialect {
 
     @Override
     public String getPaginationClause(int limit, int offset) {
-        int safeLimit = SqlSanitizer.validateLimit(limit);
-        int safeOffset = SqlSanitizer.validateOffset(offset);
-        return String.format(" LIMIT %d OFFSET %d", safeLimit, safeOffset);
+        SqlSanitizer.validateLimit(limit);
+        SqlSanitizer.validateOffset(offset);
+        return " LIMIT ? OFFSET ?";
+    }
+
+    @Override
+    public Object[] getPaginationParameters(int limit, int offset) {
+        return new Object[] { SqlSanitizer.validateLimit(limit), SqlSanitizer.validateOffset(offset) };
     }
 
     @Override
@@ -67,13 +72,16 @@ public class MySqlQueryDialect extends AbstractQueryDialect {
         StringPath warehouseLocation = Expressions.stringPath("warehouse_location");
         PathBuilder<Object> inventoryItems = new PathBuilder<>(Object.class, "inventory_items");
 
-        String sql = query.select(sku, quantity, warehouseLocation)
+        return query.select(sku, quantity, warehouseLocation)
                 .from(inventoryItems)
                 .orderBy(quantity.desc())
                 .limit(safeLimit)
                 .getSQL().getSQL();
+    }
 
-        return sql.replace("?", String.valueOf(safeLimit));
+    @Override
+    public Object[] getTopStockItemsParameters(int limit) {
+        return new Object[] { SqlSanitizer.validateLimit(limit) };
     }
 
     @Override

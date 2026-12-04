@@ -28,6 +28,7 @@ import java.util.List;
 public class ReservationProperties {
 
     private String strategy = "AUTO";
+    private String probe = "execute";
     private List<String> hotSkus = new ArrayList<>();
     private int poolSize = 500;
     private int hotPoolSize = 1000;
@@ -40,6 +41,25 @@ public class ReservationProperties {
 
     public void setStrategy(String strategy) {
         this.strategy = strategy;
+    }
+
+    public String getProbe() {
+        return probe;
+    }
+
+    public void setProbe(String probe) {
+        this.probe = probe;
+    }
+
+    public boolean isExecuteProbeEnabled() {
+        String mode = (probe != null && !probe.isBlank()) ? probe.trim().toLowerCase() : "execute";
+        if ("execute".equals(mode)) {
+            return true;
+        }
+        if ("metadata".equals(mode)) {
+            return false;
+        }
+        throw new IllegalArgumentException("Unknown inventory.reservation.probe mode: " + probe);
     }
 
     public List<String> getHotSkus() {
@@ -85,26 +105,23 @@ public class ReservationProperties {
     public String resolveEffectiveStrategy(DbCapabilities capabilities) {
         String configured = (strategy != null && !strategy.isBlank()) ? strategy.trim().toUpperCase() : "AUTO";
 
-        if ("AUTO".equals(configured)) {
-            if (capabilities != null && capabilities.supportsSkipLocked()) {
-                return "UNIT_POOL_SKIP_LOCKED";
-            }
-            return "COUNTER";
+        if (!"AUTO".equals(configured) && !"UNIT_POOL_SKIP_LOCKED".equals(configured)) {
+            throw new IllegalArgumentException(
+                    "Unsupported reservation strategy '" + strategy + "'. Only 'AUTO' and 'UNIT_POOL_SKIP_LOCKED' " +
+                    "are supported (strict SKIP LOCKED policy per ADR 0027; COUNTER fallback has been removed).");
         }
 
-        if ("UNIT_POOL_SKIP_LOCKED".equals(configured)) {
-            if (capabilities != null && !capabilities.supportsSkipLocked()) {
-                throw new IllegalStateException("Explicit reservation strategy 'UNIT_POOL_SKIP_LOCKED' requested, but detected database ("
-                        + capabilities.product() + " " + capabilities.majorVersion() + "." + capabilities.minorVersion()
-                        + ") does not support skip-locked queries.");
-            }
-            return "UNIT_POOL_SKIP_LOCKED";
+        if (capabilities != null && (!capabilities.supportsSkipLocked()
+                || capabilities.maturity() == DbCapabilities.DbMaturity.UNSUPPORTED
+                || "failed".equalsIgnoreCase(capabilities.probeResult())
+                || "unsupported".equalsIgnoreCase(capabilities.probeResult()))) {
+            throw new IllegalStateException(
+                    "Database (" + capabilities.product() + " " + capabilities.majorVersion() + "." + capabilities.minorVersion()
+                    + ", probe=" + capabilities.probeResult() + ") does not support strict SKIP LOCKED reservations. "
+                    + "Upgrade to a supported database version: "
+                    + com.smartinventory.inventory.db.DbCapabilityProbe.SUPPORTED_ENGINES_SUMMARY + ".");
         }
 
-        if ("COUNTER".equals(configured)) {
-            return "COUNTER";
-        }
-
-        throw new IllegalArgumentException("Unknown reservation strategy configured: " + strategy);
+        return "UNIT_POOL_SKIP_LOCKED";
     }
 }

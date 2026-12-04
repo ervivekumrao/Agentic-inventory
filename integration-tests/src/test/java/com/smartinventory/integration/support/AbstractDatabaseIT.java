@@ -65,50 +65,7 @@ public abstract class AbstractDatabaseIT {
 
         if (!"h2".equals(targetDb) && dockerAvailable) {
             try {
-                switch (targetDb) {
-                    case "mysql" -> {
-                        log.info("Starting Testcontainers MySQL 8.4 container...");
-                        container = new MySQLContainer<>("mysql:8.4")
-                                .withDatabaseName("integrationdb")
-                                .withUsername("testuser")
-                                .withPassword("testpass");
-                    }
-                    case "mariadb" -> {
-                        log.info("Starting Testcontainers MariaDB 11 container...");
-                        container = new MariaDBContainer<>("mariadb:11")
-                                .withDatabaseName("integrationdb")
-                                .withUsername("testuser")
-                                .withPassword("testpass");
-                    }
-                    case "sqlserver" -> {
-                        log.info("Starting Testcontainers SQL Server 2022 container...");
-                        container = new MSSQLServerContainer<>("mcr.microsoft.com/mssql/server:2022-latest")
-                                .acceptLicense()
-                                .withPassword("Password123!");
-                    }
-                    case "oracle" -> {
-                        log.info("Starting Testcontainers Oracle 23 Free container...");
-                        container = new OracleContainer("gvenzl/oracle-free:23-slim")
-                                .withDatabaseName("integrationdb")
-                                .withUsername("testuser")
-                                .withPassword("testpass");
-                    }
-                    case "db2" -> {
-                        log.info("Starting Testcontainers DB2 container...");
-                        container = new Db2Container("icr.io/db2_community/db2")
-                                .acceptLicense()
-                                .withDatabaseName("integrationdb")
-                                .withUsername("testuser")
-                                .withPassword("testpass");
-                    }
-                    default -> {
-                        log.info("Starting Testcontainers PostgreSQL 16 container...");
-                        container = new PostgreSQLContainer<>("postgres:16-alpine")
-                                .withDatabaseName("integrationdb")
-                                .withUsername("testuser")
-                                .withPassword("testpass");
-                    }
-                }
+                container = createContainer(targetDb);
                 container.start();
                 log.info("Testcontainers database [{}] started successfully. JDBC URL: {}", targetDb, container.getJdbcUrl());
             } catch (Exception e) {
@@ -120,6 +77,53 @@ public abstract class AbstractDatabaseIT {
             log.warn("Non-H2 database target '{}' requested via -PdbMatrix, but Docker is not available.", targetDb);
         }
         databaseContainer = container;
+    }
+
+    public static JdbcDatabaseContainer<?> createContainer(String db) {
+        return switch (db) {
+            case "mysql" -> {
+                log.info("Starting Testcontainers MySQL 8.4 container...");
+                yield new MySQLContainer<>("mysql:8.4")
+                        .withDatabaseName("integrationdb")
+                        .withUsername("testuser")
+                        .withPassword("testpass");
+            }
+            case "mariadb" -> {
+                log.info("Starting Testcontainers MariaDB 11 container...");
+                yield new MariaDBContainer<>("mariadb:11")
+                        .withDatabaseName("integrationdb")
+                        .withUsername("testuser")
+                        .withPassword("testpass");
+            }
+            case "sqlserver" -> {
+                log.info("Starting Testcontainers SQL Server 2022 container...");
+                yield new MSSQLServerContainer<>("mcr.microsoft.com/mssql/server:2022-latest")
+                        .acceptLicense()
+                        .withPassword("Password123!");
+            }
+            case "oracle" -> {
+                log.info("Starting Testcontainers Oracle 23 Free container...");
+                yield new OracleContainer("gvenzl/oracle-free:23-slim")
+                        .withDatabaseName("integrationdb")
+                        .withUsername("testuser")
+                        .withPassword("testpass");
+            }
+            case "db2" -> {
+                log.info("Starting Testcontainers DB2 container...");
+                yield new Db2Container("icr.io/db2_community/db2")
+                        .acceptLicense()
+                        .withDatabaseName("integrationdb")
+                        .withUsername("testuser")
+                        .withPassword("testpass");
+            }
+            default -> {
+                log.info("Starting Testcontainers PostgreSQL 16 container...");
+                yield new PostgreSQLContainer<>("postgres:16-alpine")
+                        .withDatabaseName("integrationdb")
+                        .withUsername("testuser")
+                        .withPassword("testpass");
+            }
+        };
     }
 
     @BeforeAll
@@ -135,7 +139,7 @@ public abstract class AbstractDatabaseIT {
         }
     }
 
-    private static boolean isDockerAvailable() {
+    public static boolean isDockerAvailable() {
         try {
             DockerClientFactory.instance().client();
             return true;
@@ -146,6 +150,16 @@ public abstract class AbstractDatabaseIT {
         }
     }
 
+    public static String mapDbTypeEnum(String db) {
+        return switch (db) {
+            case "mysql", "mariadb" -> "MYSQL";
+            case "sqlserver" -> "MSSQL";
+            case "oracle" -> "ORACLE";
+            case "db2" -> "DB2";
+            default -> "POSTGRESQL";
+        };
+    }
+
     @DynamicPropertySource
     static void configureDatabaseProperties(DynamicPropertyRegistry registry) {
         if (databaseContainer != null && databaseContainer.isRunning()) {
@@ -153,15 +167,8 @@ public abstract class AbstractDatabaseIT {
             registry.add("spring.datasource.username", databaseContainer::getUsername);
             registry.add("spring.datasource.password", databaseContainer::getPassword);
             registry.add("spring.datasource.driver-class-name", databaseContainer::getDriverClassName);
-
-            String dbTypeEnum = switch (targetDb) {
-                case "mysql", "mariadb" -> "MYSQL";
-                case "sqlserver" -> "MSSQL";
-                case "oracle" -> "ORACLE";
-                case "db2" -> "DB2";
-                default -> "POSTGRESQL";
-            };
-            registry.add("inventory.database.type", () -> dbTypeEnum);
+            registry.add("spring.jpa.database-platform", () -> "");
+            registry.add("inventory.database.type", () -> mapDbTypeEnum(targetDb));
         }
     }
 }
