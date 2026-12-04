@@ -18,26 +18,26 @@ import { apiClient } from './client';
 import { PurchaseOrder, CreatePurchaseOrderRequest } from './types';
 
 export async function getPurchaseOrders(): Promise<PurchaseOrder[]> {
-  const response = await apiClient.get<PurchaseOrder[]>('/api/inventory/po');
+  const response = await apiClient.get<PurchaseOrder[]>('/api/v1/inventory/po');
   return response.data;
 }
 
 export async function getPurchaseOrder(orderNumber: string): Promise<PurchaseOrder> {
-  const response = await apiClient.get<PurchaseOrder>(`/api/inventory/po/${encodeURIComponent(orderNumber)}`);
+  const response = await apiClient.get<PurchaseOrder>(`/api/v1/inventory/po/${encodeURIComponent(orderNumber)}`);
   return response.data;
 }
 
 export async function createPurchaseOrder(req: CreatePurchaseOrderRequest): Promise<PurchaseOrder> {
-  const response = await apiClient.post<PurchaseOrder>('/api/inventory/po', req);
+  const response = await apiClient.post<PurchaseOrder>('/api/v1/inventory/po', req);
   return response.data;
 }
 
 export async function approvePurchaseOrder(orderNumber: string): Promise<PurchaseOrder> {
-  const response = await apiClient.post<PurchaseOrder>(`/api/inventory/po/${encodeURIComponent(orderNumber)}/approve`);
+  const response = await apiClient.post<PurchaseOrder>(`/api/v1/inventory/po/${encodeURIComponent(orderNumber)}/approve`);
   return response.data;
 }
 
 export async function receivePurchaseOrder(orderNumber: string): Promise<PurchaseOrder> {
-  const response = await apiClient.post<PurchaseOrder>(`/api/inventory/po/${encodeURIComponent(orderNumber)}/receive`);
+  const response = await apiClient.post<PurchaseOrder>(`/api/v1/inventory/po/${encodeURIComponent(orderNumber)}/receive`);
   return response.data;
 }

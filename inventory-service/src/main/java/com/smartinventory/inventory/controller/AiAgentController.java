@@ -32,7 +32,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@RequestMapping("/api/ai")
+@RequestMapping({"/api/v1/ai", "/api/ai"})
 @Tag(name = "AI Agent", description = "AI Agent Assistant for Natural Language Inventory Queries & Operations")
 public class AiAgentController {
 

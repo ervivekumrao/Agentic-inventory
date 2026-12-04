@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { apiClient } from '../api/client';
-import { Package, DollarSign, AlertTriangle, Layers, Building2, RefreshCw } from 'lucide-react';
+import { Package, DollarSign, AlertTriangle, Layers, Building2, RefreshCw, Plus, Upload } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell, PieChart, Pie } from 'recharts';
 import { useAuth } from '../context/AuthContext';
+import { useCan } from '../hooks/useCan';
 
 interface InventoryItem {
   id: number;
@@ -14,10 +15,18 @@ interface InventoryItem {
   price?: number;
 }
 
+interface InventoryDashboardProps {
+  onOpenAddItem?: () => void;
+  onOpenImportCsv?: () => void;
+}
+
 const COLORS = ['#38bdf8', '#818cf8', '#34d399', '#fbbf24', '#f87171', '#a78bfa'];
 
-export const InventoryDashboard: React.FC = () => {
-  const { token } = useAuth();
+export const InventoryDashboard: React.FC<InventoryDashboardProps> = ({ onOpenAddItem, onOpenImportCsv }) => {
+  const { user, isAuthenticated } = useAuth();
+  const canCreateItem = useCan('inventory:create');
+  const canImport = useCan('inventory:import');
+  const userRole = user?.roles?.[0]?.replace('ROLE_', '') || 'USER';
   const [items, setItems] = useState<InventoryItem[]>([]);
   const [summary, setSummary] = useState<{
     totalSkus: number;
@@ -25,6 +34,9 @@ export const InventoryDashboard: React.FC = () => {
     lowStockCount: number;
     outOfStockCount: number;
     totalValuation?: number | null;
+    pricedSkuCount?: number;
+    valuationStale?: boolean;
+    categoryValuation?: Array<{ category: string; value: number }>;
     warehouseBreakdown?: Array<{ warehouseLocation: string; totalQuantity: number }>;
   } | null>(null);
   const [loading, setLoading] = useState(true);
@@ -35,11 +47,11 @@ export const InventoryDashboard: React.FC = () => {
     setError(null);
     try {
       const [summaryRes, itemsRes] = await Promise.all([
-        apiClient.get('/api/inventory/summary').catch((e) => {
+        apiClient.get('/api/v1/inventory/summary').catch((e) => {
           console.warn('Summary API fetch failed:', e);
           return null;
         }),
-        apiClient.get('/api/inventory?page=0&size=100')
+        apiClient.get('/api/v1/inventory?page=0&size=100')
       ]);
       if (summaryRes?.data) {
         setSummary(summaryRes.data);
@@ -54,10 +66,10 @@ export const InventoryDashboard: React.FC = () => {
   };
 
   useEffect(() => {
-    if (token) {
+    if (isAuthenticated) {
       fetchInventory();
     }
-  }, [token]);
+  }, [isAuthenticated]);
 
   const totalSkus = summary?.totalSkus ?? items.length;
   const totalQuantity = summary?.totalQuantity ?? items.reduce((acc, curr) => acc + (curr.quantity || 0), 0);
@@ -79,21 +91,27 @@ export const InventoryDashboard: React.FC = () => {
     quantity: warehouseMap[key],
   }));
 
-  // Category valuation aggregation
-  const categoryMap: Record<string, number> = {};
-  items.forEach((item) => {
-    if (item.price !== undefined && item.price !== null && item.price > 0) {
-      const cat = item.category || 'General';
-      const val = (item.quantity || 0) * item.price;
-      categoryMap[cat] = (categoryMap[cat] || 0) + val;
-    }
-  });
-  const categoryData = Object.keys(categoryMap)
-    .map((key) => ({
-      name: key,
-      value: Math.round(categoryMap[key]),
-    }))
-    .filter((d) => d.value > 0);
+  // Category valuation aggregation (prefer server-side Catalog join from /summary)
+  const categoryData = (summary?.categoryValuation && summary.categoryValuation.length > 0)
+    ? summary.categoryValuation
+        .map((entry) => ({ name: entry.category || 'General', value: Math.round(entry.value || 0) }))
+        .filter((d) => d.value > 0)
+    : (() => {
+        const categoryMap: Record<string, number> = {};
+        items.forEach((item) => {
+          if (item.price !== undefined && item.price !== null && item.price > 0) {
+            const cat = item.category || 'General';
+            const val = (item.quantity || 0) * item.price;
+            categoryMap[cat] = (categoryMap[cat] || 0) + val;
+          }
+        });
+        return Object.keys(categoryMap)
+          .map((key) => ({
+            name: key,
+            value: Math.round(categoryMap[key]),
+          }))
+          .filter((d) => d.value > 0);
+      })();
 
   return (
     <div className="space-y-6">
@@ -121,6 +139,46 @@ export const InventoryDashboard: React.FC = () => {
         </div>
       )}
 
+      {/* Empty State Card when total items is 0 */}
+      {!loading && !error && totalSkus === 0 && (
+        <div className="p-6 rounded-2xl bg-slate-900/90 border border-sky-500/30 shadow-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+          <div>
+            <h3 className="text-base font-bold text-slate-100">Your inventory is empty</h3>
+            <p className="text-xs text-slate-400 mt-1">
+              Add your first stock item or import an existing CSV catalogue to begin tracking telemetry.
+            </p>
+          </div>
+          <div className="flex items-center gap-3">
+            <button
+              onClick={() => canCreateItem && onOpenAddItem && onOpenAddItem()}
+              disabled={!canCreateItem}
+              title={!canCreateItem ? `Requires Operator, Manager or Admin. You are signed in as ${userRole}.` : undefined}
+              className={`flex items-center gap-1.5 px-4 py-2 rounded-xl font-bold text-xs transition-all ${
+                canCreateItem
+                  ? 'bg-sky-500 hover:bg-sky-400 text-slate-950 shadow-md shadow-sky-500/20'
+                  : 'bg-slate-800 border border-slate-700 text-slate-500 cursor-not-allowed opacity-60'
+              }`}
+            >
+              <Plus className="w-4 h-4" />
+              Add your first item
+            </button>
+            <button
+              onClick={() => canImport && onOpenImportCsv && onOpenImportCsv()}
+              disabled={!canImport}
+              title={!canImport ? `Requires Manager or Admin. You are signed in as ${userRole}.` : undefined}
+              className={`flex items-center gap-1.5 px-4 py-2 rounded-xl font-semibold text-xs border transition-all ${
+                canImport
+                  ? 'bg-slate-950 border-slate-700 hover:border-slate-500 text-slate-200 hover:text-white'
+                  : 'bg-slate-900 border-slate-800/50 text-slate-600 cursor-not-allowed opacity-60'
+              }`}
+            >
+              <Upload className="w-3.5 h-3.5 text-sky-400" />
+              Import CSV
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Quick Actions Card */}
       <div className="p-5 rounded-2xl bg-slate-900/80 border border-slate-800 shadow-lg flex items-center justify-between gap-4">
         <div>
@@ -128,12 +186,18 @@ export const InventoryDashboard: React.FC = () => {
           <p className="text-xs text-slate-400">Add new items directly or manage warehouse stock records</p>
         </div>
         <div className="flex items-center gap-3">
-          <a
-            href="/inventory?add=1"
-            className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs shadow-md transition-all"
+          <button
+            onClick={() => canCreateItem && onOpenAddItem && onOpenAddItem()}
+            disabled={!canCreateItem}
+            title={!canCreateItem ? `Requires Operator, Manager or Admin. You are signed in as ${userRole}.` : undefined}
+            className={`flex items-center gap-1.5 px-4 py-2 rounded-xl font-bold text-xs shadow-md transition-all ${
+              canCreateItem
+                ? 'bg-sky-500 hover:bg-sky-400 text-slate-950'
+                : 'bg-slate-800 border border-slate-700 text-slate-500 cursor-not-allowed opacity-60 shadow-none'
+            }`}
           >
             <Package className="w-4 h-4" /> Add Item Modal
-          </a>
+          </button>
         </div>
       </div>
 
@@ -187,14 +251,21 @@ export const InventoryDashboard: React.FC = () => {
           </div>
           <div className="mt-3">
             {totalValuation !== null && totalValuation !== undefined && totalValuation > 0 ? (
-              <>
+              <div className="flex flex-wrap items-baseline gap-2">
                 <span className="text-2xl font-extrabold text-slate-100">${totalValuation.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
-                <span className="text-xs text-indigo-400 ml-2 font-medium">Asset Valuation</span>
-              </>
+                <span className="text-xs text-indigo-400 font-medium">Asset Valuation</span>
+                {summary?.valuationStale && (
+                  <span className="px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/30 text-amber-300 text-[10px] font-semibold">
+                    Cached / Catalog Offline
+                  </span>
+                )}
+              </div>
             ) : (
               <>
                 <span className="text-2xl font-extrabold text-slate-400">Unavailable</span>
-                <span className="text-xs text-slate-500 ml-2 font-medium">Pricing Pending</span>
+                <span className="text-xs text-slate-500 ml-2 font-medium">
+                  {summary?.valuationStale ? 'Catalog Offline' : 'Pricing Pending'}
+                </span>
               </>
             )}
           </div>

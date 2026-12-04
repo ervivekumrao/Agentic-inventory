@@ -21,6 +21,7 @@ import com.smartinventory.inventory.security.sqli.SqlInjectionException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.validation.FieldError;
@@ -38,43 +39,67 @@ public class GlobalExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
+    private static ResponseEntity<Map<String, Object>> problemResponse(
+            HttpStatus status,
+            String typeUrn,
+            String title,
+            String detail,
+            Object errorField) {
+        Map<String, Object> body = new HashMap<>();
+        body.put("type", typeUrn);
+        body.put("title", title);
+        body.put("status", status.value());
+        body.put("detail", detail);
+        body.put("timestamp", Instant.now());
+        if (errorField != null) {
+            body.put("error", errorField);
+        }
+        return ResponseEntity.status(status)
+                .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                .body(body);
+    }
+
     @ExceptionHandler(ReservationCongestionException.class)
     public ResponseEntity<Map<String, Object>> handleReservationCongestionException(ReservationCongestionException ex) {
         log.warn("Reservation congestion intercepted: {}", ex.getMessage());
 
-        Map<String, Object> body = new HashMap<>();
-        body.put("timestamp", Instant.now());
-        body.put("status", HttpStatus.TOO_MANY_REQUESTS.value());
-        body.put("error", "RESERVATION_CONGESTION");
-        body.put("message", ex.getMessage());
-
+        ResponseEntity<Map<String, Object>> res = problemResponse(
+                HttpStatus.TOO_MANY_REQUESTS,
+                "urn:smartinventory:problem:reservation-congestion",
+                "Too Many Requests",
+                ex.getMessage(),
+                "RESERVATION_CONGESTION"
+        );
+        res.getBody().put("message", ex.getMessage());
         return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                .contentType(MediaType.APPLICATION_PROBLEM_JSON)
                 .header("Retry-After", "1")
-                .body(body);
+                .body(res.getBody());
     }
 
     @ExceptionHandler(RateLimitExceededException.class)
     public ResponseEntity<Map<String, Object>> handleRateLimitExceededException(RateLimitExceededException ex) {
         log.warn("Rate limit violation intercepted: {}", ex.getMessage());
-
-        Map<String, Object> body = new HashMap<>();
-        body.put("timestamp", Instant.now());
-        body.put("status", HttpStatus.TOO_MANY_REQUESTS.value());
-        body.put("error", ex.getMessage());
-
-        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).body(body);
+        return problemResponse(
+                HttpStatus.TOO_MANY_REQUESTS,
+                "urn:smartinventory:problem:rate-limit-exceeded",
+                "Rate Limit Exceeded",
+                ex.getMessage(),
+                ex.getMessage()
+        );
     }
 
     @ExceptionHandler(SqlInjectionException.class)
     public ResponseEntity<Map<String, Object>> handleSqlInjectionException(SqlInjectionException ex) {
         log.warn("SQL injection security violation intercepted: {}", ex.getMessage());
-
-        Map<String, Object> body = new HashMap<>();
-        body.put("timestamp", Instant.now());
-        body.put("status", HttpStatus.BAD_REQUEST.value());
-        body.put("error", "Security violation: Potential SQL injection detected.");
-
-        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(body);
+        String msg = "Security violation: Potential SQL injection detected.";
+        return problemResponse(
+                HttpStatus.BAD_REQUEST,
+                "urn:smartinventory:problem:invalid-input",
+                "Bad Request",
+                msg,
+                msg
+        );
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
@@ -88,110 +113,119 @@ public class GlobalExceptionHandler {
 
         log.warn("Method argument validation failed: {}", errors);
 
-        Map<String, Object> body = new HashMap<>();
-        body.put("timestamp", Instant.now());
-        body.put("status", HttpStatus.BAD_REQUEST.value());
-        body.put("errors", errors);
-
-        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(body);
+        ResponseEntity<Map<String, Object>> res = problemResponse(
+                HttpStatus.BAD_REQUEST,
+                "urn:smartinventory:problem:validation-error",
+                "Validation Failed",
+                "One or more request fields failed validation.",
+                null
+        );
+        res.getBody().put("errors", errors);
+        return res;
     }
 
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<Map<String, Object>> handleIllegalArgumentException(IllegalArgumentException ex) {
         String sanitizedMessage = PiiSanitizer.sanitize(ex.getMessage());
         log.warn("Illegal argument exception encountered: {}", sanitizedMessage);
-
-        Map<String, Object> body = new HashMap<>();
-        body.put("timestamp", Instant.now());
-        body.put("status", HttpStatus.BAD_REQUEST.value());
-        body.put("error", sanitizedMessage);
-
-        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(body);
+        return problemResponse(
+                HttpStatus.BAD_REQUEST,
+                "urn:smartinventory:problem:bad-request",
+                "Bad Request",
+                sanitizedMessage,
+                sanitizedMessage
+        );
     }
 
     @ExceptionHandler(ObjectOptimisticLockingFailureException.class)
     public ResponseEntity<Map<String, Object>> handleOptimisticLockingException(ObjectOptimisticLockingFailureException ex) {
         log.warn("Optimistic locking conflict detected: {}", ex.getMessage());
-
-        Map<String, Object> body = new HashMap<>();
-        body.put("timestamp", Instant.now());
-        body.put("status", HttpStatus.CONFLICT.value());
-        body.put("error", "The inventory item was modified concurrently by another transaction. Please retry.");
-
-        return ResponseEntity.status(HttpStatus.CONFLICT).body(body);
+        String msg = "The inventory item was modified concurrently by another transaction. Please retry.";
+        return problemResponse(
+                HttpStatus.CONFLICT,
+                "urn:smartinventory:problem:optimistic-lock-conflict",
+                "Conflict",
+                msg,
+                msg
+        );
     }
 
     @ExceptionHandler(SecurityException.class)
     public ResponseEntity<Map<String, Object>> handleSecurityException(SecurityException ex) {
         String sanitizedMessage = PiiSanitizer.sanitize(ex.getMessage());
         log.warn("Security exception (access denied) encountered: {}", sanitizedMessage);
-
-        Map<String, Object> body = new HashMap<>();
-        body.put("timestamp", Instant.now());
-        body.put("status", HttpStatus.FORBIDDEN.value());
-        body.put("error", sanitizedMessage != null ? sanitizedMessage : "Access Denied: Permission denied.");
-
-        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(body);
+        String msg = sanitizedMessage != null ? sanitizedMessage : "Access Denied: Permission denied.";
+        return problemResponse(
+                HttpStatus.FORBIDDEN,
+                "urn:smartinventory:problem:forbidden",
+                "Forbidden",
+                msg,
+                msg
+        );
     }
 
     @ExceptionHandler(IllegalStateException.class)
     public ResponseEntity<Map<String, Object>> handleIllegalStateException(IllegalStateException ex) {
         String sanitizedMessage = PiiSanitizer.sanitize(ex.getMessage());
         log.warn("Illegal state conflict exception encountered: {}", sanitizedMessage);
-
-        Map<String, Object> body = new HashMap<>();
-        body.put("timestamp", Instant.now());
-        body.put("status", HttpStatus.CONFLICT.value());
-        body.put("error", sanitizedMessage);
-
-        return ResponseEntity.status(HttpStatus.CONFLICT).body(body);
+        return problemResponse(
+                HttpStatus.CONFLICT,
+                "urn:smartinventory:problem:conflict",
+                "Conflict",
+                sanitizedMessage,
+                sanitizedMessage
+        );
     }
 
     @ExceptionHandler(org.springframework.security.access.AccessDeniedException.class)
     public ResponseEntity<Map<String, Object>> handleAccessDeniedException(org.springframework.security.access.AccessDeniedException ex) {
         log.warn("Access denied exception: {}", ex.getMessage());
-
-        Map<String, Object> body = new HashMap<>();
-        body.put("timestamp", Instant.now());
-        body.put("status", HttpStatus.FORBIDDEN.value());
-        body.put("error", "Access Denied: You do not have permission to execute this operation.");
-
-        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(body);
+        String msg = "Access Denied: You do not have permission to execute this operation.";
+        return problemResponse(
+                HttpStatus.FORBIDDEN,
+                "urn:smartinventory:problem:access-denied",
+                "Forbidden",
+                msg,
+                msg
+        );
     }
 
     @ExceptionHandler(org.springframework.security.core.AuthenticationException.class)
     public ResponseEntity<Map<String, Object>> handleAuthenticationException(org.springframework.security.core.AuthenticationException ex) {
         log.warn("Authentication exception: {}", ex.getMessage());
-
-        Map<String, Object> body = new HashMap<>();
-        body.put("timestamp", Instant.now());
-        body.put("status", HttpStatus.UNAUTHORIZED.value());
-        body.put("error", "Unauthorized: Authentication required.");
-
-        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(body);
+        String msg = "Unauthorized: Authentication required.";
+        return problemResponse(
+                HttpStatus.UNAUTHORIZED,
+                "urn:smartinventory:problem:unauthorized",
+                "Unauthorized",
+                msg,
+                msg
+        );
     }
 
     @ExceptionHandler(org.springframework.web.servlet.resource.NoResourceFoundException.class)
     public ResponseEntity<Map<String, Object>> handleNoResourceFoundException(org.springframework.web.servlet.resource.NoResourceFoundException ex) {
         log.warn("Static resource not found: {}", ex.getResourcePath());
-
-        Map<String, Object> body = new HashMap<>();
-        body.put("timestamp", Instant.now());
-        body.put("status", HttpStatus.NOT_FOUND.value());
-        body.put("error", "The requested static resource was not found: " + ex.getResourcePath());
-
-        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(body);
+        String msg = "The requested static resource was not found: " + ex.getResourcePath();
+        return problemResponse(
+                HttpStatus.NOT_FOUND,
+                "urn:smartinventory:problem:not-found",
+                "Not Found",
+                msg,
+                msg
+        );
     }
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<Map<String, Object>> handleGenericException(Exception ex) {
         log.error("Unhandled exception caught in GlobalExceptionHandler", ex);
-
-        Map<String, Object> body = new HashMap<>();
-        body.put("timestamp", Instant.now());
-        body.put("status", HttpStatus.INTERNAL_SERVER_ERROR.value());
-        body.put("error", "An internal server error occurred.");
-
-        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(body);
+        String msg = "An internal server error occurred.";
+        return problemResponse(
+                HttpStatus.INTERNAL_SERVER_ERROR,
+                "urn:smartinventory:problem:internal-error",
+                "Internal Server Error",
+                msg,
+                msg
+        );
     }
 }

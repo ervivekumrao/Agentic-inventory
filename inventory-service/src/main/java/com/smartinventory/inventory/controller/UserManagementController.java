@@ -24,9 +24,9 @@ import com.smartinventory.inventory.security.pii.MaskStrategy;
 import com.smartinventory.inventory.security.pii.PiiData;
 import com.smartinventory.inventory.security.pii.PiiLogSanitizer;
 import com.smartinventory.inventory.security.pii.PiiType;
-import com.smartinventory.inventory.security.sqli.NoSqlInjection;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -42,7 +42,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 @RestController
-@RequestMapping(value = "/api/admin", produces = MediaType.APPLICATION_JSON_VALUE)
+@RequestMapping(value = {"/api/v1/admin", "/api/admin"}, produces = MediaType.APPLICATION_JSON_VALUE)
 public class UserManagementController {
 
     private static final Logger log = LoggerFactory.getLogger(UserManagementController.class);
@@ -220,7 +220,8 @@ public class UserManagementController {
 
     public record CreateUserRequest(
             @NotBlank(message = "Username is mandatory")
-            @NoSqlInjection
+            @Size(max = 100, message = "Username must not exceed 100 characters")
+            @Pattern(regexp = "^[A-Za-z0-9._@\\-+]{1,100}$", message = "Username contains invalid characters")
             String username,
             @NotBlank(message = "Password is mandatory")
             @Size(min = 8, message = "Password must be at least 8 characters long")

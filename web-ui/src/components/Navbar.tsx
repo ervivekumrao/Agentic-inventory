@@ -28,11 +28,14 @@ import {
   X,
   ChevronDown,
   Users,
-  UserCheck
+  UserCheck,
+  Plus
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useCan } from '../hooks/useCan';
 import { ThemeToggle } from './ui/ThemeToggle';
 import { UserAvatar } from './ui/UserAvatar';
+import { ProjectInfoModal } from './ProjectInfoModal';
 
 export type TabType = 'dashboard' | 'inventory' | 'orders' | 'reservations' | 'chat' | 'logging' | 'users';
 
@@ -41,13 +44,41 @@ interface NavbarProps {
   setActiveTab: (tab: TabType) => void;
   onOpenLogin: () => void;
   onOpenProfile?: () => void;
+  onOpenProjectInfo?: () => void;
+  onNewItem?: () => void;
 }
 
-export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenLogin, onOpenProfile }) => {
+function formatRoleLabel(rawRole?: string): string {
+  const normalized = (rawRole || 'USER').replace(/^ROLE_/i, '').toUpperCase();
+  switch (normalized) {
+    case 'ADMIN':
+      return 'Admin';
+    case 'MANAGER':
+      return 'Manager';
+    case 'ENTRY_OPERATOR':
+      return 'Operator';
+    case 'USER':
+      return 'Viewer';
+    default:
+      return normalized.charAt(0) + normalized.slice(1).toLowerCase();
+  }
+}
+
+export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenLogin, onOpenProfile, onOpenProjectInfo, onNewItem }) => {
   const { user, logout, isAuthenticated } = useAuth();
+  const canCreateItem = useCan('inventory:create');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [localProjectInfoOpen, setLocalProjectInfoOpen] = useState(false);
   const userMenuRef = useRef<HTMLDivElement>(null);
+
+  const handleOpenProjectInfo = () => {
+    if (onOpenProjectInfo) {
+      onOpenProjectInfo();
+    } else {
+      setLocalProjectInfoOpen(true);
+    }
+  };
 
   const handleTabClick = (tab: TabType) => {
     setActiveTab(tab);
@@ -84,26 +115,34 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenL
     return u.includes('ADMIN') || u.includes('MANAGER');
   });
   const displayRole = userRoles[0] ? userRoles[0].replace('ROLE_', '').toUpperCase() : 'USER';
+  const displayRoleLabel = formatRoleLabel(userRoles[0]);
+  const permissionsList = user?.permissions || [];
 
   return (
     <header className="sticky top-0 z-50 bg-slate-900/95 dark:bg-slate-900/95 light:bg-white/95 backdrop-blur-md border-b border-slate-800 dark:border-slate-800 light:border-slate-200 px-4 md:px-6 py-2.5 flex flex-wrap items-center justify-between shadow-xl transition-colors duration-200">
       {/* Brand & Logo */}
-      <div
-        className="flex items-center gap-3 cursor-pointer focus:outline-none focus:ring-2 focus:ring-sky-500 rounded-lg p-1"
-        onClick={() => handleTabClick('dashboard')}
-        tabIndex={0}
-        role="button"
-        aria-label="Smart Inventory Home"
-        onKeyDown={(e) => e.key === 'Enter' && handleTabClick('dashboard')}
-      >
-        <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-sky-500 to-indigo-600 flex items-center justify-center font-bold text-white shadow-lg shadow-sky-500/20">
+      <div className="flex items-center gap-3 rounded-lg p-1">
+        <button
+          type="button"
+          onClick={handleOpenProjectInfo}
+          aria-label="Project Information"
+          title="About Smart Inventory"
+          className="w-9 h-9 rounded-xl bg-gradient-to-tr from-sky-500 to-indigo-600 flex items-center justify-center font-bold text-white shadow-lg shadow-sky-500/20 hover:ring-2 hover:ring-sky-400 focus:outline-none focus:ring-2 focus:ring-sky-500 transition-all cursor-pointer"
+        >
           SI
-        </div>
-        <div>
-          <h1 className="text-base font-bold text-slate-100 dark:text-slate-100 light:text-slate-800 tracking-tight flex items-center gap-2">
-            Smart Inventory <span className="text-xs px-2 py-0.5 rounded-full bg-sky-500/10 text-sky-400 border border-sky-500/30">v1.0 Enterprise</span>
+        </button>
+        <div
+          className="cursor-pointer focus:outline-none focus:ring-2 focus:ring-sky-500 rounded-md px-1"
+          onClick={() => handleTabClick('dashboard')}
+          tabIndex={0}
+          role="button"
+          aria-label="Smart Inventory Home"
+          onKeyDown={(e) => e.key === 'Enter' && handleTabClick('dashboard')}
+        >
+          <h1 className="text-base font-bold text-slate-100 dark:text-slate-100 light:text-slate-800 tracking-tight">
+            Smart Inventory
           </h1>
-          <p className="text-xs text-slate-400 dark:text-slate-400 light:text-slate-500 hidden sm:block">High-Scale Telemetry & Agentic AI Hub</p>
+          <p className="text-xs text-slate-400 dark:text-slate-400 light:text-slate-500 hidden sm:block">High-Scale Telemetry &amp; Agentic AI Hub</p>
         </div>
       </div>
 
@@ -220,12 +259,28 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenL
         )}
       </nav>
 
-      {/* Right Header Bar Actions: Theme Toggle & User Initial Account Button */}
+      {/* Right Header Bar Actions: + New Item, Theme Toggle & User Initial Account Button */}
       <div className={`w-full md:w-auto ${mobileMenuOpen ? 'flex' : 'hidden'} md:flex items-center gap-3 mt-3 md:mt-0 justify-end`}>
+        {isAuthenticated && user && (
+          <button
+            onClick={() => canCreateItem && onNewItem && onNewItem()}
+            disabled={!canCreateItem}
+            title={!canCreateItem ? `Requires Operator, Manager or Admin. You are signed in as ${displayRoleLabel}.` : 'Add a new inventory item'}
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all focus:outline-none focus:ring-2 focus:ring-sky-500 ${
+              canCreateItem
+                ? 'bg-sky-500 hover:bg-sky-400 text-slate-950 shadow-md shadow-sky-500/20'
+                : 'bg-slate-800 border border-slate-700 text-slate-500 cursor-not-allowed opacity-60'
+            }`}
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>+ New item</span>
+          </button>
+        )}
+
         {/* Dark / Light Theme Toggle Switch Pill */}
         <ThemeToggle />
 
-        {/* Account Button (First Letter Circle + Dropdown Chevron) */}
+        {/* Account Button (First Letter Circle + Role + Dropdown Chevron) */}
         {isAuthenticated && user ? (
           <div className="relative" ref={userMenuRef}>
             <button
@@ -240,6 +295,10 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenL
 
               <span className="text-xs font-semibold text-slate-200 dark:text-slate-200 light:text-slate-800 max-w-[100px] truncate hidden sm:inline-block">
                 {user.username}
+              </span>
+
+              <span className="text-[10px] px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-300 border border-sky-500/30 font-semibold hidden sm:inline-block">
+                {displayRoleLabel}
               </span>
 
               <ChevronDown className={`w-3.5 h-3.5 text-slate-400 dark:text-slate-400 light:text-slate-600 transition-transform duration-200 ${userMenuOpen ? 'rotate-180' : ''}`} />
@@ -257,8 +316,29 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenL
                   <UserAvatar className="w-14 h-14 text-xl shadow-lg ring-4 ring-white/30 mb-2" userInitial={userInitial} />
                   <h3 className="text-sm font-bold tracking-tight text-white">{user.username}</h3>
                   <span className="mt-1 text-[10px] bg-white/20 px-2.5 py-0.5 rounded-full font-semibold uppercase tracking-wider text-white">
-                    {displayRole}
+                    {displayRoleLabel}
                   </span>
+                </div>
+
+                {/* User Permissions Summary */}
+                <div className="px-2 py-2 mb-2 rounded-xl bg-slate-950/60 border border-slate-800/80">
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">
+                    Your permissions
+                  </div>
+                  {permissionsList.length > 0 ? (
+                    <div className="flex flex-wrap gap-1">
+                      {permissionsList.map((perm) => (
+                        <span
+                          key={perm}
+                          className="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-sky-300 border border-slate-700 font-mono"
+                        >
+                          {perm}
+                        </span>
+                      ))}
+                    </div>
+                  ) : (
+                    <span className="text-[11px] text-slate-500">Role-based ({displayRole})</span>
+                  )}
                 </div>
 
                 {/* Account Actions */}
@@ -302,6 +382,9 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenL
           </button>
         )}
       </div>
+      {!onOpenProjectInfo && (
+        <ProjectInfoModal isOpen={localProjectInfoOpen} onClose={() => setLocalProjectInfoOpen(false)} />
+      )}
     </header>
   );
 };

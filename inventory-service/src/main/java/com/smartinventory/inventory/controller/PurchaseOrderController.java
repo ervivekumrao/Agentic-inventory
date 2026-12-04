@@ -34,7 +34,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
 @RestController
-@RequestMapping("/api/inventory")
+@RequestMapping({"/api/v1/inventory", "/api/inventory"})
 public class PurchaseOrderController {
 
     private static final Logger log = LoggerFactory.getLogger(PurchaseOrderController.class);

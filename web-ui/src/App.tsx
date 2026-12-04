@@ -27,6 +27,7 @@ import { AgenticWorkspace } from './components/AgenticWorkspace';
 import { LoggingAdmin } from './components/LoggingAdmin';
 import { UserManagementView } from './components/UserManagementView';
 import { UserProfileModal } from './components/UserProfileModal';
+import { ProjectInfoModal } from './components/ProjectInfoModal';
 import { LoginModal } from './components/LoginModal';
 import { LoginScreen } from './components/LoginScreen';
 
@@ -45,15 +46,48 @@ const queryClient = new QueryClient({
 });
 
 export const AppContent: React.FC = () => {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, isLoading } = useAuth();
   const { theme } = useTheme();
   const [activeTab, setActiveTab] = useState<TabType>('dashboard');
   const [isLoginOpen, setIsLoginOpen] = useState(false);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
+  const [isProjectInfoOpen, setIsProjectInfoOpen] = useState(false);
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-slate-950 text-slate-300 flex items-center justify-center text-sm">
+        Restoring session...
+      </div>
+    );
+  }
 
   if (!isAuthenticated) {
     return <LoginScreen />;
   }
+
+  const navigateToAddItem = () => {
+    const params = new URLSearchParams(window.location.search);
+    params.set('add', '1');
+    params.delete('import');
+    window.history.replaceState(null, '', `?${params.toString()}`);
+    if (activeTab === 'inventory') {
+      window.dispatchEvent(new Event('inventory:open-add'));
+    } else {
+      setActiveTab('inventory');
+    }
+  };
+
+  const navigateToImportCsv = () => {
+    const params = new URLSearchParams(window.location.search);
+    params.set('import', '1');
+    params.delete('add');
+    window.history.replaceState(null, '', `?${params.toString()}`);
+    if (activeTab === 'inventory') {
+      window.dispatchEvent(new Event('inventory:open-import'));
+    } else {
+      setActiveTab('inventory');
+    }
+  };
 
   return (
     <div className={`min-h-screen transition-colors duration-200 ${
@@ -64,10 +98,17 @@ export const AppContent: React.FC = () => {
         setActiveTab={setActiveTab}
         onOpenLogin={() => setIsLoginOpen(true)}
         onOpenProfile={() => setIsProfileOpen(true)}
+        onOpenProjectInfo={() => setIsProjectInfoOpen(true)}
+        onNewItem={navigateToAddItem}
       />
 
       <main className="flex-1 p-6 max-w-7xl mx-auto w-full">
-        {activeTab === 'dashboard' && <InventoryDashboard />}
+        {activeTab === 'dashboard' && (
+          <InventoryDashboard
+            onOpenAddItem={navigateToAddItem}
+            onOpenImportCsv={navigateToImportCsv}
+          />
+        )}
         {activeTab === 'inventory' && <InventoryTable />}
         {activeTab === 'orders' && <PurchaseOrdersView />}
         {activeTab === 'reservations' && <ReservationConsoleView />}
@@ -78,6 +119,7 @@ export const AppContent: React.FC = () => {
 
       <LoginModal isOpen={isLoginOpen} onClose={() => setIsLoginOpen(false)} />
       <UserProfileModal isOpen={isProfileOpen} onClose={() => setIsProfileOpen(false)} />
+      <ProjectInfoModal isOpen={isProjectInfoOpen} onClose={() => setIsProjectInfoOpen(false)} />
     </div>
   );
 };

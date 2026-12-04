@@ -21,6 +21,9 @@ import {
   UpdateInventoryItemRequest,
   StockAdjustmentRequest,
   StockTransaction,
+  StockPosition,
+  StockTransferRequest,
+  StockTransferResponse,
   PagedResponse,
 } from './types';
 
@@ -34,42 +37,52 @@ export interface GetInventoryParams {
 }
 
 export async function getInventory(params?: GetInventoryParams): Promise<PagedResponse<InventoryItem>> {
-  const response = await apiClient.get<PagedResponse<InventoryItem>>('/api/inventory', { params });
+  const response = await apiClient.get<PagedResponse<InventoryItem>>('/api/v1/inventory', { params });
   return response.data;
 }
 
 export async function getInventorySummary(): Promise<Record<string, unknown>> {
-  const response = await apiClient.get<Record<string, unknown>>('/api/inventory/summary');
+  const response = await apiClient.get<Record<string, unknown>>('/api/v1/inventory/summary');
   return response.data;
 }
 
 export async function getInventoryBySku(sku: string): Promise<InventoryItem> {
-  const response = await apiClient.get<InventoryItem>(`/api/inventory/${encodeURIComponent(sku)}`);
+  const response = await apiClient.get<InventoryItem>(`/api/v1/inventory/${encodeURIComponent(sku)}`);
   return response.data;
 }
 
 export async function createInventoryItem(req: CreateInventoryItemRequest): Promise<InventoryItem> {
-  const response = await apiClient.post<InventoryItem>('/api/inventory', req);
+  const response = await apiClient.post<InventoryItem>('/api/v1/inventory', req);
   return response.data;
 }
 
 export async function updateInventoryItem(sku: string, req: UpdateInventoryItemRequest): Promise<InventoryItem> {
-  const response = await apiClient.put<InventoryItem>(`/api/inventory/${encodeURIComponent(sku)}`, req);
+  const response = await apiClient.put<InventoryItem>(`/api/v1/inventory/${encodeURIComponent(sku)}`, req);
   return response.data;
 }
 
 export async function adjustStock(sku: string, req: StockAdjustmentRequest): Promise<InventoryItem> {
-  const response = await apiClient.post<InventoryItem>(`/api/inventory/${encodeURIComponent(sku)}/adjust`, req);
+  const response = await apiClient.post<InventoryItem>(`/api/v1/inventory/${encodeURIComponent(sku)}/adjust`, req);
   return response.data;
 }
 
 export async function deleteInventoryItem(sku: string): Promise<void> {
-  await apiClient.delete(`/api/inventory/${encodeURIComponent(sku)}`);
+  await apiClient.delete(`/api/v1/inventory/${encodeURIComponent(sku)}`);
 }
 
 export async function getInventoryTransactions(sku: string, page = 0, size = 20): Promise<PagedResponse<StockTransaction>> {
-  const response = await apiClient.get<PagedResponse<StockTransaction>>(`/api/inventory/${encodeURIComponent(sku)}/transactions`, {
+  const response = await apiClient.get<PagedResponse<StockTransaction>>(`/api/v1/inventory/${encodeURIComponent(sku)}/transactions`, {
     params: { page, size },
   });
+  return response.data;
+}
+
+export async function getInventoryLocations(sku: string): Promise<StockPosition[]> {
+  const response = await apiClient.get<StockPosition[]>(`/api/v1/inventory/${encodeURIComponent(sku)}/locations`);
+  return response.data;
+}
+
+export async function transferStock(req: StockTransferRequest): Promise<StockTransferResponse> {
+  const response = await apiClient.post<StockTransferResponse>('/api/v1/inventory/transfers', req);
   return response.data;
 }

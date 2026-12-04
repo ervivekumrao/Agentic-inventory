@@ -15,14 +15,14 @@
  */
 
 import React, { useState, useEffect } from 'react';
-import { X, Edit3, SlidersHorizontal, History, Trash2, AlertTriangle, RefreshCw, ChevronLeft, ChevronRight } from 'lucide-react';
-import { InventoryItem, LocationEntity, StockTransaction, PagedResponse } from '../api/types';
-import { updateInventoryItem, adjustStock, deleteInventoryItem, getInventoryTransactions, getInventoryBySku } from '../api/inventory';
+import { X, Edit3, SlidersHorizontal, History, Trash2, AlertTriangle, RefreshCw, ChevronLeft, ChevronRight, MapPin, ArrowRightLeft } from 'lucide-react';
+import { InventoryItem, LocationEntity, StockPosition, StockTransaction, PagedResponse } from '../api/types';
+import { updateInventoryItem, adjustStock, deleteInventoryItem, getInventoryTransactions, getInventoryBySku, getInventoryLocations, transferStock } from '../api/inventory';
 import { getLocations } from '../api/locations';
 import { normalizeError } from '../api/client';
 import { useCan } from '../hooks/useCan';
 
-export type DrawerTab = 'details' | 'adjust' | 'history';
+export type DrawerTab = 'details' | 'adjust' | 'locations' | 'history';
 
 export interface ItemDrawerProps {
   isOpen: boolean;
@@ -72,7 +72,19 @@ export const ItemDrawer: React.FC<ItemDrawerProps> = ({ isOpen, item, onClose, o
   const [historyPage, setHistoryPage] = useState(0);
   const [isLoadingHistory, setIsLoadingHistory] = useState(false);
 
+  // Locations & Transfer tab state
+  const [stockPositions, setStockPositions] = useState<StockPosition[]>([]);
+  const [isLoadingPositions, setIsLoadingPositions] = useState(false);
+  const [fromLocationId, setFromLocationId] = useState('');
+  const [toLocationId, setToLocationId] = useState('');
+  const [transferQty, setTransferQty] = useState<number | ''>(1);
+  const [transferRefId, setTransferRefId] = useState('');
+  const [isTransferring, setIsTransferring] = useState(false);
+  const [transferError, setTransferError] = useState<string | null>(null);
+  const [transferSuccess, setTransferSuccess] = useState<string | null>(null);
+
   const canDelete = useCan('inventory:delete');
+  const canAdjust = useCan('inventory:adjust');
 
   useEffect(() => {
     if (isOpen && item) {
@@ -92,6 +104,12 @@ export const ItemDrawer: React.FC<ItemDrawerProps> = ({ isOpen, item, onClose, o
       setAdjustError(null);
       setAdjustSuccess(false);
       setHistoryPage(0);
+      setFromLocationId(item.warehouseLocation || '');
+      setToLocationId('');
+      setTransferQty(1);
+      setTransferRefId('');
+      setTransferError(null);
+      setTransferSuccess(null);
       fetchLocations();
     }
   }, [isOpen, item]);
@@ -101,6 +119,12 @@ export const ItemDrawer: React.FC<ItemDrawerProps> = ({ isOpen, item, onClose, o
       fetchHistory(currentItem.sku, historyPage);
     }
   }, [isOpen, currentItem, activeTab, historyPage]);
+
+  useEffect(() => {
+    if (isOpen && currentItem && activeTab === 'locations') {
+      fetchPositions(currentItem.sku);
+    }
+  }, [isOpen, currentItem, activeTab]);
 
   const fetchLocations = async () => {
     try {
@@ -124,6 +148,64 @@ export const ItemDrawer: React.FC<ItemDrawerProps> = ({ isOpen, item, onClose, o
       console.error('Failed to load transactions', err);
     } finally {
       setIsLoadingHistory(false);
+    }
+  };
+
+  const fetchPositions = async (sku: string) => {
+    setIsLoadingPositions(true);
+    try {
+      const pos = await getInventoryLocations(sku);
+      setStockPositions(pos);
+      if (pos.length > 0 && !fromLocationId) {
+        setFromLocationId(pos[0].locationId);
+      }
+    } catch (err) {
+      console.error('Failed to load stock positions', err);
+      setStockPositions([]);
+    } finally {
+      setIsLoadingPositions(false);
+    }
+  };
+
+  const handleTransfer = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!currentItem) return;
+    setTransferError(null);
+    setTransferSuccess(null);
+
+    const qty = Number(transferQty);
+    if (!fromLocationId || !toLocationId) {
+      setTransferError('Select both source and destination locations.');
+      return;
+    }
+    if (fromLocationId === toLocationId) {
+      setTransferError('Source and destination locations must be different.');
+      return;
+    }
+    if (isNaN(qty) || qty <= 0) {
+      setTransferError('Transfer quantity must be at least 1.');
+      return;
+    }
+
+    setIsTransferring(true);
+    try {
+      const res = await transferStock({
+        sku: currentItem.sku,
+        fromLocationId,
+        toLocationId,
+        quantity: qty,
+        referenceId: transferRefId.trim() || undefined,
+      });
+      setTransferSuccess(`Transferred ${res.transferredQuantity} units from ${res.fromLocationId} to ${res.toLocationId} (Ref: ${res.referenceId})`);
+      setTransferQty(1);
+      setTransferRefId('');
+      await fetchPositions(currentItem.sku);
+      onRefresh();
+    } catch (err) {
+      const normalized = normalizeError(err);
+      setTransferError(normalized.message);
+    } finally {
+      setIsTransferring(false);
     }
   };
 
@@ -285,6 +367,16 @@ export const ItemDrawer: React.FC<ItemDrawerProps> = ({ isOpen, item, onClose, o
             }`}
           >
             <SlidersHorizontal className="w-4 h-4" /> Adjust Stock
+          </button>
+          <button
+            onClick={() => setActiveTab('locations')}
+            className={`flex items-center gap-2 px-3 py-3 text-xs font-semibold border-b-2 transition-all ${
+              activeTab === 'locations'
+                ? 'border-sky-500 text-sky-400'
+                : 'border-transparent text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            <MapPin className="w-4 h-4" /> Locations
           </button>
           <button
             onClick={() => setActiveTab('history')}
@@ -516,6 +608,155 @@ export const ItemDrawer: React.FC<ItemDrawerProps> = ({ isOpen, item, onClose, o
                 {isAdjusting ? 'Adjusting...' : 'Confirm Stock Adjustment'}
               </button>
             </form>
+          )}
+
+          {/* TAB 3: LOCATIONS & TRANSFERS */}
+          {activeTab === 'locations' && (
+            <div className="space-y-6">
+              <div>
+                <h4 className="text-xs font-bold text-slate-200 mb-2 flex items-center gap-1.5">
+                  <MapPin className="w-4 h-4 text-sky-400" /> Per-Location Stock Positions
+                </h4>
+                {isLoadingPositions ? (
+                  <div className="text-center py-6 text-slate-500 text-xs flex items-center justify-center gap-2">
+                    <RefreshCw className="w-4 h-4 animate-spin text-sky-400" /> Loading locations...
+                  </div>
+                ) : stockPositions.length > 0 ? (
+                  <div className="rounded-xl bg-slate-950 border border-slate-800 overflow-x-auto">
+                    <table className="w-full text-left text-xs">
+                      <thead className="bg-slate-900/70 text-slate-400 border-b border-slate-800">
+                        <tr>
+                          <th className="px-3 py-2 font-semibold">Location</th>
+                          <th className="px-3 py-2 font-semibold">Lot</th>
+                          <th className="px-3 py-2 font-semibold text-right">On-Hand</th>
+                          <th className="px-3 py-2 font-semibold text-right">Reserved</th>
+                          <th className="px-3 py-2 font-semibold text-right">ATP</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-800/70 text-slate-200">
+                        {stockPositions.map((pos) => (
+                          <tr key={`${pos.locationId}-${pos.lotId}`}>
+                            <td className="px-3 py-2 font-medium">{pos.locationId}</td>
+                            <td className="px-3 py-2 font-mono text-[11px] text-slate-400">{pos.lotId}</td>
+                            <td className="px-3 py-2 text-right font-semibold">{pos.onHandQuantity}</td>
+                            <td className="px-3 py-2 text-right text-amber-300">{pos.reservedQuantity}</td>
+                            <td className="px-3 py-2 text-right text-emerald-400 font-semibold">{pos.availableToPromise}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : (
+                  <p className="text-xs text-slate-400 p-3 rounded-xl bg-slate-950 border border-slate-800">
+                    No multi-location breakdown recorded yet (primary warehouse: <strong className="text-slate-200">{currentItem.warehouseLocation}</strong>).
+                  </p>
+                )}
+              </div>
+
+              {canAdjust && (
+                <form onSubmit={handleTransfer} className="space-y-3 pt-4 border-t border-slate-800/80">
+                  <h4 className="text-xs font-bold text-slate-200 flex items-center gap-1.5">
+                    <ArrowRightLeft className="w-4 h-4 text-sky-400" /> Transfer Stock Between Locations
+                  </h4>
+
+                  {transferError && (
+                    <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs">
+                      {transferError}
+                    </div>
+                  )}
+                  {transferSuccess && (
+                    <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs">
+                      {transferSuccess}
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label htmlFor="transfer-from" className="block text-xs font-semibold text-slate-300 mb-1">
+                        From Location
+                      </label>
+                      <select
+                        id="transfer-from"
+                        value={fromLocationId}
+                        onChange={(e) => setFromLocationId(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-100 focus:outline-none focus:border-sky-500"
+                      >
+                        <option value="">Select source...</option>
+                        {Array.from(new Set([
+                          ...stockPositions.map((p) => p.locationId),
+                          ...locations.map((l) => l.code),
+                          currentItem.warehouseLocation,
+                        ].filter(Boolean))).map((code) => (
+                          <option key={`from-${code}`} value={code}>
+                            {code}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label htmlFor="transfer-to" className="block text-xs font-semibold text-slate-300 mb-1">
+                        To Location
+                      </label>
+                      <select
+                        id="transfer-to"
+                        value={toLocationId}
+                        onChange={(e) => setToLocationId(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-100 focus:outline-none focus:border-sky-500"
+                      >
+                        <option value="">Select destination...</option>
+                        {Array.from(new Set([
+                          ...locations.map((l) => l.code),
+                          ...stockPositions.map((p) => p.locationId),
+                        ].filter(Boolean))).map((code) => (
+                          <option key={`to-${code}`} value={code}>
+                            {code}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label htmlFor="transfer-qty" className="block text-xs font-semibold text-slate-300 mb-1">
+                        Transfer Quantity
+                      </label>
+                      <input
+                        id="transfer-qty"
+                        type="number"
+                        min={1}
+                        value={transferQty}
+                        onChange={(e) => setTransferQty(e.target.value === '' ? '' : parseInt(e.target.value, 10))}
+                        className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-100 focus:outline-none focus:border-sky-500"
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="transfer-ref" className="block text-xs font-semibold text-slate-300 mb-1">
+                        Transfer Reference (Optional)
+                      </label>
+                      <input
+                        id="transfer-ref"
+                        type="text"
+                        value={transferRefId}
+                        onChange={(e) => setTransferRefId(e.target.value)}
+                        placeholder="e.g. XFER-1001"
+                        maxLength={100}
+                        className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-100 focus:outline-none focus:border-sky-500"
+                      />
+                    </div>
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={isTransferring || !fromLocationId || !toLocationId || fromLocationId === toLocationId || !transferQty || Number(transferQty) <= 0}
+                    className="w-full py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs transition-all disabled:opacity-50"
+                  >
+                    {isTransferring ? 'Transferring...' : 'Transfer Stock'}
+                  </button>
+                </form>
+              )}
+            </div>
           )}
 
           {/* TAB 3: HISTORY */}

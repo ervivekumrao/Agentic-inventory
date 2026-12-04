@@ -39,7 +39,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 @RestController
-@RequestMapping(value = "/api/user", produces = MediaType.APPLICATION_JSON_VALUE)
+@RequestMapping(value = {"/api/v1/user", "/api/user"}, produces = MediaType.APPLICATION_JSON_VALUE)
 public class UserProfileController {
 
     private static final Logger log = LoggerFactory.getLogger(UserProfileController.class);

@@ -18,11 +18,11 @@ import { apiClient } from './client';
 import { Supplier, CreateSupplierRequest } from './types';
 
 export async function getSuppliers(): Promise<Supplier[]> {
-  const response = await apiClient.get<Supplier[]>('/api/inventory/suppliers');
+  const response = await apiClient.get<Supplier[]>('/api/v1/inventory/suppliers');
   return response.data;
 }
 
 export async function createSupplier(req: CreateSupplierRequest): Promise<Supplier> {
-  const response = await apiClient.post<Supplier>('/api/inventory/suppliers', req);
+  const response = await apiClient.post<Supplier>('/api/v1/inventory/suppliers', req);
   return response.data;
 }

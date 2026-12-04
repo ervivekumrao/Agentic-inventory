@@ -18,11 +18,11 @@ import { apiClient } from './client';
 import { LocationEntity, CreateLocationRequest } from './types';
 
 export async function getLocations(): Promise<LocationEntity[]> {
-  const response = await apiClient.get<LocationEntity[]>('/api/inventory/locations');
+  const response = await apiClient.get<LocationEntity[]>('/api/v1/inventory/locations');
   return response.data;
 }
 
 export async function createLocation(req: CreateLocationRequest): Promise<LocationEntity> {
-  const response = await apiClient.post<LocationEntity>('/api/inventory/locations', req);
+  const response = await apiClient.post<LocationEntity>('/api/v1/inventory/locations', req);
   return response.data;
 }

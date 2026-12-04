@@ -58,7 +58,41 @@ export interface StockTransaction {
   quantityChange: number;
   transactionType: string;
   referenceId: string;
+  createdBy?: string;
+  source?: string;
   timestamp?: string;
+}
+
+export interface StockPosition {
+  id?: number;
+  sku: string;
+  locationId: string;
+  lotId: string;
+  onHandQuantity: number;
+  reservedQuantity: number;
+  safetyStockQuantity: number;
+  availableToPromise: number;
+}
+
+export interface StockTransferRequest {
+  sku: string;
+  fromLocationId: string;
+  toLocationId: string;
+  quantity: number;
+  lotId?: string;
+  referenceId?: string;
+}
+
+export interface StockTransferResponse {
+  sku: string;
+  fromLocationId: string;
+  toLocationId: string;
+  lotId: string;
+  transferredQuantity: number;
+  fromRemainingQuantity: number;
+  toNewQuantity: number;
+  totalItemQuantity: number;
+  referenceId: string;
 }
 
 export interface LocationEntity {

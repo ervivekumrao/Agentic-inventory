@@ -108,4 +108,74 @@ class PaginationAndSummaryTest {
         assertEquals(500L, body.get("totalQuantity"));
         assertNull(body.get("totalValuation"));
     }
+
+    @Test
+    void testGetInventorySummary_JoinsCatalogCacheValuationAndMarksStaleWhenCatalogDown() {
+        InventorySummaryProjection summary = mock(InventorySummaryProjection.class);
+        when(summary.getTotalSkus()).thenReturn(2L);
+        when(summary.getTotalQuantity()).thenReturn(15L);
+        when(summary.getLowStockCount()).thenReturn(0L);
+        when(summary.getOutOfStockCount()).thenReturn(0L);
+        when(summary.getOverstockedCount()).thenReturn(0L);
+
+        when(inventoryRepository.getPortfolioSummaryProjection()).thenReturn(summary);
+        when(inventoryRepository.getWarehouseSummaryProjections()).thenReturn(List.of());
+        when(inventoryRepository.findAll()).thenReturn(List.of(
+                new InventoryItem("LAPTOP-1", 10, 2, "WH-1"),
+                new InventoryItem("MOUSE-1", 5, 2, "WH-1")
+        ));
+
+        com.smartinventory.inventory.service.CatalogCacheService catalogCache =
+                new com.smartinventory.inventory.service.CatalogCacheService();
+        catalogCache.updateCache(List.of(
+                Map.of("sku", "LAPTOP-1", "category", "Compute", "price", 1000.0),
+                Map.of("sku", "MOUSE-1", "category", "Accessories", "price", 50.0)
+        ));
+
+        InventoryController catalogController = new InventoryController(
+                inventoryService,
+                queryDialect,
+                bulkDataImporter,
+                inventoryRepository,
+                null,
+                catalogCache,
+                null,
+                "http://localhost:8082"
+        );
+
+        ResponseEntity<Map<String, Object>> freshRes = catalogController.getInventorySummary();
+        assertEquals(200, freshRes.getStatusCode().value());
+        Map<String, Object> freshBody = freshRes.getBody();
+        assertNotNull(freshBody);
+        assertEquals(10250.0, (Double) freshBody.get("totalValuation"), 0.01);
+        assertEquals(2, freshBody.get("pricedSkuCount"));
+        assertEquals(false, freshBody.get("valuationStale"));
+        assertFalse(((List<?>) freshBody.get("categoryValuation")).isEmpty());
+
+        // Simulate expired TTL while catalog upstream is down (unreachable port) -> stale cache still returns valuation + stale flag
+        com.smartinventory.inventory.service.CatalogCacheService spyCache = spy(catalogCache);
+        doReturn(List.of(
+                Map.of("sku", "LAPTOP-1", "category", "Compute", "price", 1000.0),
+                Map.of("sku", "MOUSE-1", "category", "Accessories", "price", 50.0)
+        )).when(spyCache).getCatalogList(any(), anyString());
+        doReturn(false).when(spyCache).isCacheValid();
+
+        InventoryController staleController = new InventoryController(
+                inventoryService,
+                queryDialect,
+                bulkDataImporter,
+                inventoryRepository,
+                null,
+                spyCache,
+                null,
+                "http://127.0.0.1:59999"
+        );
+
+        ResponseEntity<Map<String, Object>> staleRes = staleController.getInventorySummary();
+        assertEquals(200, staleRes.getStatusCode().value());
+        Map<String, Object> staleBody = staleRes.getBody();
+        assertNotNull(staleBody);
+        assertEquals(10250.0, (Double) staleBody.get("totalValuation"), 0.01);
+        assertEquals(true, staleBody.get("valuationStale"));
+    }
 }

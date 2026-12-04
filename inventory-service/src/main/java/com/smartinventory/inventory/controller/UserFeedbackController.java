@@ -35,7 +35,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 
 @RestController
-@RequestMapping("/api/ai/feedback")
+@RequestMapping({"/api/v1/ai/feedback", "/api/ai/feedback"})
 @Tag(name = "AI Feedback & Active Learning", description = "Endpoints for submitting AI interaction corrections and retrieving persistent feedback logs")
 public class UserFeedbackController {
 

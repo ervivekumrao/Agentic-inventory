@@ -31,7 +31,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
 @RestController
-@RequestMapping(value = "/api/inventory/locations", produces = MediaType.APPLICATION_JSON_VALUE)
+@RequestMapping(value = {"/api/v1/inventory/locations", "/api/inventory/locations"}, produces = MediaType.APPLICATION_JSON_VALUE)
 public class LocationController {
 
     private static final Logger log = LoggerFactory.getLogger(LocationController.class);
