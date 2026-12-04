@@ -20,6 +20,7 @@ import com.smartinventory.inventory.db.DatabaseType;
 import com.smartinventory.inventory.db.dialect.QueryDialectFactory;
 import com.smartinventory.inventory.dto.BulkImportResult;
 import com.smartinventory.inventory.model.InventoryItem;
+import com.smartinventory.inventory.service.InventoryService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -43,7 +44,7 @@ import java.util.stream.Collectors;
 
 /**
  * Technology-agnostic, high-performance bulk data importer utilizing connection pooling
- * and batch PreparedStatements for enterprise initial inventory population.
+ * and batch PreparedStatements (or InventoryService delta path when Spring-managed).
  */
 @Service
 public class BulkDataImporter {
@@ -55,19 +56,28 @@ public class BulkDataImporter {
 
     private final DataSource dataSource;
     private final QueryDialectFactory dialectFactory;
+    private final InventoryService inventoryService;
 
     @Autowired
-    public BulkDataImporter(DataSource dataSource, @Autowired(required = false) QueryDialectFactory dialectFactory) {
+    public BulkDataImporter(
+            DataSource dataSource,
+            @Autowired(required = false) QueryDialectFactory dialectFactory,
+            @Autowired(required = false) InventoryService inventoryService) {
         this.dataSource = dataSource;
         this.dialectFactory = dialectFactory != null ? dialectFactory : new QueryDialectFactory();
+        this.inventoryService = inventoryService;
+    }
+
+    public BulkDataImporter(DataSource dataSource, QueryDialectFactory dialectFactory) {
+        this(dataSource, dialectFactory, null);
     }
 
     public BulkDataImporter(DataSource dataSource) {
-        this(dataSource, null);
+        this(dataSource, null, null);
     }
 
     /**
-     * Imports inventory items from CSV content using connection pooling and JDBC batching.
+     * Imports inventory items from CSV content using delta adjustments.
      *
      * @param inputStream CSV input stream
      * @return BulkImportResult summarizing processed count, errors, and execution time
@@ -84,6 +94,9 @@ public class BulkDataImporter {
             return result;
         }
 
+        if (inventoryService != null) {
+            return executeServiceDeltaImport(items, startTime, result);
+        }
         return executeBatchImport(items, startTime, result);
     }
 
@@ -96,12 +109,41 @@ public class BulkDataImporter {
     }
 
     /**
-     * Bulk imports a collection of InventoryItem objects into the database via JDBC batching.
+     * Bulk imports a collection of InventoryItem objects into the database.
      */
     public BulkImportResult importItemList(List<InventoryItem> items) {
         long startTime = System.currentTimeMillis();
         BulkImportResult result = new BulkImportResult();
+        if (inventoryService != null) {
+            return executeServiceDeltaImport(items, startTime, result);
+        }
         return executeBatchImport(items, startTime, result);
+    }
+
+    private BulkImportResult executeServiceDeltaImport(List<InventoryItem> items, long startTime, BulkImportResult result) {
+        result.setTotalRecords(items.size());
+        int totalImported = 0;
+        int totalFailed = 0;
+
+        for (InventoryItem item : items) {
+            try {
+                inventoryService.applyImportItem(item, "CSV_IMPORT");
+                totalImported++;
+            } catch (Exception e) {
+                totalFailed++;
+                result.addError("SKU " + item.getSku() + ": " + e.getMessage());
+                log.warn("CSV import row rejected for SKU {}: {}", item.getSku(), e.getMessage());
+            }
+        }
+
+        long duration = System.currentTimeMillis() - startTime;
+        result.setDurationMs(duration);
+        result.setImportedRecords(totalImported);
+        result.setFailedRecords(totalFailed);
+        result.setSuccess(totalFailed == 0 && result.getErrors().isEmpty());
+        result.setMessage(String.format("Successfully bulk imported %d of %d items in %d ms",
+                totalImported, items.size(), duration));
+        return result;
     }
 
     private BulkImportResult executeBatchImport(List<InventoryItem> items, long startTime, BulkImportResult result) {
@@ -110,12 +152,12 @@ public class BulkDataImporter {
         try (Connection connection = dataSource.getConnection()) {
             connection.setAutoCommit(false);
             String dbProductName = connection.getMetaData().getDatabaseProductName();
-            log.info("🚀 Connection pool link acquired for bulk import. Target Database: {}, Total Records: {}", dbProductName, items.size());
+            log.info("Connection pool link acquired for bulk import. Target Database: {}, Total Records: {}", dbProductName, items.size());
 
             Map<String, Integer> existingQuantities = fetchExistingQuantities(connection, items);
 
             String sql = buildUpsertSql(dbProductName);
-            String txSql = "INSERT INTO stock_transactions (sku, quantity_change, transaction_type, reference_id, timestamp) VALUES (?, ?, 'IMPORT', 'CSV_IMPORT', CURRENT_TIMESTAMP)";
+            String txSql = "INSERT INTO stock_transactions (sku, quantity_change, transaction_type, reference_id, created_by, source, timestamp) VALUES (?, ?, 'IMPORT_ADJUSTMENT', 'CSV_IMPORT', 'SYSTEM', 'CSV_IMPORT', CURRENT_TIMESTAMP)";
             String outboxSql = "INSERT INTO outbox_events (aggregate_type, aggregate_id, event_type, payload, status, created_at) VALUES ('INVENTORY', ?, 'IMPORTED', ?, 'PENDING', CURRENT_TIMESTAMP)";
 
             int totalImported = 0;

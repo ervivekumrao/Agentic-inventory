@@ -38,16 +38,29 @@ public class StockTransaction {
 
     private String referenceId;
 
+    @Column(name = "created_by", length = 100)
+    private String createdBy;
+
+    @Column(name = "source", length = 64)
+    private String source;
+
     @Column(nullable = false)
     private Instant timestamp = Instant.now();
 
     public StockTransaction() {}
 
     public StockTransaction(String sku, Integer quantityChange, String transactionType, String referenceId) {
+        this(sku, quantityChange, transactionType, referenceId, null, null);
+    }
+
+    public StockTransaction(String sku, Integer quantityChange, String transactionType, String referenceId,
+                            String createdBy, String source) {
         this.sku = sku;
         this.quantityChange = quantityChange;
         this.transactionType = transactionType;
         this.referenceId = referenceId;
+        this.createdBy = createdBy;
+        this.source = source;
     }
 
     public Long getId() { return id; }
@@ -64,6 +77,12 @@ public class StockTransaction {
 
     public String getReferenceId() { return referenceId; }
     public void setReferenceId(String referenceId) { this.referenceId = referenceId; }
+
+    public String getCreatedBy() { return createdBy; }
+    public void setCreatedBy(String createdBy) { this.createdBy = createdBy; }
+
+    public String getSource() { return source; }
+    public void setSource(String source) { this.source = source; }
 
     public Instant getTimestamp() { return timestamp; }
     public void setTimestamp(Instant timestamp) { this.timestamp = timestamp; }

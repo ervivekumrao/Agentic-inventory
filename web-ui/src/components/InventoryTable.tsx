@@ -35,7 +35,7 @@ import { ItemDrawer } from './ItemDrawer';
 import { Toast, ToastType } from './ui/Toast';
 
 export const InventoryTable: React.FC = () => {
-  const { user, token } = useAuth();
+  const { user, isAuthenticated } = useAuth();
   const userRole = user?.roles?.[0]?.replace('ROLE_', '') || 'USER';
   const canCreateItem = useCan('inventory:create');
   const canImport = useCan('inventory:import');
@@ -96,12 +96,25 @@ export const InventoryTable: React.FC = () => {
     return () => clearTimeout(timer);
   }, [searchQuery]);
 
-  // Fetch available locations
+  // Fetch available locations and listen for quick-action triggers
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     if (params.get('add') === '1' && canCreateItem) {
       setIsAddModalOpen(true);
     }
+    if (params.get('import') === '1' && canImport) {
+      setIsImportWizardOpen(true);
+    }
+
+    const handleOpenAdd = () => {
+      if (canCreateItem) setIsAddModalOpen(true);
+    };
+    const handleOpenImport = () => {
+      if (canImport) setIsImportWizardOpen(true);
+    };
+
+    window.addEventListener('inventory:open-add', handleOpenAdd);
+    window.addEventListener('inventory:open-import', handleOpenImport);
 
     getLocations()
       .then((locs) => setLocations(locs))
@@ -112,7 +125,12 @@ export const InventoryTable: React.FC = () => {
           { code: 'Central-Hub', name: 'Central Hub' },
         ]);
       });
-  }, [canCreateItem]);
+
+    return () => {
+      window.removeEventListener('inventory:open-add', handleOpenAdd);
+      window.removeEventListener('inventory:open-import', handleOpenImport);
+    };
+  }, [canCreateItem, canImport]);
 
   // Sync state to URL search parameters
   useEffect(() => {
@@ -148,10 +166,10 @@ export const InventoryTable: React.FC = () => {
   };
 
   useEffect(() => {
-    if (token) {
+    if (isAuthenticated) {
       fetchInventory();
     }
-  }, [token, debouncedQuery, warehouseFilter, lowStockOnly, sortParam, page, pageSize]);
+  }, [isAuthenticated, debouncedQuery, warehouseFilter, lowStockOnly, sortParam, page, pageSize]);
 
   const toggleSort = (field: string) => {
     if (sortParam.startsWith(field)) {
@@ -167,7 +185,7 @@ export const InventoryTable: React.FC = () => {
     if (!reserveModalItem) return;
     setReserveMsg(null);
     try {
-      const response = await apiClient.post('/api/inventory/reservations/reserve', {
+      const response = await apiClient.post('/api/v1/inventory/reservations/reserve', {
         sku: reserveModalItem.sku,
         quantity: reserveQty,
         reservationId: `RES-UI-${Date.now()}`,

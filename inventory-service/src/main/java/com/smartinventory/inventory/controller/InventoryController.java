@@ -28,11 +28,15 @@ import com.smartinventory.inventory.model.StockTransaction;
 import com.smartinventory.inventory.repository.InventoryRepository;
 import com.smartinventory.inventory.repository.InventorySummaryProjection;
 import com.smartinventory.inventory.repository.WarehouseSummaryProjection;
+import com.smartinventory.inventory.security.sqli.SqlInjectionDetector;
+import com.smartinventory.inventory.service.CatalogCacheService;
 import com.smartinventory.inventory.service.InventoryService;
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -42,15 +46,17 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.client.RestClient;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
 @RestController
-@RequestMapping(value = "/api/inventory", produces = MediaType.APPLICATION_JSON_VALUE)
+@RequestMapping(value = {"/api/v1/inventory", "/api/inventory"}, produces = MediaType.APPLICATION_JSON_VALUE)
 
 public class InventoryController {
 
@@ -63,18 +69,37 @@ public class InventoryController {
     private final BulkDataImporter bulkDataImporter;
     private final InventoryRepository inventoryRepository;
     private final com.smartinventory.inventory.repository.StockPositionRepository stockPositionRepository;
+    private final CatalogCacheService catalogCacheService;
+    private final RestClient catalogRestClient;
+    private final String catalogServiceUrl;
+
+    @Autowired
+    public InventoryController(
+            InventoryService inventoryService,
+            QueryDialect queryDialect,
+            BulkDataImporter bulkDataImporter,
+            InventoryRepository inventoryRepository,
+            @Autowired(required = false) com.smartinventory.inventory.repository.StockPositionRepository stockPositionRepository,
+            @Autowired(required = false) CatalogCacheService catalogCacheService,
+            @Autowired(required = false) RestClient.Builder restClientBuilder,
+            @Value("${catalog.service.url:http://localhost:8082}") String catalogServiceUrl) {
+        this.inventoryService = inventoryService;
+        this.queryDialect = queryDialect;
+        this.bulkDataImporter = bulkDataImporter;
+        this.inventoryRepository = inventoryRepository;
+        this.stockPositionRepository = stockPositionRepository;
+        this.catalogCacheService = catalogCacheService;
+        this.catalogRestClient = (restClientBuilder != null ? restClientBuilder : RestClient.builder()).build();
+        this.catalogServiceUrl = catalogServiceUrl;
+    }
 
     public InventoryController(
             InventoryService inventoryService,
             QueryDialect queryDialect,
             BulkDataImporter bulkDataImporter,
             InventoryRepository inventoryRepository,
-            @org.springframework.beans.factory.annotation.Autowired(required = false) com.smartinventory.inventory.repository.StockPositionRepository stockPositionRepository) {
-        this.inventoryService = inventoryService;
-        this.queryDialect = queryDialect;
-        this.bulkDataImporter = bulkDataImporter;
-        this.inventoryRepository = inventoryRepository;
-        this.stockPositionRepository = stockPositionRepository;
+            com.smartinventory.inventory.repository.StockPositionRepository stockPositionRepository) {
+        this(inventoryService, queryDialect, bulkDataImporter, inventoryRepository, stockPositionRepository, null, null, "http://localhost:8082");
     }
 
     private Sort parseSortParam(String sort) {
@@ -104,6 +129,7 @@ public class InventoryController {
             @RequestParam(defaultValue = "20") int size) {
         int validPage = Math.max(0, page);
         int validSize = Math.min(Math.max(1, size), 200);
+        SqlInjectionDetector.logIfSuspicious(q, "q");
         log.debug("GET /api/inventory requested with q: {}, location: {}, lowStock: {}, sort: {}, page: {}, size: {}",
                 q, location, lowStock, sort, validPage, validSize);
 
@@ -138,6 +164,45 @@ public class InventoryController {
         responseMap.put("outOfStockCount", outOfStockCount);
         responseMap.put("overstockedCount", overstockedCount);
         responseMap.put("warehouseBreakdown", warehouseSummary != null ? warehouseSummary : List.of());
+
+        if (catalogCacheService != null) {
+            List<Map<String, Object>> catalogItems = catalogCacheService.getCatalogList(catalogRestClient, catalogServiceUrl);
+            boolean cacheFresh = catalogCacheService.isCacheValid();
+            if (catalogItems != null && !catalogItems.isEmpty()) {
+                List<InventoryItem> activeItems = inventoryRepository.findAll();
+                double totalValuation = 0.0;
+                int pricedSkus = 0;
+                Map<String, Double> categoryTotals = new HashMap<>();
+
+                if (activeItems != null) {
+                    for (InventoryItem item : activeItems) {
+                        Map<String, Object> product = catalogCacheService.getCatalogProductBySku(item.getSku());
+                        if (product != null && product.get("price") instanceof Number priceNum) {
+                            double val = item.getQuantity() * priceNum.doubleValue();
+                            totalValuation += val;
+                            pricedSkus++;
+                            String cat = product.get("category") != null ? String.valueOf(product.get("category")) : "General";
+                            categoryTotals.merge(cat, val, Double::sum);
+                        }
+                    }
+                }
+
+                List<Map<String, Object>> categoryValuation = new ArrayList<>();
+                categoryTotals.forEach((cat, val) -> categoryValuation.add(Map.of(
+                        "category", cat,
+                        "value", Math.round(val * 100.0) / 100.0
+                )));
+
+                responseMap.put("totalValuation", Math.round(totalValuation * 100.0) / 100.0);
+                responseMap.put("pricedSkuCount", pricedSkus);
+                responseMap.put("valuationStale", !cacheFresh);
+                responseMap.put("categoryValuation", categoryValuation);
+            } else {
+                responseMap.put("totalValuation", null);
+                responseMap.put("valuationStale", true);
+                responseMap.put("categoryValuation", List.of());
+            }
+        }
 
         return ResponseEntity.ok(responseMap);
     }
@@ -226,7 +291,8 @@ public class InventoryController {
             @Valid @RequestBody StockAdjustmentRequest req) {
 
         int quantityChange = req.quantityChange() != null ? req.quantityChange() : 0;
-        String transactionType = req.transactionType() != null && !req.transactionType().isBlank() ? req.transactionType() : "ADJUSTMENT";
+        String rawType = req.transactionType() != null && !req.transactionType().isBlank() ? req.transactionType() : "ADJUSTMENT";
+        String transactionType = com.smartinventory.inventory.model.StockTransactionType.fromStringOrThrow(rawType).name();
         String referenceId = req.referenceId() != null && !req.referenceId().isBlank() ? req.referenceId() : "SYSTEM";
 
         log.info("POST /api/inventory/{}/adjust requested: qtyChange={}, type={}, ref={}",
@@ -275,6 +341,17 @@ public class InventoryController {
             return ResponseEntity.ok(positions);
         }
         return ResponseEntity.ok(List.of());
+    }
+
+    @PostMapping(value = "/transfers", produces = MediaType.APPLICATION_JSON_VALUE)
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'ENTRY_OPERATOR')")
+    @Operation(summary = "Transfer stock atomically between warehouse locations")
+    public ResponseEntity<com.smartinventory.inventory.dto.StockTransferResponse> transferStock(
+            @Valid @RequestBody com.smartinventory.inventory.dto.StockTransferRequest req) {
+        log.info("POST /api/inventory/transfers requested: sku={}, from={}, to={}, qty={}",
+                req.sku(), req.fromLocationId(), req.toLocationId(), req.quantity());
+        com.smartinventory.inventory.dto.StockTransferResponse response = inventoryService.transferStock(req);
+        return ResponseEntity.ok(response);
     }
 
     @GetMapping("/database-info")

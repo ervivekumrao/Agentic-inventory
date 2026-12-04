@@ -18,6 +18,8 @@ package com.smartinventory.inventory.repository;
 
 import com.smartinventory.inventory.model.PurchaseOrder;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
@@ -30,4 +32,8 @@ public interface PurchaseOrderRepository extends JpaRepository<PurchaseOrder, Lo
     List<PurchaseOrder> findByStatusIn(List<String> statuses);
     List<PurchaseOrder> findBySupplierCode(String supplierCode);
     boolean existsByOrderNumber(String orderNumber);
+
+    @Query("SELECT COUNT(item) FROM PurchaseOrder po JOIN po.items item " +
+           "WHERE item.sku = :sku AND po.status IN :openStatuses")
+    long countOpenPoLinesForSku(@Param("sku") String sku, @Param("openStatuses") List<String> openStatuses);
 }

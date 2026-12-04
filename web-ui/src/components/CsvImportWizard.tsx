@@ -16,7 +16,7 @@
 
 import React, { useState } from 'react';
 import * as XLSX from 'xlsx';
-import { Upload, Download, AlertTriangle, FileText, CheckCircle2, XCircle, RefreshCw } from 'lucide-react';
+import { Upload, Download, FileText, CheckCircle2, XCircle, RefreshCw } from 'lucide-react';
 import { Modal } from './ui/Modal';
 import { apiClient, normalizeError } from '../api/client';
 import { useCan } from '../hooks/useCan';
@@ -96,7 +96,7 @@ export const CsvImportWizard: React.FC<CsvImportWizardProps> = ({ isOpen, onClos
     formData.append('file', selectedFile);
 
     try {
-      const response = await apiClient.post<BulkImportResult>('/api/inventory/import/file', formData, {
+      const response = await apiClient.post<BulkImportResult>('/api/v1/inventory/import/file', formData, {
         headers: { 'Content-Type': 'multipart/form-data' },
       });
       setImportResult(response.data);
@@ -146,11 +146,12 @@ export const CsvImportWizard: React.FC<CsvImportWizardProps> = ({ isOpen, onClos
   return (
     <Modal isOpen={isOpen} onClose={onClose} title="CSV Bulk Import Wizard" maxWidth="max-w-2xl">
       <div className="space-y-6">
-        {/* Warning Note */}
-        <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs flex items-center gap-2">
-          <AlertTriangle className="w-4 h-4 shrink-0 text-amber-400" />
+        {/* Delta Import Note */}
+        <div className="p-3.5 rounded-xl bg-sky-500/10 border border-sky-500/30 text-sky-200 text-xs flex items-center gap-2">
+          <FileText className="w-4 h-4 shrink-0 text-sky-400" />
           <span>
-            <strong>Warning:</strong> Bulk import overwrites existing stock quantities in the database.
+            <strong>Delta Import:</strong> Sets each SKU to the target quantity using an{' '}
+            <code className="font-mono text-[11px]">IMPORT_ADJUSTMENT</code> ledger delta (unchanged rows write no ledger entry).
           </span>
         </div>
 

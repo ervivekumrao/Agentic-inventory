@@ -105,4 +105,48 @@ class AiAgentServiceTest {
         assertFalse(response.getAnswer().contains("FAKE-SKU"));
         assertTrue(response.getAnswer().contains("SKU-GENUINE"));
     }
+
+    @Test
+    void processQuery_shouldSumMultiLocationStockPositionsAcrossWarehouses() {
+        var stockPosRepo = mock(com.smartinventory.inventory.repository.StockPositionRepository.class);
+        AiAgentService multiLocAiService = new AiAgentService(
+                inventoryRepository, stockPosRepo, restClient, "http://localhost:8083", "http://localhost:8082");
+
+        InventoryItem item = new InventoryItem("SKU-MULTI", 10, 5, "WH-NORTH");
+        when(inventoryRepository.findTop250By()).thenReturn(List.of(item));
+        when(stockPosRepo.findBySku("SKU-MULTI")).thenReturn(List.of(
+                new com.smartinventory.inventory.model.StockPosition("SKU-MULTI", "WH-NORTH", "DEFAULT", 35, 0, 0),
+                new com.smartinventory.inventory.model.StockPosition("SKU-MULTI", "WH-SOUTH", "DEFAULT", 15, 0, 0)
+        ));
+
+        AiQueryRequest request = new AiQueryRequest("Give me an inventory overview");
+        AiQueryResponse response = multiLocAiService.processQuery(request);
+
+        assertNotNull(response);
+        assertEquals(1, request.getInventoryContext().size());
+        assertEquals(50, request.getInventoryContext().get(0).get("quantity"));
+        assertNotNull(request.getInventoryContext().get(0).get("locations"));
+        assertTrue(response.getAnswer().contains("50 units"));
+    }
+
+    @Test
+    void processQuery_shouldHandleTopNAndValuationFallbackSorting() {
+        InventoryItem i1 = new InventoryItem("SKU-A", 12, 5, "WH-1");
+        InventoryItem i2 = new InventoryItem("SKU-B", 600, 10, "WH-2");
+        InventoryItem i3 = new InventoryItem("SKU-C", 0, 5, "WH-1");
+        when(inventoryRepository.findTop250By()).thenReturn(List.of(i1, i2, i3));
+
+        var topQty = aiAgentService.processQuery(new AiQueryRequest("Show top 2 items by quantity"));
+        assertTrue(topQty.getAnswer().contains("Top 2 Inventory Items"));
+        assertTrue(topQty.getAnswer().contains("SKU-B"));
+
+        var lowestQty = aiAgentService.processQuery(new AiQueryRequest("Show lowest 2 items"));
+        assertTrue(lowestQty.getAnswer().contains("Quantity Ascending"));
+
+        var valuation = aiAgentService.processQuery(new AiQueryRequest("Show highest value items"));
+        assertTrue(valuation.getAnswer().contains("Valuation Descending"));
+
+        var price = aiAgentService.processQuery(new AiQueryRequest("Show cheapest items by price"));
+        assertTrue(price.getAnswer().contains("Price Ascending"));
+    }
 }

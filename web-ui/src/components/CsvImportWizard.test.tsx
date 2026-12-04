@@ -32,33 +32,27 @@ vi.mock('../api/client', async () => {
 });
 
 describe('CsvImportWizard Component', () => {
+  const managerUser = { username: 'testuser', roles: ['ROLE_MANAGER'] };
+
   beforeEach(() => {
-    localStorage.clear();
     vi.clearAllMocks();
   });
 
-  const setupAuth = (role: string) => {
-    localStorage.setItem('smart_inventory_jwt', 'header.eyJleHAiOjI1MjQ2MDgwMDB9.signature');
-    localStorage.setItem('smart_inventory_user', JSON.stringify({ username: 'testuser', roles: [role] }));
-  };
-
-  it('renders step 1 with upload input and warning note for MANAGER', () => {
-    setupAuth('ROLE_MANAGER');
+  it('renders step 1 with upload input and delta import note for MANAGER', () => {
     render(
-      <AuthProvider>
+      <AuthProvider initialUser={managerUser}>
         <CsvImportWizard isOpen={true} onClose={vi.fn()} onSuccess={vi.fn()} />
       </AuthProvider>
     );
 
     expect(screen.getByText(/CSV Bulk Import Wizard/i)).toBeInTheDocument();
     expect(screen.getByText(/Download CSV Template/i)).toBeInTheDocument();
-    expect(screen.getByText(/Bulk import overwrites existing stock quantities/i)).toBeInTheDocument();
+    expect(screen.getByText(/IMPORT_ADJUSTMENT/i)).toBeInTheDocument();
   });
 
   it('shows header error when selected CSV file lacks mandatory sku column', async () => {
-    setupAuth('ROLE_MANAGER');
     render(
-      <AuthProvider>
+      <AuthProvider initialUser={managerUser}>
         <CsvImportWizard isOpen={true} onClose={vi.fn()} onSuccess={vi.fn()} />
       </AuthProvider>
     );
@@ -74,7 +68,6 @@ describe('CsvImportWizard Component', () => {
   });
 
   it('parses valid CSV, renders step 2 preview, and submits file to import API', async () => {
-    setupAuth('ROLE_MANAGER');
     const mockPost = vi.mocked(apiClientModule.apiClient.post);
     mockPost.mockResolvedValue({
       data: {
@@ -91,7 +84,7 @@ describe('CsvImportWizard Component', () => {
     const handleSuccess = vi.fn();
 
     render(
-      <AuthProvider>
+      <AuthProvider initialUser={managerUser}>
         <CsvImportWizard isOpen={true} onClose={vi.fn()} onSuccess={handleSuccess} />
       </AuthProvider>
     );
@@ -110,14 +103,13 @@ describe('CsvImportWizard Component', () => {
     fireEvent.click(screen.getByRole('button', { name: /Confirm & Upload/i }));
 
     await waitFor(() => {
-      expect(mockPost).toHaveBeenCalledWith('/api/inventory/import/file', expect.any(FormData), expect.any(Object));
+      expect(mockPost).toHaveBeenCalledWith('/api/v1/inventory/import/file', expect.any(FormData), expect.any(Object));
       expect(screen.getByText(/Successfully bulk imported 1 of 1 items in 120 ms/i)).toBeInTheDocument();
       expect(handleSuccess).toHaveBeenCalled();
     });
   });
 
   it('handles partial-failure response with error log download option', async () => {
-    setupAuth('ROLE_MANAGER');
     const mockPost = vi.mocked(apiClientModule.apiClient.post);
     mockPost.mockResolvedValue({
       data: {
@@ -132,7 +124,7 @@ describe('CsvImportWizard Component', () => {
     });
 
     render(
-      <AuthProvider>
+      <AuthProvider initialUser={managerUser}>
         <CsvImportWizard isOpen={true} onClose={vi.fn()} onSuccess={vi.fn()} />
       </AuthProvider>
     );

@@ -32,25 +32,16 @@ import java.util.Optional;
 public interface InventoryRepository extends JpaRepository<InventoryItem, Long>, JpaSpecificationExecutor<InventoryItem> {
     Optional<InventoryItem> findBySku(String sku);
 
+    @Query(value = "SELECT * FROM inventory_items WHERE sku = :sku", nativeQuery = true)
+    Optional<InventoryItem> findBySkuIncludingDeleted(@Param("sku") String sku);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT i FROM InventoryItem i WHERE i.sku = :sku")
     Optional<InventoryItem> findBySkuForUpdate(@Param("sku") String sku);
 
     @org.springframework.data.jpa.repository.Modifying(clearAutomatically = true, flushAutomatically = true)
-    @Query("UPDATE InventoryItem i SET i.quantity = i.quantity - :count WHERE i.sku = :sku AND i.quantity >= :count")
+    @Query("UPDATE InventoryItem i SET i.quantity = i.quantity - :count WHERE i.sku = :sku AND i.quantity >= :count AND i.deletedAt IS NULL")
     int decrementStockIfSufficient(@Param("sku") String sku, @Param("count") int count);
-
-    @org.springframework.data.jpa.repository.Modifying(clearAutomatically = true, flushAutomatically = true)
-    @Query("UPDATE InventoryItem i SET i.reservedQuantity = i.reservedQuantity + :count, i.quantity = i.quantity - :count WHERE i.sku = :sku AND i.quantity >= :count")
-    int reserveCounterStockAtomic(@Param("sku") String sku, @Param("count") int count);
-
-    @org.springframework.data.jpa.repository.Modifying(clearAutomatically = true, flushAutomatically = true)
-    @Query("UPDATE InventoryItem i SET i.reservedQuantity = i.reservedQuantity - :count, i.quantity = i.quantity + :count WHERE i.sku = :sku AND i.reservedQuantity >= :count")
-    int releaseCounterStockAtomic(@Param("sku") String sku, @Param("count") int count);
-
-    @org.springframework.data.jpa.repository.Modifying(clearAutomatically = true, flushAutomatically = true)
-    @Query("UPDATE InventoryItem i SET i.reservedQuantity = i.reservedQuantity - :count WHERE i.sku = :sku AND i.reservedQuantity >= :count")
-    int claimCounterStockAtomic(@Param("sku") String sku, @Param("count") int count);
 
     @Query("SELECT i FROM InventoryItem i WHERE i.quantity <= i.reorderThreshold")
     List<InventoryItem> findLowStockItems();

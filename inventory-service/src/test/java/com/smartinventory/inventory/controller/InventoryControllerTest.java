@@ -65,6 +65,9 @@ class InventoryControllerTest {
     @MockitoBean
     private com.smartinventory.inventory.repository.InventoryRepository inventoryRepository;
 
+    @MockitoBean
+    private com.smartinventory.inventory.repository.StockPositionRepository stockPositionRepository;
+
     @Test
     @WithMockUser
     void getAllInventory_shouldReturnList() throws Exception {
@@ -191,6 +194,22 @@ class InventoryControllerTest {
     }
 
     @Test
+    @WithMockUser(username = "admin", roles = {"ADMIN"})
+    void adjustStock_shouldReturnBadRequest_whenTransactionTypeNotWhitelisted() throws Exception {
+        Map<String, Object> req = Map.of(
+                "quantityChange", 10,
+                "transactionType", "BOGUS_TYPE",
+                "referenceId", "PO-99"
+        );
+
+        mockMvc.perform(post("/api/inventory/SKU-001/adjust")
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(req)))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     @WithMockUser
     void getTransactions_shouldReturnList() throws Exception {
         StockTransaction tx = new StockTransaction("SKU-001", 10, "IN", "PO-99");
@@ -213,6 +232,18 @@ class InventoryControllerTest {
 
     @Test
     @WithMockUser(username = "admin", roles = {"ADMIN"})
+    void deleteInventoryItem_shouldReturnConflict_whenBlockedByReservationsOrOpenPo() throws Exception {
+        org.mockito.Mockito.doThrow(new IllegalStateException("Cannot delete inventory item for SKU SKU-001: active reservations exist."))
+                .when(inventoryService).deleteInventoryItem("SKU-001");
+
+        mockMvc.perform(delete("/api/inventory/SKU-001")
+                .with(csrf()))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error").value("Cannot delete inventory item for SKU SKU-001: active reservations exist."));
+    }
+
+    @Test
+    @WithMockUser(username = "admin", roles = {"ADMIN"})
     void importInventoryCsvText_shouldReturnBulkImportResult() throws Exception {
         com.smartinventory.inventory.dto.BulkImportResult result = new com.smartinventory.inventory.dto.BulkImportResult(true, 1, 1, 0, 10, "Success");
         when(bulkDataImporter.importFromCsvContent(any(String.class))).thenReturn(result);
@@ -224,5 +255,61 @@ class InventoryControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.importedRecords").value(1));
+    }
+
+    @Test
+    @WithMockUser
+    void getMultiLocationStock_shouldReturnPositions() throws Exception {
+        com.smartinventory.inventory.model.StockPosition pos =
+                new com.smartinventory.inventory.model.StockPosition("SKU-001", "WH-1", "DEFAULT", 40, 5, 0);
+        when(stockPositionRepository.findBySku("SKU-001")).thenReturn(List.of(pos));
+
+        mockMvc.perform(get("/api/inventory/SKU-001/locations"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].locationId").value("WH-1"))
+                .andExpect(jsonPath("$[0].onHandQuantity").value(40))
+                .andExpect(jsonPath("$[0].availableToPromise").value(35));
+    }
+
+    @Test
+    @WithMockUser(username = "operator", roles = {"ENTRY_OPERATOR"})
+    void transferStock_shouldReturnResponse_forOperator() throws Exception {
+        var response = new com.smartinventory.inventory.dto.StockTransferResponse(
+                "SKU-001", "WH-1", "WH-2", "DEFAULT", 10, 30, 20, 50, "XFER-1");
+        when(inventoryService.transferStock(any(com.smartinventory.inventory.dto.StockTransferRequest.class)))
+                .thenReturn(response);
+
+        Map<String, Object> req = Map.of(
+                "sku", "SKU-001",
+                "fromLocationId", "WH-1",
+                "toLocationId", "WH-2",
+                "quantity", 10,
+                "referenceId", "XFER-1"
+        );
+
+        mockMvc.perform(post("/api/inventory/transfers")
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(req)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.transferredQuantity").value(10))
+                .andExpect(jsonPath("$.referenceId").value("XFER-1"));
+    }
+
+    @Test
+    @WithMockUser(username = "viewer", roles = {"USER"})
+    void transferStock_shouldReturnForbidden_forViewerRole() throws Exception {
+        Map<String, Object> req = Map.of(
+                "sku", "SKU-001",
+                "fromLocationId", "WH-1",
+                "toLocationId", "WH-2",
+                "quantity", 10
+        );
+
+        mockMvc.perform(post("/api/inventory/transfers")
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(req)))
+                .andExpect(status().isForbidden());
     }
 }

@@ -17,7 +17,9 @@
 package com.smartinventory.inventory.repository;
 
 import com.smartinventory.inventory.model.StockPosition;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -32,6 +34,16 @@ public interface StockPositionRepository extends JpaRepository<StockPosition, Lo
     List<StockPosition> findBySku(String sku);
 
     Optional<StockPosition> findBySkuAndLocationIdAndLotId(String sku, String locationId, String lotId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT p FROM StockPosition p WHERE p.sku = :sku AND p.locationId = :locationId AND p.lotId = :lotId")
+    Optional<StockPosition> findBySkuAndLocationIdAndLotIdForUpdate(
+            @Param("sku") String sku,
+            @Param("locationId") String locationId,
+            @Param("lotId") String lotId);
+
+    @Query("SELECT COALESCE(SUM(p.onHandQuantity), 0) FROM StockPosition p WHERE p.sku = :sku")
+    long sumOnHandBySku(@Param("sku") String sku);
 
     @Modifying
     @Query("UPDATE StockPosition p SET p.reservedQuantity = p.reservedQuantity + :qty " +

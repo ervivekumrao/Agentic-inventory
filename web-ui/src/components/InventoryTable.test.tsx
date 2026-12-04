@@ -26,8 +26,9 @@ vi.mock('../api/inventory');
 vi.mock('../api/locations');
 
 describe('InventoryTable Component (Server-Side Pagination & Filtering)', () => {
+  const managerUser = { username: 'testuser', roles: ['ROLE_MANAGER'] };
+
   beforeEach(() => {
-    localStorage.clear();
     window.history.replaceState(null, '', '/');
     vi.clearAllMocks();
     vi.mocked(locationsApi.getLocations).mockResolvedValue([
@@ -46,15 +47,9 @@ describe('InventoryTable Component (Server-Side Pagination & Filtering)', () => 
     });
   });
 
-  const setupAuth = (role: string) => {
-    localStorage.setItem('smart_inventory_jwt', 'header.eyJleHAiOjI1MjQ2MDgwMDB9.signature');
-    localStorage.setItem('smart_inventory_user', JSON.stringify({ username: 'testuser', roles: [role] }));
-  };
-
   it('triggers API call with debounced q parameter when typing in search box', async () => {
-    setupAuth('ROLE_MANAGER');
     render(
-      <AuthProvider>
+      <AuthProvider initialUser={managerUser}>
         <InventoryTable />
       </AuthProvider>
     );
@@ -86,9 +81,8 @@ describe('InventoryTable Component (Server-Side Pagination & Filtering)', () => 
   });
 
   it('triggers API call with location and lowStock filter params', async () => {
-    setupAuth('ROLE_MANAGER');
     render(
-      <AuthProvider>
+      <AuthProvider initialUser={managerUser}>
         <InventoryTable />
       </AuthProvider>
     );
@@ -112,9 +106,8 @@ describe('InventoryTable Component (Server-Side Pagination & Filtering)', () => 
   });
 
   it('triggers API call with updated page size', async () => {
-    setupAuth('ROLE_MANAGER');
     render(
-      <AuthProvider>
+      <AuthProvider initialUser={managerUser}>
         <InventoryTable />
       </AuthProvider>
     );

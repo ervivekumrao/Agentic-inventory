@@ -16,6 +16,7 @@
 
 package com.smartinventory.inventory.service;
 
+import com.smartinventory.inventory.config.DownstreamResilienceConfig;
 import com.smartinventory.inventory.dto.AiQueryRequest;
 import com.smartinventory.inventory.dto.AiQueryResponse;
 import com.smartinventory.inventory.dto.RuntimeConfigDto;
@@ -23,8 +24,13 @@ import com.smartinventory.inventory.model.InventoryItem;
 import com.smartinventory.inventory.repository.InventoryRepository;
 import com.smartinventory.inventory.repository.InventorySummaryProjection;
 import com.smartinventory.inventory.security.pii.PiiLogSanitizer;
+import io.github.resilience4j.bulkhead.Bulkhead;
+import io.github.resilience4j.bulkhead.BulkheadRegistry;
+import io.github.resilience4j.circuitbreaker.CircuitBreaker;
+import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
@@ -37,6 +43,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Supplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -49,6 +56,8 @@ public class AiAgentService {
     private final CatalogCacheService catalogCacheService;
     private final RuntimeConfigService runtimeConfigService;
     private final RestClient restClient;
+    private final CircuitBreaker forecastingCircuitBreaker;
+    private final Bulkhead forecastingBulkhead;
 
     @Value("${forecasting.service.url:http://localhost:8083}")
     private String forecastingServiceUrl;
@@ -65,27 +74,61 @@ public class AiAgentService {
     @net.devh.boot.grpc.client.inject.GrpcClient("forecasting-service")
     private com.smartinventory.forecasting.grpc.v1.ForecastingServiceGrpc.ForecastingServiceBlockingStub forecastingGrpcStub;
 
+    @Autowired(required = false)
+    private com.smartinventory.inventory.repository.StockPositionRepository stockPositionRepository;
+
     @Autowired
-    public AiAgentService(InventoryRepository inventoryRepository, CatalogCacheService catalogCacheService, RuntimeConfigService runtimeConfigService) {
+    public AiAgentService(
+            InventoryRepository inventoryRepository,
+            CatalogCacheService catalogCacheService,
+            RuntimeConfigService runtimeConfigService,
+            @Autowired(required = false) RestClient.Builder restClientBuilder,
+            @Autowired(required = false) CircuitBreakerRegistry circuitBreakerRegistry,
+            @Autowired(required = false) BulkheadRegistry bulkheadRegistry) {
         this.inventoryRepository = inventoryRepository;
         this.catalogCacheService = catalogCacheService;
         this.runtimeConfigService = runtimeConfigService;
+        this.forecastingCircuitBreaker = circuitBreakerRegistry != null
+                ? circuitBreakerRegistry.circuitBreaker(DownstreamResilienceConfig.FORECASTING_CB)
+                : DownstreamResilienceConfig.createDefaultCircuitBreakerRegistry().circuitBreaker(DownstreamResilienceConfig.FORECASTING_CB);
+        this.forecastingBulkhead = bulkheadRegistry != null
+                ? bulkheadRegistry.bulkhead(DownstreamResilienceConfig.FORECASTING_BULKHEAD)
+                : DownstreamResilienceConfig.createDefaultBulkheadRegistry().bulkhead(DownstreamResilienceConfig.FORECASTING_BULKHEAD);
 
         SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
         requestFactory.setConnectTimeout(5000);
         requestFactory.setReadTimeout(15000);
-        this.restClient = RestClient.builder()
+        RestClient.Builder builder = restClientBuilder != null ? restClientBuilder : RestClient.builder();
+        this.restClient = builder
                 .requestFactory(requestFactory)
                 .build();
     }
 
+    public AiAgentService(InventoryRepository inventoryRepository, CatalogCacheService catalogCacheService, RuntimeConfigService runtimeConfigService) {
+        this(inventoryRepository, catalogCacheService, runtimeConfigService, null, null, null);
+    }
+
     public AiAgentService(InventoryRepository inventoryRepository, RestClient restClient, String forecastingServiceUrl, String catalogServiceUrl) {
+        this(inventoryRepository, null, restClient, forecastingServiceUrl, catalogServiceUrl);
+    }
+
+    public AiAgentService(
+            InventoryRepository inventoryRepository,
+            com.smartinventory.inventory.repository.StockPositionRepository stockPositionRepository,
+            RestClient restClient,
+            String forecastingServiceUrl,
+            String catalogServiceUrl) {
         this.inventoryRepository = inventoryRepository;
+        this.stockPositionRepository = stockPositionRepository;
         this.catalogCacheService = new CatalogCacheService();
         this.runtimeConfigService = new RuntimeConfigService();
         this.restClient = restClient;
         this.forecastingServiceUrl = forecastingServiceUrl;
         this.catalogServiceUrl = catalogServiceUrl;
+        this.forecastingCircuitBreaker = DownstreamResilienceConfig.createDefaultCircuitBreakerRegistry()
+                .circuitBreaker(DownstreamResilienceConfig.FORECASTING_CB);
+        this.forecastingBulkhead = DownstreamResilienceConfig.createDefaultBulkheadRegistry()
+                .bulkhead(DownstreamResilienceConfig.FORECASTING_BULKHEAD);
     }
 
     public AiQueryResponse processQuery(AiQueryRequest request) {
@@ -151,7 +194,28 @@ public class AiAgentService {
         for (InventoryItem item : items) {
             Map<String, Object> map = new HashMap<>();
             map.put("sku", item.getSku());
-            map.put("quantity", item.getQuantity());
+            int effectiveQuantity = item.getQuantity() != null ? item.getQuantity() : 0;
+            if (stockPositionRepository != null) {
+                List<com.smartinventory.inventory.model.StockPosition> positions = stockPositionRepository.findBySku(item.getSku());
+                if (positions != null && !positions.isEmpty()) {
+                    effectiveQuantity = positions.stream()
+                            .mapToInt(p -> p.getOnHandQuantity() != null ? p.getOnHandQuantity() : 0)
+                            .sum();
+                    List<Map<String, Object>> locBreakdown = positions.stream()
+                            .map(p -> {
+                                Map<String, Object> lm = new HashMap<>();
+                                lm.put("locationId", p.getLocationId());
+                                lm.put("lotId", p.getLotId());
+                                lm.put("onHandQuantity", p.getOnHandQuantity());
+                                lm.put("reservedQuantity", p.getReservedQuantity());
+                                lm.put("availableToPromise", p.getAvailableToPromise());
+                                return lm;
+                            })
+                            .toList();
+                    map.put("locations", locBreakdown);
+                }
+            }
+            map.put("quantity", effectiveQuantity);
             map.put("reorderThreshold", item.getReorderThreshold());
             map.put("warehouseLocation", item.getWarehouseLocation());
             contextList.add(map);
@@ -164,26 +228,43 @@ public class AiAgentService {
         request.setCatalogContext(catalogList != null ? catalogList : List.of());
         log.debug("Hydrated server-managed catalog context with {} products", request.getCatalogContext().size());
 
-        // 3. Delegate to Forecasting AI Agent service
+        // 3. Delegate to Forecasting AI Agent service under Resilience4j CircuitBreaker + Bulkhead
+        Supplier<AiQueryResponse> downstreamCall = Bulkhead.decorateSupplier(
+                forecastingBulkhead,
+                CircuitBreaker.decorateSupplier(forecastingCircuitBreaker, () -> {
+                    log.debug("Delegating query to forecasting AI service at {}", forecastingServiceUrl);
+                    String apiKey = (forecastingApiKey != null && !forecastingApiKey.isBlank())
+                            ? forecastingApiKey
+                            : System.getenv("FORECASTING_API_KEY");
+                    var requestSpec = restClient.post()
+                            .uri(forecastingServiceUrl + "/api/ai/agent/chat")
+                            .contentType(MediaType.APPLICATION_JSON);
+                    if (apiKey != null && !apiKey.isBlank()) {
+                        requestSpec.header("X-API-KEY", apiKey);
+                    }
+                    String correlationId = MDC.get("correlationId");
+                    if (correlationId != null && !correlationId.isBlank()) {
+                        requestSpec.header("X-Correlation-ID", correlationId);
+                    }
+                    String traceId = MDC.get("traceId");
+                    String spanId = MDC.get("spanId");
+                    if (traceId != null && traceId.length() == 32 && spanId != null && spanId.length() == 16) {
+                        requestSpec.header("traceparent", "00-" + traceId + "-" + spanId + "-01");
+                    }
+                    return requestSpec
+                            .body(request)
+                            .retrieve()
+                            .body(AiQueryResponse.class);
+                })
+        );
+
         try {
-            log.debug("Delegating query to forecasting AI service at {}", forecastingServiceUrl);
-            String apiKey = (forecastingApiKey != null && !forecastingApiKey.isBlank())
-                    ? forecastingApiKey
-                    : System.getenv("FORECASTING_API_KEY");
-            var requestSpec = restClient.post()
-                    .uri(forecastingServiceUrl + "/api/ai/agent/chat")
-                    .contentType(MediaType.APPLICATION_JSON);
-            if (apiKey != null && !apiKey.isBlank()) {
-                requestSpec.header("X-API-KEY", apiKey);
-            }
-            AiQueryResponse response = requestSpec
-                    .body(request)
-                    .retrieve()
-                    .body(AiQueryResponse.class);
+            AiQueryResponse response = downstreamCall.get();
             log.debug("Successfully received response from forecasting service with risk level: {}", response != null ? response.getRiskLevel() : "N/A");
             return response;
         } catch (Exception e) {
-            log.warn("Call to forecasting service failed at {}: {}. Generating local fallback response.", forecastingServiceUrl, e.getMessage());
+            log.warn("Call to forecasting service failed or circuit open (state={}) at {}: {}. Generating local fallback response.",
+                    forecastingCircuitBreaker.getState(), forecastingServiceUrl, e.getMessage());
             return generateFallbackResponse(request);
         }
     }

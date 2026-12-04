@@ -20,12 +20,16 @@ import jakarta.persistence.*;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import org.hibernate.annotations.SQLRestriction;
+
 import java.time.Instant;
 
 @Entity
 @Table(name = "inventory_items", indexes = {
-    @Index(name = "idx_sku", columnList = "sku", unique = true)
+    @Index(name = "idx_sku", columnList = "sku", unique = true),
+    @Index(name = "idx_inv_deleted_at", columnList = "deleted_at")
 })
+@SQLRestriction("deleted_at IS NULL")
 public class InventoryItem {
 
     public static final int OVERSTOCK_THRESHOLD_MULTIPLIER = 5;
@@ -59,6 +63,9 @@ public class InventoryItem {
     @Version
     private Long version;
 
+    @Column(name = "deleted_at")
+    private Instant deletedAt;
+
     private Instant updatedAt = Instant.now();
 
     public InventoryItem() {}
@@ -90,6 +97,9 @@ public class InventoryItem {
 
     public Long getVersion() { return version; }
     public void setVersion(Long version) { this.version = version; }
+
+    public Instant getDeletedAt() { return deletedAt; }
+    public void setDeletedAt(Instant deletedAt) { this.deletedAt = deletedAt; }
 
     public Instant getUpdatedAt() { return updatedAt; }
     public void setUpdatedAt(Instant updatedAt) { this.updatedAt = updatedAt; }
