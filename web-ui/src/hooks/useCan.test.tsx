@@ -15,22 +15,15 @@
  */
 
 import { renderHook } from '@testing-library/react';
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { useCan, Permission } from './useCan';
 import { AuthProvider } from '../context/AuthContext';
 import React from 'react';
 
 describe('useCan hook', () => {
-  beforeEach(() => {
-    localStorage.clear();
-  });
-
   const getPermissionsForRole = (roles: string[]) => {
-    localStorage.setItem('smart_inventory_jwt', 'header.eyJleHAiOjI1MjQ2MDgwMDB9.signature');
-    localStorage.setItem('smart_inventory_user', JSON.stringify({ username: 'testuser', roles }));
-
     const wrapper = ({ children }: { children: React.ReactNode }) => (
-      <AuthProvider>{children}</AuthProvider>
+      <AuthProvider initialUser={{ username: 'testuser', roles }}>{children}</AuthProvider>
     );
 
     const permissions: Record<Permission, boolean> = {

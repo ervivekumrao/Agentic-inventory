@@ -26,8 +26,9 @@ vi.mock('../api/inventory');
 vi.mock('../api/locations');
 
 describe('AddItemModal Component', () => {
+  const managerUser = { username: 'testuser', roles: ['ROLE_MANAGER'] };
+
   beforeEach(() => {
-    localStorage.clear();
     vi.clearAllMocks();
     vi.mocked(locationsApi.getLocations).mockResolvedValue([
       { code: 'WH-1', name: 'Warehouse 1' },
@@ -35,15 +36,9 @@ describe('AddItemModal Component', () => {
     ]);
   });
 
-  const setupAuth = (role: string) => {
-    localStorage.setItem('smart_inventory_jwt', 'header.eyJleHAiOjI1MjQ2MDgwMDB9.signature');
-    localStorage.setItem('smart_inventory_user', JSON.stringify({ username: 'testuser', roles: [role] }));
-  };
-
   it('renders modal fields correctly when open', async () => {
-    setupAuth('ROLE_MANAGER');
     render(
-      <AuthProvider>
+      <AuthProvider initialUser={managerUser}>
         <AddItemModal isOpen={true} onClose={vi.fn()} onSuccess={vi.fn()} />
       </AuthProvider>
     );
@@ -58,9 +53,8 @@ describe('AddItemModal Component', () => {
   });
 
   it('shows inline validation error when SKU is empty on submit', async () => {
-    setupAuth('ROLE_MANAGER');
     render(
-      <AuthProvider>
+      <AuthProvider initialUser={managerUser}>
         <AddItemModal isOpen={true} onClose={vi.fn()} onSuccess={vi.fn()} />
       </AuthProvider>
     );
@@ -75,7 +69,6 @@ describe('AddItemModal Component', () => {
   });
 
   it('submits exact JSON body expected by backend on valid form submission', async () => {
-    setupAuth('ROLE_MANAGER');
     vi.mocked(inventoryApi.createInventoryItem).mockResolvedValue({
       id: 1,
       sku: 'TEST-SKU-100',
@@ -88,7 +81,7 @@ describe('AddItemModal Component', () => {
     const handleClose = vi.fn();
 
     render(
-      <AuthProvider>
+      <AuthProvider initialUser={managerUser}>
         <AddItemModal isOpen={true} onClose={handleClose} onSuccess={handleSuccess} />
       </AuthProvider>
     );
@@ -114,7 +107,6 @@ describe('AddItemModal Component', () => {
   });
 
   it('displays duplicate-SKU error returned by backend', async () => {
-    setupAuth('ROLE_MANAGER');
     vi.mocked(inventoryApi.createInventoryItem).mockRejectedValue({
       isAxiosError: true,
       response: {
@@ -126,7 +118,7 @@ describe('AddItemModal Component', () => {
     });
 
     render(
-      <AuthProvider>
+      <AuthProvider initialUser={managerUser}>
         <AddItemModal isOpen={true} onClose={vi.fn()} onSuccess={vi.fn()} />
       </AuthProvider>
     );

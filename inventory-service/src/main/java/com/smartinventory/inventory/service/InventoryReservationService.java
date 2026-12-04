@@ -84,9 +84,6 @@ public class InventoryReservationService {
     private final ReservationProperties reservationProperties;
     private final org.springframework.transaction.support.TransactionTemplate transactionTemplate;
 
-    @Value("${inventory.reservation.kill-switch:false}")
-    private boolean killSwitch = false;
-
     @Value("${inventory.reservation.topup-enabled:false}")
     private boolean topupEnabled = false;
 
@@ -225,9 +222,7 @@ public class InventoryReservationService {
         int ttl = (ttlSeconds != null && ttlSeconds > 0) ? Math.min(ttlSeconds, MAX_TTL_SECONDS) : DEFAULT_TTL_SECONDS;
         Instant expiresAt = Instant.now().plusSeconds(ttl);
 
-        ReservationAllocator allocator = killSwitch
-                ? allocatorSelector.getAllocator("COUNTER")
-                : allocatorSelector.selectDefaultAllocator();
+        ReservationAllocator allocator = allocatorSelector.selectDefaultAllocator();
 
         ReservationResult result;
         try {
@@ -305,7 +300,10 @@ public class InventoryReservationService {
         }
 
         // Shorten master-row lock duration: stage outbox event & stock transaction first
-        transactionRepository.save(new StockTransaction(sku, -claimedCount, "RESERVATION_CLAIM", reservationId));
+        String claimActor = (currentUser != null && !currentUser.isBlank())
+                ? currentUser
+                : com.smartinventory.inventory.security.ActorContext.currentActorOr("RESERVATION");
+        transactionRepository.save(new StockTransaction(sku, -claimedCount, "RESERVATION_CLAIM", reservationId, claimActor, "RESERVATION"));
 
         if (UnitPoolSkipLockedAllocator.STRATEGY_NAME.equals(strategyName)) {
             // Atomic deduction from master ledger (last write before commit)
@@ -424,21 +422,7 @@ public class InventoryReservationService {
 
     private void processExpiredHeaderBatch(List<InventoryReservation> batch) {
         for (InventoryReservation res : batch) {
-            if (com.smartinventory.inventory.service.reservation.CounterReservationAllocator.STRATEGY_NAME.equals(res.getAllocationStrategy())) {
-                ReservationAllocator counterAlloc = allocatorSelector != null
-                        ? allocatorSelector.getAllocator(com.smartinventory.inventory.service.reservation.CounterReservationAllocator.STRATEGY_NAME)
-                        : null;
-                if (counterAlloc instanceof com.smartinventory.inventory.service.reservation.CounterReservationAllocator cra) {
-                    cra.releaseWithStatus(res.getReservationId(), InventoryReservation.STATUS_EXPIRED);
-                } else if (counterAlloc != null) {
-                    counterAlloc.release(res.getReservationId());
-                    res.markExpired();
-                } else {
-                    res.markExpired();
-                }
-            } else {
-                res.markExpired();
-            }
+            res.markExpired();
         }
         reservationRepository.saveAll(batch);
         log.info("Auto-reaper marked batch of {} reservation headers as EXPIRED", batch.size());

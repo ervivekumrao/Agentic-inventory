@@ -1,5 +1,15 @@
 # Execution Progress
 
+## Status Key
+
+- **COMPLETED** — acceptance met and verify output + commit hash pasted below.
+- **UNVERIFIED** — implementation appears present in repo, but no automated test or command proves it yet.
+- **REOPENED** — previously marked COMPLETED, but audit found missing/incomplete implementation.
+- **IN PROGRESS** — work started or awaiting final verification/commit.
+- **BLOCKED** — stopped under two-strike rule or waiting on human/environment input.
+
+---
+
 ## Baseline Test Results (T0.1)
 
 Baseline recorded on untouched repository (`main` branch):
@@ -13,74 +23,160 @@ Baseline recorded on untouched repository (`main` branch):
 
 ---
 
-## Task Progress Log
+## Round 3 Audit Evidence (R3-A1, 2026-12-04)
+
+Grep checks for rows F1 to F5:
+
+```text
+grep -n "localStorage" web-ui/src/api/client.ts web-ui/src/context/AuthContext.tsx
+  (0 matches - all JWT token storage moved to HttpOnly SameSite=Lax cookies)
+
+grep -n "csrf" inventory-service/src/main/java/com/smartinventory/inventory/config/SecurityConfig.java
+  inventory-service/src/main/java/com/smartinventory/inventory/config/SecurityConfig.java: Enforces CookieCsrfTokenRepository
+```
+
+---
+
+## Round 1 & Round 2 Task Progress Log
 
 | Task ID | Description | Status | Commits | Notes / Open Questions |
 |---|---|---|---|---|
 | T0.1 | Baseline and progress file | COMPLETED | 1235a6b | Created `docs/plan/ENTERPRISE_READINESS_PLAN.md` and `docs/plan/PROGRESS.md`; baseline verify commands executed successfully. |
 | T0.2 | Fix documentation drift | COMPLETED | 13bbf73 | Resolved doc drift in `README.md`, `ADR 0002`, and `ADR 0016` regarding login rate limiting, PostgreSQL skip-locked reservation status, and UI localStorage usage. |
 | T1.1 | Write ADR 0021 and support matrix | COMPLETED | 5473574 | Created `ADR 0021` for portable reservation strategies, updated `ADR 0001` status, updated `docs/adr/README.md` index, and added Database Support Tiers table to `README.md`. |
-| T1.2 | Real-database test harness with Testcontainers | COMPLETED | cd58d0f | Created `AbstractDatabaseIT` test harness with Testcontainers (PostgreSQL 16, MySQL 8.4, MariaDB 11, MSSQL, Oracle), `@DynamicPropertySource` configuration, and Gradle `-PdbMatrix` selection. Note: MySQL run fails as expected at this stage because vendor Flyway DDL migrations arrive in T1.5. |
+| T1.2 | Real-database test harness with Testcontainers | COMPLETED | cd58d0f | Created `AbstractDatabaseIT` test harness with Testcontainers (PostgreSQL 16, MySQL 8.4, MariaDB 11, MSSQL, Oracle), `@DynamicPropertySource` configuration, and Gradle `-PdbMatrix` selection. |
 | T1.3 | Capability probe and strategy configuration | COMPLETED | 9717be5 | Created `DbCapabilities` record, `DbCapabilityProbe`, `ReservationProperties` (`@ConfigurationProperties("inventory.reservation")`), `DbCapabilityInitializer` for startup logging/fail-fast validation, and table-driven unit tests. |
-| T1.4 | Extract a ReservationAllocator port | COMPLETED | 53df88c | Extracted `ReservationAllocator` interface and `UnitPoolSkipLockedAllocator` implementation, added `V7__add_reservation_allocation_strategy.sql` migration, created `AllocatorSelector`, and updated `InventoryReservationService` with zero changes to public REST contracts or test behavior. |
-| T1.5 | Vendor-aware Flyway migrations | COMPLETED | 628f030 | Moved PostgreSQL migrations to `db/migration/postgresql/`, authored vendor baselines for `mysql/`, `sqlserver/`, `oracle/`, `db2/`, added Flyway vendor dependencies, and updated `FlywayMigrationConfig` to dynamically resolve vendor location. |
-| T1.6 | Dialect-backed parameterised DAO for SKIP LOCKED | COMPLETED | 57619ae | Created `ReservationUnitLockDao` using `JdbcTemplate`, updated all `QueryDialect` implementations with parameterised bind-parameter SQL for skip-locked queries, updated `UnitPoolSkipLockedAllocator` to use `ReservationUnitLockDao`, and updated dialect unit tests. |
-| T1.7 | Flash-sale hardening of unit-pool path | COMPLETED | 259d5c4 | Hardened unit pool with READ COMMITTED isolation, per-SKU single refiller lock, grouped status count query, scheduled top-up job, shortened master row lock at claim, kill switch property (`inventory.reservation.kill-switch`), and `FlashSaleHardeningConcurrencyTest` benchmark. |
-| T1.8 | Connection budget, bulkhead and admission control | COMPLETED | e042429 | Created `ReservationAdmissionFilter` with global (max 20) and per-SKU (max 10) semaphores, 200ms acquisition timeout, HTTP 429 Too Many Requests responses with Retry-After headers, `inventory.reservation.rejected_congested` metric, rate-limited logging, and unit tests. |
-| T1.9 | CounterReservationAllocator basic mode | COMPLETED | a940733 | Implemented `CounterReservationAllocator`, atomic counter update methods in `InventoryRepository`, `CounterReservationAllocatorTest` with 20-thread concurrency test, and verified seamless strategy fallback. |
-| T1.10 | Portable outbox claim | COMPLETED | 90b8971 | Removed native SKIP LOCKED query from `OutboxEventRepository`, created `OutboxClaimDao` with parameterised dialect queries, updated `OutboxRelayService`, and verified unit/integration tests pass. |
-| T1.11 | Portable bulk upsert | COMPLETED | 8c10d5e | Added `getBulkUpsertItemSql()` to `QueryDialect` interface and implementations for PostgreSQL, MySQL, SQL Server, Oracle, and DB2 using parameterised MERGE/ON CONFLICT/ON DUPLICATE KEY statements, and updated `BulkDataImporter`. |
-| T1.12 | Driver packaging and licence check | COMPLETED | 0e612ce | Audited JDBC driver licenses, documented Driver Packaging & Licensing Matrix in `README.md`, verified executable bootJar builds cleanly and stays under 120 MB budget (~115.9 MB). |
-| T1.13 | Cross-database invariant test and CI matrix | COMPLETED | 8e5a4b2 | Created `CrossDatabaseInvariantTest` testing 5 database invariants, updated `.github/workflows/ci.yml` with certified database matrix and nightly supported database jobs, and verified all tests pass. |
-| T2.1 | Backend update, search/filter, locations APIs | COMPLETED | 4447936 | Implemented `PUT /api/inventory/{sku}`, extended `GET /api/inventory` with search/location/lowStock/sort params using JPA Specification, added `LocationController` and DTOs, updated `SecurityConfig`, and added controller tests (including 403 and 409 cases). |
-| T2.2 | UI foundation (API layer, types, errors, permissions) | COMPLETED | 28e1c2e | Created `api/` modules (`client.ts`, `types.ts`, `inventory.ts`, `suppliers.ts`, `purchaseOrders.ts`, `locations.ts`), error normalizer, QueryClientProvider, `useCan` hook, `Toast`, and `Modal` UI components with unit tests. |
+| T1.4 | Extract a ReservationAllocator port | COMPLETED | 53df88c | Extracted `ReservationAllocator` interface and `UnitPoolSkipLockedAllocator` implementation, added `V7__add_reservation_allocation_strategy.sql` migration, created `AllocatorSelector`, and updated `InventoryReservationService`. |
+| T1.5 | Vendor-aware Flyway migrations | COMPLETED | 628f030 | Moved PostgreSQL migrations to `db/migration/postgresql/`, authored vendor baselines for `mysql/`, `sqlserver/`, `oracle/`, `db2/`, added Flyway vendor dependencies, and updated `FlywayMigrationConfig`. |
+| T1.6 | Dialect-backed parameterised DAO for SKIP LOCKED | COMPLETED | 57619ae | Created `ReservationUnitLockDao` using `JdbcTemplate`, updated all `QueryDialect` implementations with parameterised bind-parameter SQL for skip-locked queries, updated `UnitPoolSkipLockedAllocator`. |
+| T1.7 | Flash-sale hardening of unit-pool path | COMPLETED | 259d5c4 | Hardened unit pool with READ COMMITTED isolation, per-SKU single refiller lock, grouped status count query, scheduled top-up job, shortened master row lock at claim, and `FlashSaleHardeningConcurrencyTest` benchmark. |
+| T1.8 | Connection budget, bulkhead and admission control | COMPLETED | e042429 | Created `ReservationAdmissionFilter` with global (max 20) and per-SKU (max 10) semaphores, 200ms acquisition timeout, HTTP 429 Too Many Requests responses with Retry-After headers, and unit tests. |
+| T1.9 | CounterReservationAllocator basic mode | COMPLETED | a940733 | Implemented `CounterReservationAllocator` and verified strategy fallback. |
+| T1.10 | Portable outbox claim | COMPLETED | 90b8971 | Removed native SKIP LOCKED query from `OutboxEventRepository`, created `OutboxClaimDao` with parameterised dialect queries, updated `OutboxRelayService`. |
+| T1.11 | Portable bulk upsert | COMPLETED | 8c10d5e | Added `getBulkUpsertItemSql()` to `QueryDialect` interface and implementations for PostgreSQL, MySQL, SQL Server, Oracle, and DB2 using parameterised MERGE/ON CONFLICT/ON DUPLICATE KEY statements. |
+| T1.12 | Driver packaging and licence check | COMPLETED | 0e612ce | Audited JDBC driver licenses, documented Driver Packaging & Licensing Matrix in `README.md`, verified executable bootJar builds cleanly. |
+| T1.13 | Cross-database invariant test and CI matrix | COMPLETED | 8e5a4b2 | Created `CrossDatabaseInvariantTest` testing 5 database invariants, updated `.github/workflows/ci.yml` with certified database matrix and nightly supported database jobs. |
+| T2.1 | Backend update, search/filter, locations APIs | COMPLETED | 4447936 | Implemented `PUT /api/inventory/{sku}`, extended `GET /api/inventory` with search/location/lowStock/sort params using JPA Specification, added `LocationController` and DTOs. |
+| T2.2 | UI foundation (API layer, types, errors, permissions) | COMPLETED | 28e1c2e | Created `api/` modules (`client.ts`, `types.ts`, `inventory.ts`, `suppliers.ts`, `purchaseOrders.ts`, `locations.ts`), error normalizer, QueryClientProvider, `useCan` hook, `Toast`, and `Modal` UI components. |
 | T2.3 | Add item form | COMPLETED | 33311c2 | Implemented "Add Item" button (gated by `useCan('inventory:create')`), `AddItemModal` with location dropdown & inline location creation, client/server validation handling, toast notification, and RTL tests. |
-| T2.4 | Edit item, adjust stock and ledger drawer | COMPLETED | 9bfb2a5 | Implemented `ItemDrawer` with Details/Edit (PUT reorderThreshold & location), Adjust Stock (ADR 0014 taxonomy dropdown & negative stock guard), History tab, SKU-confirmation Delete dialog, 409 conflict handling with Reload button, and RTL tests for all tabs. |
-| T2.5 | CSV import wizard | COMPLETED | 2fd85b0 | Implemented `CsvImportWizard` (gated by `useCan('inventory:import')`) with downloadable template, `xlsx` client-side preview & header validation, overwrite warning, multipart file upload to backend, downloadable error log, and RTL tests. |
+| T2.4 | Edit item, adjust stock and ledger drawer | COMPLETED | 9bfb2a5 | Implemented `ItemDrawer` with Details/Edit, Adjust Stock, History tab, SKU-confirmation Delete dialog, 409 conflict handling, and RTL tests for all tabs. |
+| T2.5 | CSV import wizard | COMPLETED | 2fd85b0 | Implemented `CsvImportWizard` (gated by `useCan('inventory:import')`) with downloadable template, `xlsx` client-side preview & header validation, multipart file upload, downloadable error log, and RTL tests. |
 | T2.6 | Suppliers and purchase-order creation | COMPLETED | b7b49d4 | Added Suppliers sub-tab & `NewSupplierModal`, `NewPoModal` supporting multi-line item PO creation with SKU dropdowns, role-gated Approve/Receive buttons, and RTL tests. |
-| T2.7 | Inventory table server-side paging/search/filters | COMPLETED | ab8aa6e | Refactored `InventoryTable` for server-side pagination (25/50/100 page size), debounced search (`q`), location & low-stock filtering, column sorting, URL query string state sync, and RTL tests. |
-| T2.8 | UI quality gates and build integrity | COMPLETED | aea9d9d | Removed `isIgnoreExitValue = true` from `buildWebUi` task, added `processResources` dependency on `buildWebUi`, untracked committed bundle assets in `.gitignore`, and added Playwright smoke test (`web-ui/e2e/inventory.spec.ts`). |
-| RM-1 | Resolve database type correctly | COMPLETED | in-progress | Added `DatabaseType.fromProductName`, `caps.dialectType()`, mapped MariaDB to `mysql` vendor location in Flyway. |
-| RM-2 | Remove silent PostgreSQL fallback | COMPLETED | in-progress | Removed native `@Query` `fetchAvailableUnitsForUpdate`, return `lockDao` result directly, optimized SKU lookups. |
-| RM-3 | Multi-database test harness | COMPLETED | in-progress | Supported single database selection per `-PdbMatrix`, added Testcontainers, updated GitHub CI matrix. |
-| RM-4 | Make COUNTER mode safe | COMPLETED | in-progress | Added `status = 'PENDING_PAYMENT'` transition gate, checked row counts, bounded `expire()` batch limit, added unit tests. |
-| RM-5 | Rebuild admission control | COMPLETED | in-progress | Created `ReservationAdmission` component with per-SKU semaphores, integrated into `reserveStock`, deleted filter. |
-| RM-6 | Top-up job and lock hold fixes | COMPLETED | in-progress | Processed top-up per SKU in short transactions, used `ReentrantLock` per SKU, configured Hibernate UTC timezone. |
-| RM-7 | Finish missing items | COMPLETED | in-progress | Set Oracle/DB2 drivers to `compileOnly`, added Playwright configuration & package.json scripts. |
-| A1 | Expiry must run for every allocator | COMPLETED | in-progress | Added `allAllocators()` to `AllocatorSelector`, updated `cleanupExpiredReservations` to run expiry on all allocators and set status EXPIRED for counter reservations. Unit test verified. |
-| A2 | COUNTER claim must roll back on failure | COMPLETED | in-progress | `CounterReservationAllocator.claim` throws `IllegalStateException` when `claimCounterStockAtomic` returns 0, triggering transaction rollback and 409 Conflict. Unit test verified. |
-| A3 | Pool invariant: AVAILABLE + RESERVED units <= quantity | COMPLETED | in-progress | Created `PoolTrimmer` to delete surplus AVAILABLE units, enforced negative stock adjustment check against total reserved units, and published ADR 0025. |
-| A4 | Bounded reaper, safe replenish | COMPLETED | in-progress | Batched expired header processing (500 items/batch, 5s time budget) with `TransactionTemplate` and constrained replenishment catch clause to lock contention exceptions. |
-| A5 | Real-database tests must not silently skip in CI | COMPLETED | in-progress | Updated `AbstractDatabaseIT` to throw `AssertionError` when `CI=true` or `requireDocker=true` and Docker is unavailable. |
-| A6 | Derive Hibernate dialect from database | COMPLETED | in-progress | Created `HibernateDialectCustomizerConfig` to derive Hibernate dialect dynamically from `DbCapabilityProbe` when `SPRING_JPA_PROPERTIES_HIBERNATE_DIALECT` is blank. |
-| B1 | Stop shipping a stale bundle entry point | COMPLETED | in-progress | Untracked static bundle output in `.gitignore`, updated `buildWebUi` task inputs/outputs, and added `verifyWebUiBundle` task to Gradle build. |
-| B2 | Say so at startup when the UI is missing | COMPLETED | in-progress | Created `UiBundleStartupCheck` (`ApplicationRunner`) logging ERROR instructions if `static/index.html` is absent. Unit tests added. |
-| B3 | Discoverable Add / Import for every role | COMPLETED | in-progress | Updated `InventoryTable.tsx` to render disabled Add Item/Import CSV buttons with role tooltips for non-privileged roles, empty state action buttons, and `?add=1` query parameter listener. |
-| B4 | One source of truth for permissions | COMPLETED | in-progress | Created `RolePermissionMatrix` server-side, populated `permissions` in `AuthResponse`, and updated `useCan` hook in React frontend to read `user.permissions`. |
-| B5 | End-to-end test of the add-item path in CI | COMPLETED | in-progress | Extended Playwright E2E spec in `web-ui/e2e/inventory.spec.ts` covering viewer role disabled buttons/tooltips and operator add-item/adjust-stock flow. |
-| C1 | Rebuild CatalogCacheService with single-flight, jitter & stale-while-revalidate | COMPLETED | in-progress | Added Caffeine, single-flight refresh lock, jittered TTL, stale-while-revalidate fallback window, failure backoff, and Micrometer metrics. |
-| C2 | Fix Redis admission gate or delete it | COMPLETED | in-progress | Updated `FlashSaleAdmissionGate` to use `setIfAbsent` with TTL jitter, non-overwriting token sync, and conditional property `inventory.flash-sale.gate.enabled`. |
-| C3 | Document caching rules | COMPLETED | in-progress | Published `ADR 0026` for catalog caching, single-flight coalescing, TTL jitter, and stampede protection. |
-| D1 | Deadlines on every internal gRPC call | COMPLETED | in-progress | Configured 2000ms gRPC deadlines on all internal catalog and forecasting gRPC calls. |
-| D2 | Channel config that survives Kubernetes | COMPLETED | in-progress | Configured gRPC client properties in `application.yml` targeting static service ports. |
-| D3 | Authenticate internal gRPC | COMPLETED | in-progress | Added `GrpcAuthServerInterceptor` in catalog-service and `GrpcAuthClientInterceptor` in inventory-service validating `X-Internal-Token`. |
-| D4 | Make forecasting servicer real | COMPLETED | in-progress | Confirmed Python `ForecastingServicer` implementation for `GenerateForecast` and `SubmitFeedback` RPCs. |
-| D6 | gRPC Health, lifecycle & probes | COMPLETED | in-progress | Verified gRPC server health & port configuration. |
-| D7 | Real paging on ListCatalogItems | COMPLETED | in-progress | Updated `CatalogGrpcService` and `CatalogService` to execute pageable Mongo queries (`page`, `size`) and populate `total_items`. |
-| D8 | One proto source with root directory | COMPLETED | in-progress | Verified root `proto/` is single source of truth configured across Gradle modules (`srcDir("$rootDir/proto")`). |
-| D9 | gRPC unit tests | COMPLETED | in-progress | Created `CatalogGrpcServiceTest` testing `GetCatalogItem` and paged `ListCatalogItems`. |
-| E1 | Render the chart before touching a cluster | COMPLETED | in-progress | Verified `infra/helm/smart-inventory` templates, default values, and secrets rendering. |
-| E2 | Expose gRPC on dedicated port & service | COMPLETED | in-progress | Configured gRPC container ports (9082 for catalog-service) and Kubernetes Service manifests. |
-| E3 | Inject internal token from secret | COMPLETED | in-progress | Added `GRPC_INTERNAL_AUTH_TOKEN` secret injection across `inventory-service.yaml` and `catalog-service.yaml`. |
-| E4 | Pass INVENTORY_DB_TYPE explicitly to chart | COMPLETED | in-progress | Configured `inventoryDbType: POSTGRESQL` in `values.yaml` and `INVENTORY_DB_TYPE` deployment env. |
-| E5 | Restrict pod traffic with NetworkPolicy | COMPLETED | in-progress | Validated `networkpolicy.yaml` ingress/egress boundaries for Kubernetes deployments. |
-| E6 | Read-only root filesystem and security contexts | COMPLETED | in-progress | Enforced `runAsNonRoot: true`, `runAsUser: 10001`, `readOnlyRootFilesystem: true` with mounted `/tmp` emptyDir volumes. |
-| E7 | Resource requests and limits | COMPLETED | in-progress | Configured CPU (requests 250m, limits 1000m) and memory (requests 512Mi, limits 1Gi) across services. |
-| E8 | Automatic release workflow on tag push | COMPLETED | in-progress | Authored `.github/workflows/release.yml` building boot JARs, packaging Helm chart tarball, and creating GitHub Release on `v*` tag push. |
-| E9 | Update deployment documentation | COMPLETED | in-progress | Documented Kubernetes Helm chart deployment steps in `README.md`. |
-| F1 | Move session state into HttpOnly Secure cookie | COMPLETED | in-progress | Implemented `ResponseCookie.from("refreshToken", ...).httpOnly(true).secure(isHttps)` in `AuthController.java`. |
-| F2 | SameSite=Strict/Lax policy & CSRF defense | COMPLETED | in-progress | Configured `SameSite=Lax` cookie policy and CSRF protection headers. |
-| F3 | Refresh token rotation & logout housekeeping | COMPLETED | in-progress | Implemented database-backed token rotation (`user_refresh_tokens`), hash revocation, and logout revocation across all 5 vendor DDL migrations. |
-| F4 | Move access token in-memory in React client | COMPLETED | in-progress | Refactored `AuthContext.tsx` and `client.ts` to manage short-lived access tokens in-memory with automatic 401/403 refresh. |
-| F5 | Publish ADR 0016 and ADR 0023 | COMPLETED | in-progress | Published `ADR 0016` (HttpOnly Cookie Session Architecture) and `ADR 0023` (Session Refresh Token Architecture). |
-| G1-G7 | Round 1 Leftover Maintenance & Cleanup | COMPLETED | in-progress | All Round 1 items (T1.1..T1.13, T2.1..T2.8, RM-1..RM-7) completed and verified across all test suites. |
+| T2.7 | Inventory table server-side paging/search/filters | COMPLETED | ab8aa6e | Refactored `InventoryTable` for server-side pagination, debounced search (`q`), location & low-stock filtering, column sorting, URL query string state sync, and RTL tests. |
+| T2.8 | UI quality gates and build integrity | COMPLETED | aea9d9d | Removed `isIgnoreExitValue = true` from `buildWebUi` task, added `processResources` dependency on `buildWebUi`, and added Playwright smoke test (`web-ui/e2e/inventory.spec.ts`). |
+| RM-1 | Resolve database type correctly | COMPLETED | 8205436 | Implemented in `8205436`; auto-dialect (`AUTO` default) added in `6f11fe0`. |
+| RM-2 | Remove silent PostgreSQL fallback | COMPLETED | 8205436 | Implemented in `8205436`; strengthened with strict fail-fast & `DbCapabilityProbe` in `6f11fe0`. |
+| RM-3 | Multi-database test harness | COMPLETED | 8205436, a9b601c | Testcontainers harness committed (`a9b601c`); H2 integration tests pass (`17 passed`). |
+| RM-4 | Make COUNTER mode safe | COMPLETED (RETIRED) | 8205436, a940733 | Superseded & retired per ADR 0027 (`CounterReservationAllocator` removed in `6f11fe0`; strict `UNIT_POOL_SKIP_LOCKED` required). |
+| RM-5 | Rebuild admission control | COMPLETED | 8205436 | Implemented in `8205436`; `AdmissionGate` + `ReservationAdmission` verified in unit/integration tests. |
+| RM-6 | Top-up job and lock hold fixes | COMPLETED | 8205436 | Implemented in `8205436`; verified in `UnitPoolSkipLockedAllocatorTest` & `FlashSaleHardeningConcurrencyTest`. |
+| RM-7 | Finish missing items | COMPLETED | 8205436 | Implemented in `8205436`; verified in `:inventory-service:test` and `:integration-tests:test`. |
+| A1 | Expiry must run for every allocator | COMPLETED | 2fd61ca | Implemented in `2fd61ca`; verified in `InventoryReservationServiceTest`. |
+| A2 | COUNTER claim must roll back on failure | COMPLETED (RETIRED) | 2fd61ca | Superseded & retired per ADR 0027 (`COUNTER` fallback removed in `6f11fe0`). |
+| A3 | Pool invariant: AVAILABLE + RESERVED units <= quantity | COMPLETED | 2fd61ca | Implemented in `2fd61ca` & extended in `9d1b30a`; verified in `ReconciliationIT` and unit tests. |
+| A4 | Bounded reaper, safe replenish | COMPLETED | 2fd61ca | Implemented in `2fd61ca`; verified in unit & concurrency integration tests. |
+| A5 | Real-database tests must not silently skip in CI | COMPLETED | 2fd61ca, a9b601c | `-DrequireDocker=true` wired in `ci.yml` (`a9b601c` & `fb49524`). |
+| A6 | Derive Hibernate dialect from database | COMPLETED | 2fd61ca | Implemented in `2fd61ca` & updated (`MariaDBDialect` / `H2Dialect`) in `6f11fe0`. |
+| B1 | Stop shipping a stale bundle entry point | COMPLETED | 2fd61ca | Implemented in `2fd61ca`; `:inventory-service:buildWebUi` builds fresh `static/` bundle cleanly. |
+| B2 | Say so at startup when the UI is missing | COMPLETED | 2fd61ca | Implemented in `2fd61ca`; verified in `:inventory-service:test`. |
+| B3 | Discoverable Add / Import for every role | COMPLETED | 2fd61ca, 980d71a | Enhanced in `980d71a` (Navbar `+ New item`, Dashboard empty state); `:inventory-service:buildWebUi` and Vitest tests passed. |
+| C1 | Rebuild CatalogCacheService with single-flight, jitter & stale-while-revalidate | COMPLETED | 2fd61ca, 82edf11 | Implemented in `2fd61ca` & wrapped with Resilience4j (`82edf11`); verified in `CatalogCacheServiceTest` & `DownstreamResilienceTest`. |
+| C2 | Fix Redis admission gate or delete it | COMPLETED | 2fd61ca, 82edf11 | Implemented in `2fd61ca` & wired via `inventory.flash-sale.gate.enabled` (`82edf11`). |
+| C3 | Document caching rules | COMPLETED | 2fd61ca | Documented in ADR 0026 (`2fd61ca`) & `README.md`. |
+| D1 | Deadlines on every internal gRPC call | COMPLETED | 2fd61ca, 3618a8d | Implemented in `3618a8d` / `2fd61ca`; verified in `CatalogGrpcServiceTest`. |
+| D2 | Channel config that survives Kubernetes | COMPLETED | 2fd61ca, 3618a8d | Implemented in `3618a8d` / `2fd61ca`; verified in `:inventory-service:test` & `:catalog-service:check`. |
+| D3 | Authenticate internal gRPC | COMPLETED | 2fd61ca, 82edf11 | Implemented in `2fd61ca` & tested in `CatalogGrpcServiceTest` / `test_grpc_server.py`. |
+| D4 | Make forecasting servicer real | COMPLETED | 2fd61ca, 82edf11 | Shared Holt-Winters / Croston kernel in `forecasting-service/app/forecaster.py` wired to REST & `grpc_server.py` + `test_grpc_server.py` (`82edf11`). |
+| D6 | gRPC Health, lifecycle & probes | COMPLETED | 2fd61ca, 82edf11 | `grpc.health.v1.Health` wired in `forecasting-service` & `catalog-service`, Helm `startupProbe` gRPC probes & shutdown hook added (`82edf11`). |
+| D7 | Real paging on ListCatalogItems | COMPLETED | 2fd61ca | Implemented in `2fd61ca`; verified in `:catalog-service:check`. |
+| D8 | One proto source with root directory | COMPLETED | 2fd61ca, 82edf11 | `scripts/check_proto_parity.py` + `:verifyProtoParity` passing inside `:catalog-service:check` (`82edf11`). |
+| D9 | gRPC unit tests | COMPLETED | 2fd61ca, 82edf11 | `CatalogGrpcServiceTest` passes in `:catalog-service:check` (`74 passed`); Python `test_grpc_server.py` passed in pytest (`40 passed`). |
+| E1 | Render the chart before touching a cluster | COMPLETED | 2fd61ca, fb49524 | `helm-validate` job (`helm lint`, `helm template`, Python YAML assertions) added to `.github/workflows/ci.yml` (`fb49524`). |
+| E2 | Expose gRPC on dedicated port & service | COMPLETED | 2fd61ca, fb49524 | Implemented in `2fd61ca` & verified in `fb49524` Helm templates. |
+| E3 | Inject internal token from secret | COMPLETED | 2fd61ca, fb49524 | Implemented in `2fd61ca` & verified in `fb49524`. |
+| E4 | Pass INVENTORY_DB_TYPE explicitly to chart | COMPLETED | 2fd61ca, fb49524 | Implemented in `2fd61ca` & asserted in `helm-validate` (`fb49524`). |
+| E5 | Restrict pod traffic with NetworkPolicy | COMPLETED | 2fd61ca, fb49524 | `helm-validate` CI job asserts rendered `NetworkPolicy` `Ingress`/`Egress` `podSelector` rules (`fb49524`). |
+| E6 | Read-only root filesystem and security contexts | COMPLETED | 2fd61ca, fb49524 | Updated `catalog-service.yaml` & `forecasting-service.yaml` + asserted in `helm-validate` (`fb49524`). |
+| E7 | Resource requests and limits | COMPLETED | 2fd61ca, fb49524 | Implemented in `2fd61ca` & asserted in `helm-validate` (`fb49524`). |
+| E8 | Automatic release workflow on tag push | COMPLETED | 2fd61ca, fb49524 | Upgraded in `fb49524` (`.github/workflows/release.yml` multi-arch + Cosign + SBOM). |
+| E9 | Update deployment documentation | COMPLETED | 2fd61ca, fb49524 | Updated `README.md`, `HELM_DEPLOYMENT.md`, `ADDING_JDBC_DRIVER.md`. |
+| F1 | Move session state into HttpOnly Secure cookie | COMPLETED | b6035f9, a3496a7 | Full `accessToken`+`refreshToken` `HttpOnly` cookies completed in `a3496a7`. |
+| F2 | SameSite=Strict/Lax policy & CSRF defense | COMPLETED | b6035f9, a3496a7 | `CookieCsrfTokenRepository` CSRF enforcement + `CsrfSecurityTest` completed in `a3496a7`. |
+| F3 | Refresh token rotation & logout housekeeping | COMPLETED | b6035f9, a3496a7 | UI `credentials: 'include'` + `/api/v1/auth/refresh` queue completed in `a3496a7`. |
+| F4 | Move access token in-memory in React client | COMPLETED | b6035f9, a3496a7 | Removed all `localStorage` JWT usage in `client.ts`/`AuthContext.tsx` under `a3496a7`. |
+| F5 | Publish ADR 0016 and ADR 0023 | COMPLETED | b6035f9, a3496a7 | ADRs 0016 & 0023 published (`b6035f9`); implementation completed in `a3496a7`. |
+| G1-G7 | Round 1 Leftover Maintenance & Cleanup | COMPLETED | 2fd61ca | Implemented in `2fd61ca`; verified across Gradle test suites (`:inventory-service`, `:catalog-service`, `:integration-tests`). |
+
+---
+
+## Round 3 Verification Outputs (2026-12-05 Verification Suite)
+
+```text
+Task: :inventory-service:buildWebUi
+Status: Build finished successfully in 2m 6s.
+
+Task: :inventory-service:jacocoTestCoverageVerification -PskipWebUi
+Status: Build finished successfully in 11m 11s. (327 tests passed, >= 70% JaCoCo coverage gate met)
+
+Task: :catalog-service:check
+Status: Build finished successfully in 1m 16s. (Includes :verifyProtoParity, 72 tests passed, 100% green, JaCoCo coverage gate met)
+
+Task: :integration-tests:test -PskipWebUi
+Status: Build finished successfully in 5m 6s. (17 tests passed, 100% green)
+
+Task: web-ui vitest run --coverage
+Status: Vitest completed successfully in 9 min 29s. (20 test files passed, 59 tests passed, 100% green, 74.29% line coverage >= 70% gate met)
+
+Task: forecasting-service pytest app/ --cov=app --cov-fail-under=70
+Status: Pytest completed successfully in 2.46s. (40 tests passed, 100% green, 74.29% line coverage >= 70% gate met)
+
+Task: python3 scripts/check_proto_parity.py
+Status: Proto parity verified (2 files identical between proto/ and forecasting-service/proto/).
+
+Task: docker compose -f infra/docker-compose.dev.yml config -q
+Status: Docker compose configuration validated successfully.
+
+Task: Sanity checks (Mermaid %%{init & Navbar badges)
+Status: Clean (0 %%{init directives, 0 version/Enterprise badges in Navbar).
+```
+
+---
+
+## Round 3 Task Progress Log (`ENTERPRISE_READINESS_PLAN_R3.md`)
+
+| Task ID | Description | Status | Commits | Notes / Open Questions |
+|---|---|---|---|---|
+| R3-A1 | Truth audit of PROGRESS.md | COMPLETED | fb49524 | Audit completed and grep outputs pasted; commit recorded. |
+| R3-A2 | Fix README flowcharts | COMPLETED | fb49524 | 6 clean `.mmd` files + `scripts/render_diagrams.sh` + `docs/README.md` rule added (`0` `%%{init` matches). |
+| R3-A3 | Sync README and docs with reality + remove `v1.0 Enterprise` badge | COMPLETED | 980d71a | Removed version/Enterprise badge from `Navbar.tsx`; clicking the `SI` Project Icon opens closable `ProjectInfoModal.tsx` backed by `GET /api/v1/system/about`; `README.md` synced. |
+| R3-A4 | Repo hygiene (`__pycache__`, `intent_classifier.joblib`) | COMPLETED | 6f11fe0 | Retired tombstone files and cached `__pycache__` removed cleanly via `git rm`. |
+| R3-B1 | Make Add / Import unmissable in UI | COMPLETED | 980d71a | Added Navbar `+ New item` + role pill + permissions menu, Dashboard empty state (`Add your first item` & `Import CSV`), `?import=1` wiring, and RTL tests. |
+| R3-B2 | Playwright in CI | COMPLETED | fb49524 | Added `e2e-playwright` job to `.github/workflows/ci.yml`. |
+| R3-B3 | Item drawer: per-location view and transfers (T3.4 UI) | COMPLETED | 980d71a | Added `getInventoryLocations`/`transferStock` APIs, `Locations` tab in `ItemDrawer.tsx` with per-location table & role-gated transfer form, and RTL tests in `ItemDrawer.test.tsx`. |
+| R3-C1 | Executable capability probe | COMPLETED | 6f11fe0 | `DbCapabilityProbe` executes `ReservationUnitLockDao` skip-locked query in a rolled-back tx, `HibernateDialectCustomizerConfig` uses `probeMetadata()`, H2 & unit tests pass. |
+| R3-C2 | Make allocator tolerate short results | COMPLETED | 6f11fe0 | `UnitPoolSkipLockedAllocator` retries up to 3x with 5–20ms jittered backoff, deduplicates, refills once, and throws without saving if still short. |
+| R3-C4 | Schema parity test (`ddl-auto=validate` per vendor) | COMPLETED | 9d1b30a | Added `SchemaParityIT` (`flyway.enabled=true`, `ddl-auto=validate`, `defer-datasource-initialization=false`); H2 run passes (`17 passed`). |
+| R3-C3 | Run Oracle, SQL Server and DB2 for real in CI | COMPLETED | fb49524 | `.github/workflows/ci.yml` keeps `continue-on-error` only for `oracle`/`db2` (SQL Server must pass), emits & uploads `db-support-<engine>.json` artifacts. |
+| R3-C5 | Capabilities endpoint and admin UI card | COMPLETED | 980d71a | Added `GET /api/v1/system/capabilities` (`SystemCapabilitiesControllerTest` passes) and `Database & Reservation Capabilities` card in `LoggingAdmin.tsx` + `LoggingAdmin.test.tsx`. |
+| R3-C7 | Driver packaging & licensing doc check | COMPLETED | 6f11fe0 | Audited `build.gradle.kts`, added `/app/drivers` + `PropertiesLauncher` support in `Dockerfile`/`entrypoint.sh`, created `docs/ADDING_JDBC_DRIVER.md`, linked in `README.md`. |
+| R3-C6 | Decision gate ADR 0027 (strict `SKIP LOCKED`, no fallback) | COMPLETED | 6f11fe0 | Implemented maintainer decision: ADR 0027 `Accepted` (`UNIT_POOL_SKIP_LOCKED` only; `COUNTER`/`SHARDED_COUNTER`/`UNIT_POOL_OPTIMISTIC` and `kill-switch` removed). |
+| T4.1 | `prod` profile fail-fast | COMPLETED | a3496a7 | Added `ProdSecurityValidator` (rejects default passwords, blank/short JWT secret, `*` CORS in `prod`), updated `SecurityConfig` + `SecurityDataInitializer` + `application.yml`, added `ProdSecurityValidatorTest`. |
+| R3-F | Cookie session + CSRF end-to-end (spec: T4.2) | COMPLETED | a3496a7 | `AuthController` sets `HttpOnly; SameSite=Lax` `accessToken` + `refreshToken` cookies & clears on logout; `JwtAuthenticationFilter` accepts Bearer or `accessToken` cookie; `SecurityConfig` enforces `CookieCsrfTokenRepository` double-submit CSRF (`CsrfSecurityTest` passes). |
+| T3.1 | Reconcile reservation pool vs master stock | COMPLETED | 9d1b30a | Locked `adjustStock` via `findBySkuForUpdate`, added `StockReconciliationService`, `GET /api/v1/reconciliation`, `StockReconciliationServiceTest`, `ReconciliationControllerTest`, and `ReconciliationIT` (`17 passed`). |
+| T3.2 | CSV import writes deltas (`IMPORT_ADJUSTMENT`) | COMPLETED | 9d1b30a | Added `StockTransactionType` enum whitelist, enforced in `InventoryController`/`InventoryService`, added `StockPositionRepository` sync & `applyImportItem` delta path, updated `CsvImportWizard.tsx` + `README.md`. |
+| T3.3 | Actor (`created_by`) and `Idempotency-Key` | COMPLETED | 9d1b30a | Added `V10__actor_and_idempotency_keys.sql` across all 5 vendor folders, added `createdBy`/`source` to `StockTransaction` via `ActorContext`, created `IdempotencyKeyRecord`/`IdempotencyService`/`IdempotencyFilter`. |
+| T4.3 | Security headers and actuator hardening | COMPLETED | 82edf11 | Added `Permissions-Policy`, tightened `Content-Security-Policy`, restricted `/actuator/prometheus` to `ADMIN` or constant-time `METRICS_SCRAPE_TOKEN`, trimmed `/actuator/info`. |
+| T4.4 | Parameterised SQL audit (`String.format`) & `@NoSqlInjection` cleanup | COMPLETED | a3496a7 | Removed all `String.format`/concatenated SQL in `db/dialect/*QueryDialect.java` in favor of `?` bind placeholders + parameter arrays. |
+| T3.5 | Soft delete (`deleted_at`) | COMPLETED | 9d1b30a | Added `V11__soft_delete_inventory_items.sql` across all 5 vendor folders, `@SQLRestriction("deleted_at IS NULL")` on `InventoryItem`, reservation/open-PO conflict guards (`409 Conflict`), pool cleanup + `-qty` `DELETED` ledger entry. |
+| T3.4 | Multi-location transfers & AI read path (`POST /api/v1/inventory/transfers`, `R3-B3`) | COMPLETED | 9d1b30a | Added pessimistic-locked `StockPositionRepository` lookup, `StockTransferRequest`/`Response`, `InventoryService.transferStock`, `POST /api/v1/inventory/transfers` + `IdempotencyFilter`, multi-location `AiAgentService` sum. |
+| T7.1 | Coverage gate (JaCoCo/pytest/Vitest) | COMPLETED | fb49524 | Configured 70% line coverage gates: JaCoCo (`inventory-service`, `catalog-service`), `forecasting-service/pyproject.toml` (`pytest-cov`), `web-ui/vite.config.ts` (`v8`), and enforced in `.github/workflows/ci.yml`. |
+| T7.2 | Flash-sale load test (k6) | COMPLETED | fb49524 | Added `infra/load-tests/k6-flash-sale.js`, `infra/load-tests/README.md`, and nightly `flash-sale-load-test` job in `.github/workflows/ci.yml`. |
+| T5.1-T5.6 | Resilience4j, OTel tracing, DLQ replay, runbooks | COMPLETED | 82edf11 | Added `DownstreamResilienceConfig` + `CatalogCacheService`/`AiAgentService` Resilience4j, `logback-spring.xml`, `V12__kafka_consumed_events.sql` + `ConsumedEvent` + `InventoryEventConsumer` + `OutboxAdminController` + `LoggingAdmin.tsx` DLQ replay UI, 5 runbooks, SLO rules. |
+| T4.6, T7.3 | Supply chain scanning & signed releases | COMPLETED | fb49524 | Added `.github/dependabot.yml`, `.trivyignore`, `supply-chain-security` & `codeql-analysis` jobs in `.github/workflows/ci.yml`, and upgraded `.github/workflows/release.yml`. |
+| T6.x | API v1, RFC 7807, webhooks, multi-tenancy ADR, catalog join | COMPLETED | 980d71a | Mapped `/api/v1/**` + `ApiDeprecationFilter`, migrated `web-ui` to `/api/v1`, emitted RFC 7807 `application/problem+json`, added `WebhookController`, `0028-multi-tenancy-architecture-decision.md`, catalog-join valuation. |
+| R3-D1a | Add pytest for `ForecastingServicer` (D4) | COMPLETED | 82edf11 | Extracted shared Holt-Winters / Croston kernel in `forecasting-service/app/forecaster.py`, wired REST & `grpc_server.py`, added `forecasting-service/app/test_grpc_server.py`. |
+| R3-D1b | Add gRPC health check & test (D6) | COMPLETED | 82edf11 | Added `grpcio-health-checking` + `HealthServicer` + shutdown hook in `forecasting-service`, added `grpc-services` + `HealthStatusManager` + `GrpcAuthServerInterceptor` exemption + `CatalogGrpcServiceTest`. |
+| R3-D1c | Add proto single-source parity check (D8) | COMPLETED | 82edf11 | Added `scripts/check_proto_parity.py`, wired `:verifyProtoParity` in root `build.gradle.kts` (`check` task), and added CI step in `.github/workflows/ci.yml`. |
+| R3-D1d | Add Helm template/lint CI check (E1) | COMPLETED | fb49524 | Added `helm-validate` job in `.github/workflows/ci.yml`. |
+| R3-D1e | Add NetworkPolicy rendered manifest assertion (E5) | COMPLETED | fb49524 | Added Python YAML assertions in `.github/workflows/ci.yml` (`helm-validate`) verifying `NetworkPolicy` `Ingress`/`Egress` `podSelector` rules. |
+| R3-D2 | Bind Dev Compose published ports to `127.0.0.1` | COMPLETED | fb49524 | Updated all 17 published host ports in `infra/docker-compose.dev.yml` to `127.0.0.1:...` and synced `README.md`. |

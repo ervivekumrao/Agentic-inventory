@@ -26,6 +26,8 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.util.Set;
@@ -55,11 +57,13 @@ public class SecurityDataInitializer {
     public CommandLineRunner initializeSecurityData(
             @org.springframework.context.annotation.Lazy RoleRepository roleRepository,
             @org.springframework.context.annotation.Lazy UserRepository userRepository,
-            PasswordEncoder passwordEncoder) {
+            PasswordEncoder passwordEncoder,
+            Environment environment) {
         return args -> {
-            // Warn if default credentials are detected in the environment
-            if ("admin123".equals(adminDefaultPassword) || "manager123".equals(managerDefaultPassword)
-                    || "operator123".equals(operatorDefaultPassword) || "viewer123".equals(viewerDefaultPassword)) {
+            boolean isProd = environment != null && environment.acceptsProfiles(Profiles.of("prod"));
+
+            if (!isProd && ("admin123".equals(adminDefaultPassword) || "manager123".equals(managerDefaultPassword)
+                    || "operator123".equals(operatorDefaultPassword) || "viewer123".equals(viewerDefaultPassword))) {
                 log.warn("⚠️ SECURITY WARNING: Default user credentials are active (admin/admin123, manager/manager123, operator/operator123, viewer/viewer123). Please override via environment variables APP_SECURITY_DEFAULT_ADMIN_PASSWORD, APP_SECURITY_DEFAULT_MANAGER_PASSWORD, APP_SECURITY_DEFAULT_OPERATOR_PASSWORD, APP_SECURITY_DEFAULT_VIEWER_PASSWORD before production deployment.");
             }
 
@@ -71,34 +75,35 @@ public class SecurityDataInitializer {
                 }
             }
 
-            // 2. Seed Baseline Users (Fast single query check to skip BCrypt hashing when users already exist)
-            if (userRepository.count() >= 4 && userRepository.existsByUsername("admin") && userRepository.existsByUsername("viewer")) {
-                log.info("🔐 Security roles and default user accounts already initialized.");
-                return;
-            }
+            // 2. Seed Baseline Users (in prod, only seed accounts that have explicit non-blank passwords)
+            seedUserIfNeeded(userRepository, roleRepository, passwordEncoder, "admin", adminDefaultPassword, "ROLE_ADMIN", isProd);
+            seedUserIfNeeded(userRepository, roleRepository, passwordEncoder, "manager", managerDefaultPassword, "ROLE_MANAGER", isProd);
+            seedUserIfNeeded(userRepository, roleRepository, passwordEncoder, "operator", operatorDefaultPassword, "ROLE_ENTRY_OPERATOR", isProd);
+            seedUserIfNeeded(userRepository, roleRepository, passwordEncoder, "viewer", viewerDefaultPassword, "ROLE_USER", isProd);
 
-            if (!userRepository.existsByUsername("admin")) {
-                UserEntity admin = new UserEntity("admin", passwordEncoder.encode(adminDefaultPassword));
-                admin.setRoles(Set.of(roleRepository.findByName("ROLE_ADMIN").orElseThrow()));
-                userRepository.save(admin);
-            }
-            if (!userRepository.existsByUsername("manager")) {
-                UserEntity manager = new UserEntity("manager", passwordEncoder.encode(managerDefaultPassword));
-                manager.setRoles(Set.of(roleRepository.findByName("ROLE_MANAGER").orElseThrow()));
-                userRepository.save(manager);
-            }
-            if (!userRepository.existsByUsername("operator")) {
-                UserEntity operator = new UserEntity("operator", passwordEncoder.encode(operatorDefaultPassword));
-                operator.setRoles(Set.of(roleRepository.findByName("ROLE_ENTRY_OPERATOR").orElseThrow()));
-                userRepository.save(operator);
-            }
-            if (!userRepository.existsByUsername("viewer")) {
-                UserEntity viewer = new UserEntity("viewer", passwordEncoder.encode(viewerDefaultPassword));
-                viewer.setRoles(Set.of(roleRepository.findByName("ROLE_USER").orElseThrow()));
-                userRepository.save(viewer);
-            }
-
-            log.info("🔐 Security roles and default user accounts successfully initialized.");
+            log.info("🔐 Security roles and default user accounts check complete.");
         };
+    }
+
+    private void seedUserIfNeeded(
+            UserRepository userRepository,
+            RoleRepository roleRepository,
+            PasswordEncoder passwordEncoder,
+            String username,
+            String rawPassword,
+            String roleName,
+            boolean isProd) {
+        if (isProd && (rawPassword == null || rawPassword.isBlank())) {
+            log.info("Skipping baseline user '{}' seeding in prod profile because no explicit password was provided.", username);
+            return;
+        }
+        if (rawPassword == null || rawPassword.isBlank()) {
+            return;
+        }
+        if (!userRepository.existsByUsername(username)) {
+            UserEntity user = new UserEntity(username, passwordEncoder.encode(rawPassword));
+            user.setRoles(Set.of(roleRepository.findByName(roleName).orElseThrow()));
+            userRepository.save(user);
+        }
     }
 }

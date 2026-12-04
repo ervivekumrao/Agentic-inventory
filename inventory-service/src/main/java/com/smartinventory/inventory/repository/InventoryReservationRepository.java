@@ -18,6 +18,8 @@ package com.smartinventory.inventory.repository;
 
 import com.smartinventory.inventory.model.InventoryReservation;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.time.Instant;
@@ -29,6 +31,10 @@ public interface InventoryReservationRepository extends JpaRepository<InventoryR
     List<InventoryReservation> findTop500ByStatusAndExpiresAtBefore(String status, Instant threshold);
     List<InventoryReservation> findByStatus(String status);
     long countBySkuAndStatus(String sku, String status);
+
+    @Query("SELECT r.sku, COALESCE(r.allocationStrategy, 'UNIT_POOL_SKIP_LOCKED'), COALESCE(SUM(r.quantity), 0) " +
+           "FROM InventoryReservation r WHERE r.status = :status GROUP BY r.sku, COALESCE(r.allocationStrategy, 'UNIT_POOL_SKIP_LOCKED')")
+    List<Object[]> sumQuantityBySkuAndStrategyForStatus(@Param("status") String status);
 
     @org.springframework.data.jpa.repository.Modifying(clearAutomatically = true, flushAutomatically = true)
     @org.springframework.data.jpa.repository.Query("UPDATE InventoryReservation r SET r.status = :newStatus WHERE r.reservationId = :id AND r.status = :expectedStatus")

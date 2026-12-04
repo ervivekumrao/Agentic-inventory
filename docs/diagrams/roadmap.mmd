@@ -1,0 +1,7 @@
+flowchart TB
+    D["DONE (Phases 0-2)<br/>Reservation core, Flyway,<br/>management UI"]:::done --> N["NOW (Blocks A-C)<br/>Truth audit, UI entry,<br/>executable DB probe"]:::now --> T["NEXT (Block D)<br/>Prod fail-fast, cookie/CSRF,<br/>reconciliation, idempotency"]:::next --> L["LATER<br/>Resilience, OTel tracing,<br/>DLQ replay, k6, cosign"]:::later
+
+    classDef done fill:#A7F3D0,stroke:#047857,color:#022C22
+    classDef now fill:#FDE68A,stroke:#B45309,color:#1C1917
+    classDef next fill:#BAE6FD,stroke:#0369A1,color:#0C4A6E
+    classDef later fill:#DDD6FE,stroke:#6D28D9,color:#2E1065

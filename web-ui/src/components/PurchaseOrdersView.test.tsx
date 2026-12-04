@@ -28,8 +28,9 @@ vi.mock('../api/suppliers');
 vi.mock('../api/inventory');
 
 describe('PurchaseOrdersView Component', () => {
+  const managerUser = { username: 'testuser', roles: ['ROLE_MANAGER'] };
+
   beforeEach(() => {
-    localStorage.clear();
     vi.clearAllMocks();
     vi.mocked(purchaseOrdersApi.getPurchaseOrders).mockResolvedValue([
       {
@@ -57,13 +58,7 @@ describe('PurchaseOrdersView Component', () => {
     });
   });
 
-  const setupAuth = (role: string) => {
-    localStorage.setItem('smart_inventory_jwt', 'header.eyJleHAiOjI1MjQ2MDgwMDB9.signature');
-    localStorage.setItem('smart_inventory_user', JSON.stringify({ username: 'testuser', roles: [role] }));
-  };
-
   it('renders purchase orders list and supports approving draft POs', async () => {
-    setupAuth('ROLE_MANAGER');
     vi.mocked(purchaseOrdersApi.approvePurchaseOrder).mockResolvedValue({
       id: 1,
       orderNumber: 'PO-0001',
@@ -74,7 +69,7 @@ describe('PurchaseOrdersView Component', () => {
     });
 
     render(
-      <AuthProvider>
+      <AuthProvider initialUser={managerUser}>
         <PurchaseOrdersView />
       </AuthProvider>
     );
@@ -92,7 +87,6 @@ describe('PurchaseOrdersView Component', () => {
   });
 
   it('allows registering a new supplier in Supplier Directory tab', async () => {
-    setupAuth('ROLE_MANAGER');
     vi.mocked(suppliersApi.createSupplier).mockResolvedValue({
       id: 2,
       code: 'SUPP-NEW',
@@ -102,7 +96,7 @@ describe('PurchaseOrdersView Component', () => {
     });
 
     render(
-      <AuthProvider>
+      <AuthProvider initialUser={managerUser}>
         <PurchaseOrdersView />
       </AuthProvider>
     );
@@ -135,7 +129,6 @@ describe('PurchaseOrdersView Component', () => {
   });
 
   it('allows creating a new Purchase Order with 2 line items', async () => {
-    setupAuth('ROLE_MANAGER');
     vi.mocked(purchaseOrdersApi.createPurchaseOrder).mockResolvedValue({
       id: 2,
       orderNumber: 'PO-9999',
@@ -146,7 +139,7 @@ describe('PurchaseOrdersView Component', () => {
     });
 
     render(
-      <AuthProvider>
+      <AuthProvider initialUser={managerUser}>
         <PurchaseOrdersView />
       </AuthProvider>
     );
@@ -171,9 +164,8 @@ describe('PurchaseOrdersView Component', () => {
   });
 
   it('displays validation errors when submitting invalid supplier form', async () => {
-    setupAuth('ROLE_MANAGER');
     render(
-      <AuthProvider>
+      <AuthProvider initialUser={managerUser}>
         <PurchaseOrdersView />
       </AuthProvider>
     );

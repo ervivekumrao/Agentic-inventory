@@ -1,0 +1,28 @@
+sequenceDiagram
+    autonumber
+    participant C as Client
+    participant A as Admission control
+    participant S as ReservationService
+    participant L as Allocator
+    participant DB as Database
+    participant K as Kafka
+
+    Note over C,DB: Reserve (idempotent on reservationId)
+    C->>A: POST /api/inventory/reservations/reserve
+    A-->>C: 429 + Retry-After when congested
+    A->>S: admitted
+    S->>L: allocate(sku, qty)
+    L->>DB: lock units with SKIP LOCKED (dialect SQL)
+    DB-->>L: locked rows (refill from ledger if short)
+    L-->>S: reserved
+    S->>DB: save header with allocation_strategy and TTL
+    S-->>C: 201 Created
+
+    Note over C,K: Claim after payment (dispatch on stored strategy)
+    C->>S: POST .../claim/{id}
+    S->>L: claim(id)
+    S->>DB: ledger row, outbox row, stock decrement
+    S-->>C: 200 OK
+    DB-)K: outbox relay publishes (at least once)
+
+    Note over S,DB: Reaper frees expired reservations every 15 s (ShedLock)

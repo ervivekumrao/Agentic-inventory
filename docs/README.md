@@ -34,8 +34,17 @@ Welcome to the **Smart Inventory Management System** developer guide and technic
 11. [Testing Strategy, Testcontainers & JaCoCo Coverage](#11-testing-strategy-testcontainers--jacoco-coverage)
 12. [Podman, Docker & Kubernetes Helm Deployment](#12-podman-docker--kubernetes-helm-deployment)
 13. [Brand Identity & Logo System Guide](BRAND_GUIDELINES.md)
-14. [Troubleshooting & Developer FAQ](#13-troubleshooting--developer-faq)
-15. [License & Copyright](#14-license--copyright)
+14. [Operational Runbooks](runbooks/backup-and-restore.md)
+15. [Troubleshooting & Developer FAQ](#13-troubleshooting--developer-faq)
+16. [License & Copyright](#14-license--copyright)
+
+### Operational Runbooks (`docs/runbooks/`)
+- [Backup, Restore & Disaster Recovery](runbooks/backup-and-restore.md)
+- [Flyway Vendor-Aware Migration & Upgrade](runbooks/flyway-vendor-migration.md)
+- [Outbox Relay Scaling & Dead-Letter Replay](runbooks/outbox-relay-scaling.md)
+- [JWT Secret Rotation](runbooks/jwt-secret-rotation.md)
+- [HikariCP Pool Sizing & Graceful Shutdown](runbooks/hikari-pool-sizing.md)
+- [Cold-Start AppCDS & JIT Warm-Up](runbooks/cold-start-snapshots.md)
 
 ---
 
@@ -349,7 +358,23 @@ Verify that `forecasting-service` is running on port `8083`. If `inventory-servi
 
 ---
 
-## 14. License & Copyright
+## 14. Diagram rules
+
+All Mermaid diagrams in `docs/diagrams/*.mmd` and markdown files must follow these rules so they render reliably in both GitHub light and dark themes:
+
+1. **No `%%{init ...}%%` block. No `fontFamily`. No `themeVariables`.** Let GitHub pick the light or dark theme.
+2. Every `classDef` sets **both** `fill` and `color` (text), so node text never depends on the theme.
+3. Every `subgraph` gets an explicit `style ID fill:...,stroke:...,color:...` line (a light fill with dark text works in both themes).
+4. No `rect rgba(...)` in sequence diagrams. Use `Note over` only.
+5. No `direction` line inside a subgraph that has edges to the outside.
+6. Labels: max about 28 characters per line; break with `<br/>`; edge labels max 3 words, no commas.
+7. At most about 12 nodes per diagram. Split bigger ones.
+
+Regenerate SVG renders in WSL with `./scripts/render_diagrams.sh`.
+
+---
+
+## 15. License & Copyright
 
 ```text
 Copyright (c) 2026 Vivek Umrao.

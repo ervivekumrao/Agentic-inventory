@@ -150,6 +150,8 @@ replay_pid*
 # --- Node & Frontend ---
 **/node_modules/
 .npm/
+coverage/
+**/coverage/
 inventory-service/src/main/resources/static/*
 !inventory-service/src/main/resources/static/.gitkeep
 

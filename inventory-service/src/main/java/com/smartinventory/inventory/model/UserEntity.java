@@ -20,9 +20,10 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.smartinventory.inventory.security.pii.MaskStrategy;
 import com.smartinventory.inventory.security.pii.PiiData;
 import com.smartinventory.inventory.security.pii.PiiType;
-import com.smartinventory.inventory.security.sqli.NoSqlInjection;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 import java.time.Instant;
 import java.util.HashSet;
 import java.util.Set;
@@ -38,7 +39,8 @@ public class UserEntity {
 
     @Column(nullable = false, unique = true)
     @NotBlank(message = "Username is mandatory")
-    @NoSqlInjection
+    @Size(max = 100, message = "Username must not exceed 100 characters")
+    @Pattern(regexp = "^[A-Za-z0-9._@\\-+]{1,100}$", message = "Username contains invalid characters")
     @PiiData(type = PiiType.EMAIL, strategy = MaskStrategy.PARTIAL)
     private String username;
 

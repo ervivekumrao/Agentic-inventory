@@ -67,7 +67,7 @@ export const AgenticWorkspace: React.FC = () => {
     setLoading(true);
 
     try {
-      const response = await apiClient.post('/api/ai/query', { query: q });
+      const response = await apiClient.post('/api/v1/ai/query', { query: q });
       const data = response.data || {};
       const agentMsg: ChatMessage = {
         id: (Date.now() + 1).toString(),
@@ -97,7 +97,7 @@ export const AgenticWorkspace: React.FC = () => {
 
   const handleFeedback = async (msgId: string, originalQuery: string, rating: 'THUMBS_UP' | 'THUMBS_DOWN') => {
     try {
-      await apiClient.post('/api/ai/feedback', {
+      await apiClient.post('/api/v1/ai/feedback', {
         originalQuery,
         rating,
         correctedIntent: 'CUSTOM_SORT_FILTER',

@@ -86,7 +86,7 @@ export const PurchaseOrdersView: React.FC = () => {
 
   const handleGenerateDraft = async () => {
     try {
-      await apiClient.post('/api/ai/copilot/purchase-order-draft');
+      await apiClient.post('/api/v1/ai/copilot/purchase-order-draft');
       setToastState({ isOpen: true, message: 'AI Draft PO generated!', type: 'success' });
       fetchOrders();
     } catch {

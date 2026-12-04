@@ -18,6 +18,7 @@ package com.smartinventory.inventory.repository;
 
 import com.smartinventory.inventory.model.StockTransaction;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
 
 import java.time.Instant;
@@ -27,4 +28,7 @@ import java.util.List;
 public interface StockTransactionRepository extends JpaRepository<StockTransaction, Long> {
     List<StockTransaction> findBySku(String sku);
     List<StockTransaction> findBySkuAndTimestampAfterOrderByTimestampAsc(String sku, Instant after);
+
+    @Query("SELECT t.sku, COALESCE(SUM(t.quantityChange), 0), COUNT(t) FROM StockTransaction t GROUP BY t.sku")
+    List<Object[]> summarizeLedgerBySku();
 }

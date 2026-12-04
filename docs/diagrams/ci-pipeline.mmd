@@ -1,0 +1,10 @@
+flowchart TB
+    PUSH(["Push or pull request"]):::start --> B1["build-and-test<br/>Gradle, pytest, npm"]:::job
+    B1 --> B2["test-certified-databases<br/>PostgreSQL, MySQL, MariaDB"]:::job
+    CRON(["Nightly schedule"]):::start --> B3["test-supported-databases<br/>SQL Server, Oracle, DB2"]:::exp
+    B2 --> OK(["Merge allowed"]):::ok
+
+    classDef start fill:#E2E8F0,stroke:#475569,color:#0F172A
+    classDef job fill:#BAE6FD,stroke:#0369A1,color:#0C4A6E
+    classDef exp fill:#FDE68A,stroke:#B45309,color:#1C1917
+    classDef ok fill:#A7F3D0,stroke:#047857,color:#022C22

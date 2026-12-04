@@ -27,11 +27,17 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
 
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.util.Collections;
 import java.util.List;
 
 @Repository
 public class ReservationUnitLockDao {
+
+    public static final String PROBE_SKU = "__capability_probe__";
 
     private static final Logger log = LoggerFactory.getLogger(ReservationUnitLockDao.class);
 
@@ -64,13 +70,37 @@ public class ReservationUnitLockDao {
 
         QueryDialect dialect = dialectFactory.getDialect(dbType);
         String sql = dialect.getReservationLockQuery(sku, limit);
+        return jdbcTemplate.query(sql, ROW_MAPPER, resolveLockArgs(sku, limit, dbType));
+    }
 
-        if (dbType == DatabaseType.MSSQL) {
-            return jdbcTemplate.query(sql, ROW_MAPPER, limit, sku);
-        } else if (dbType == DatabaseType.ORACLE) {
-            return jdbcTemplate.query(sql, ROW_MAPPER, sku, limit);
-        } else {
-            return jdbcTemplate.query(sql, ROW_MAPPER, sku, limit);
+    /**
+     * Executes the dialect's real skip-locked query against the provided JDBC connection
+     * for capability probing using a non-matching probe SKU so zero rows are locked.
+     */
+    public void executeProbeLockQuery(Connection conn, DatabaseType dbType) throws SQLException {
+        QueryDialect dialect = dialectFactory.getDialect(dbType);
+        String sql = dialect.getReservationLockQuery(PROBE_SKU, 1);
+        Object[] args = resolveLockArgs(PROBE_SKU, 1, dbType);
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            if (args[0] instanceof Integer limitArg) {
+                ps.setInt(1, limitArg);
+                ps.setString(2, (String) args[1]);
+            } else {
+                ps.setString(1, (String) args[0]);
+                ps.setInt(2, (Integer) args[1]);
+            }
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs != null) {
+                    rs.next();
+                }
+            }
         }
+    }
+
+    private Object[] resolveLockArgs(String sku, int limit, DatabaseType dbType) {
+        if (dbType == DatabaseType.MSSQL) {
+            return new Object[]{limit, sku};
+        }
+        return new Object[]{sku, limit};
     }
 }

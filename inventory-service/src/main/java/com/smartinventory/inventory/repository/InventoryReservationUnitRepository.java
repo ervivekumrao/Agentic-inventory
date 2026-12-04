@@ -42,6 +42,13 @@ public interface InventoryReservationUnitRepository extends JpaRepository<Invent
     @Query("SELECT u.status, COUNT(u) FROM InventoryReservationUnit u WHERE u.sku = :sku GROUP BY u.status")
     List<Object[]> countUnitsByStatusGrouped(@Param("sku") String sku);
 
+    @Query("SELECT u.sku, u.status, COUNT(u) FROM InventoryReservationUnit u GROUP BY u.sku, u.status")
+    List<Object[]> countAllUnitsBySkuAndStatus();
+
+    @org.springframework.data.jpa.repository.Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("DELETE FROM InventoryReservationUnit u WHERE u.id IN :ids AND u.status = 'AVAILABLE'")
+    int deleteAvailableByIds(@Param("ids") List<Long> ids);
+
     List<InventoryReservationUnit> findByStatusAndExpiresAtBefore(String status, Instant threshold);
 
     @org.springframework.data.jpa.repository.Modifying(clearAutomatically = true, flushAutomatically = true)

@@ -1,0 +1,51 @@
+flowchart TB
+    subgraph CLIENTS["Clients"]
+        UI["React web UI"]:::client
+        MCPC["MCP clients"]:::client
+        OPS["Operators and CI"]:::client
+    end
+
+    subgraph INV["inventory-service :8081"]
+        EDGE["JWT auth, RBAC, CORS<br/>admission control"]:::edge
+        CORE["REST controllers<br/>and services"]:::core
+        POOL["UNIT_POOL_SKIP_LOCKED<br/>strict skip-locked"]:::pool
+        DBL["Auto QueryDialect +<br/>Flyway vendor folders"]:::db
+        OUT["Outbox relay"]:::core
+        AIO["AI orchestration"]:::ai
+        EDGE --> CORE --> POOL --> DBL
+        CORE --> OUT
+        CORE --> AIO
+    end
+
+    subgraph COMP["Companion services"]
+        CAT["catalog-service :8082"]:::svc
+        FC["forecasting-service :8083"]:::ai
+        MG[("MongoDB")]:::data
+        CAT --> MG
+    end
+
+    subgraph DATA["Data and platform"]
+        RDB[("Relational DB")]:::data
+        KF[["Kafka"]]:::data
+        PR["Prometheus + Grafana"]:::data
+    end
+
+    CLIENTS -->|"REST + JWT"| EDGE
+    DBL -->|"JDBC"| RDB
+    OUT -->|"events"| KF
+    CORE -->|"metrics"| PR
+    AIO -->|"gRPC / HTTP"| FC
+    CORE -->|"gRPC"| CAT
+
+    classDef client fill:#E2E8F0,stroke:#475569,color:#0F172A
+    classDef edge fill:#FDE68A,stroke:#B45309,color:#1C1917
+    classDef core fill:#BAE6FD,stroke:#0369A1,color:#0C4A6E
+    classDef pool fill:#A7F3D0,stroke:#047857,color:#022C22
+    classDef db fill:#BFDBFE,stroke:#1D4ED8,color:#172554
+    classDef ai fill:#DDD6FE,stroke:#6D28D9,color:#2E1065
+    classDef svc fill:#99F6E4,stroke:#0F766E,color:#042F2E
+    classDef data fill:#F1F5F9,stroke:#334155,color:#0F172A
+    style CLIENTS fill:#F8FAFC,stroke:#94A3B8,color:#0F172A
+    style INV fill:#F8FAFC,stroke:#94A3B8,color:#0F172A
+    style COMP fill:#F8FAFC,stroke:#94A3B8,color:#0F172A
+    style DATA fill:#F8FAFC,stroke:#94A3B8,color:#0F172A
