@@ -83,6 +83,28 @@ public final class SqlInjectionDetector {
     }
 
     /**
+     * Log-only heuristic signal: logs suspicious SQLi-like signatures without blocking legitimate input.
+     * Parameterised queries are the primary defence against SQL injection.
+     *
+     * @param input     untrusted parameter input
+     * @param fieldName logical field name for audit logging
+     * @return true if a suspicious signature was logged, false otherwise
+     */
+    public static boolean logIfSuspicious(String input, String fieldName) {
+        if (input == null || input.isBlank()) {
+            return false;
+        }
+        String normalized = input.trim();
+        for (Pattern pattern : SQLI_PATTERNS) {
+            if (pattern.matcher(normalized).find()) {
+                log.warn("Log-only SQLi heuristic signal on field '{}': matched pattern '{}'", fieldName, pattern.pattern());
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
      * Asserts that an input string does not contain SQL injection vectors.
      * Throws {@link SqlInjectionException} if an attack is detected.
      *

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
-import axios from 'axios';
 import { Lock, User, AlertCircle, ShieldCheck, Cpu, Database, Server } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { apiClient, ensureCsrfCookie } from '../api/client';
 
 export const LoginScreen: React.FC = () => {
   const { login } = useAuth();
@@ -22,9 +22,10 @@ export const LoginScreen: React.FC = () => {
     setError(null);
 
     try {
-      const response = await axios.post('/api/auth/login', { username: userToSubmit, password: passToSubmit });
-      const { accessToken, username: authUsername, roles } = response.data;
-      login(accessToken, authUsername, roles);
+      await ensureCsrfCookie();
+      const response = await apiClient.post('/api/v1/auth/login', { username: userToSubmit, password: passToSubmit });
+      const { username: authUsername, roles, permissions } = response.data;
+      login(null, authUsername, roles, permissions);
     } catch (err: any) {
       setError(err.response?.data?.error || err.response?.data?.message || 'Authentication failed. Please check backend connection.');
     } finally {

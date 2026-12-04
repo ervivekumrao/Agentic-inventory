@@ -16,24 +16,24 @@
 
 package com.smartinventory.inventory.dto;
 
-import com.smartinventory.inventory.security.sqli.NoSqlInjection;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 public record CreateLocationRequest(
         @NotBlank(message = "Location code is mandatory")
         @Size(max = 64, message = "Location code must not exceed 64 characters")
-        @NoSqlInjection
+        @Pattern(regexp = "^[A-Za-z0-9._\\-]{1,64}$", message = "Location code may contain only letters, digits, '.', '_' and '-'")
         String code,
 
         @NotBlank(message = "Location name is mandatory")
         @Size(max = 128, message = "Location name must not exceed 128 characters")
-        @NoSqlInjection
+        @Pattern(regexp = "^[A-Za-z0-9 ._'\\-/()&,#]{1,128}$", message = "Location name contains invalid characters")
         String name,
 
         @Size(max = 64, message = "Location type must not exceed 64 characters")
-        @NoSqlInjection
+        @Pattern(regexp = "^[A-Za-z0-9 _\\-]*$", message = "Location type contains invalid characters")
         String type,
 
         @Min(value = 0, message = "Capacity cannot be negative")

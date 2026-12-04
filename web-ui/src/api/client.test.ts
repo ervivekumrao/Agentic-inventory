@@ -14,11 +14,16 @@
  * limitations under the License.
  */
 
-import { describe, it, expect } from 'vitest';
-import { normalizeError } from './client';
+import { describe, it, expect, beforeEach } from 'vitest';
+import { apiClient, normalizeError, readCookie } from './client';
 import { AxiosError } from 'axios';
 
-describe('apiClient error normalization', () => {
+describe('apiClient error normalization & cookie/CSRF configuration', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    document.cookie = 'XSRF-TOKEN=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/';
+  });
+
   it('normalizes Axios error with custom error message and field errors', () => {
     const errorResponse = {
       status: 400,
@@ -65,5 +70,36 @@ describe('apiClient error normalization', () => {
 
     expect(normalized.status).toBe(500);
     expect(normalized.message).toBe('An unknown error occurred');
+  });
+
+  it('configures withCredentials and attaches X-XSRF-TOKEN on mutating requests without touching localStorage', async () => {
+    expect(apiClient.defaults.withCredentials).toBe(true);
+    expect(apiClient.defaults.xsrfCookieName).toBe('XSRF-TOKEN');
+    expect(apiClient.defaults.xsrfHeaderName).toBe('X-XSRF-TOKEN');
+
+    document.cookie = 'XSRF-TOKEN=csrf-secret-value; path=/';
+    expect(readCookie('XSRF-TOKEN')).toBe('csrf-secret-value');
+
+    let capturedHeaders: Record<string, any> | undefined;
+    const originalAdapter = apiClient.defaults.adapter;
+    apiClient.defaults.adapter = (async (config: any) => {
+      capturedHeaders = config.headers as unknown as Record<string, any>;
+      return {
+        data: { ok: true },
+        status: 200,
+        statusText: 'OK',
+        headers: {},
+        config,
+      };
+    }) as any;
+
+    try {
+      await apiClient.post('/api/v1/inventory', { sku: 'TEST-1' });
+      expect(capturedHeaders?.['X-XSRF-TOKEN']).toBe('csrf-secret-value');
+      expect(capturedHeaders?.['Authorization']).toBeUndefined();
+      expect(localStorage.getItem('smart_inventory_jwt')).toBeNull();
+    } finally {
+      apiClient.defaults.adapter = originalAdapter;
+    }
   });
 });

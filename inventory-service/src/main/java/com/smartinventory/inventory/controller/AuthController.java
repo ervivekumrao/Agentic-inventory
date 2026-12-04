@@ -24,6 +24,7 @@ import com.smartinventory.inventory.model.UserEntity;
 import com.smartinventory.inventory.repository.RefreshTokenRepository;
 import com.smartinventory.inventory.repository.UserRepository;
 import com.smartinventory.inventory.security.LoginRateLimiterService;
+import com.smartinventory.inventory.security.jwt.JwtAuthenticationFilter;
 import com.smartinventory.inventory.security.jwt.JwtTokenProvider;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
@@ -32,6 +33,9 @@ import jakarta.validation.Valid;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseCookie;
@@ -41,6 +45,7 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.web.bind.annotation.*;
 
 import java.nio.charset.StandardCharsets;
@@ -54,19 +59,23 @@ import java.util.Optional;
 import java.util.stream.Collectors;
 
 /**
- * Controller providing user authentication, JWT token issuance, session refresh, and logout endpoints.
+ * Controller providing user authentication, HttpOnly cookie JWT session issuance,
+ * CSRF token bootstrap, session refresh, and logout endpoints.
  */
 @RestController
-@RequestMapping("/api/auth")
+@RequestMapping({"/api/v1/auth", "/api/auth"})
 public class AuthController {
 
     private static final Logger log = LoggerFactory.getLogger(AuthController.class);
+    private static final String REFRESH_TOKEN_COOKIE_NAME = "refreshToken";
 
     private final AuthenticationManager authenticationManager;
     private final JwtTokenProvider tokenProvider;
     private final LoginRateLimiterService rateLimiterService;
     private final UserRepository userRepository;
     private final RefreshTokenRepository refreshTokenRepository;
+    private final Environment environment;
+    private final String cookieSecureMode;
 
     @Autowired
     public AuthController(
@@ -74,23 +83,99 @@ public class AuthController {
             JwtTokenProvider tokenProvider,
             LoginRateLimiterService rateLimiterService,
             @Autowired(required = false) UserRepository userRepository,
-            @Autowired(required = false) RefreshTokenRepository refreshTokenRepository) {
+            @Autowired(required = false) RefreshTokenRepository refreshTokenRepository,
+            @Autowired(required = false) Environment environment,
+            @Value("${app.security.cookie-secure:auto}") String cookieSecureMode) {
         this.authenticationManager = authenticationManager;
         this.tokenProvider = tokenProvider;
         this.rateLimiterService = rateLimiterService;
         this.userRepository = userRepository;
         this.refreshTokenRepository = refreshTokenRepository;
+        this.environment = environment;
+        this.cookieSecureMode = cookieSecureMode != null ? cookieSecureMode : "auto";
+    }
+
+    public AuthController(
+            AuthenticationManager authenticationManager,
+            JwtTokenProvider tokenProvider,
+            LoginRateLimiterService rateLimiterService,
+            UserRepository userRepository,
+            RefreshTokenRepository refreshTokenRepository) {
+        this(authenticationManager, tokenProvider, rateLimiterService, userRepository, refreshTokenRepository, null, "auto");
     }
 
     public AuthController(
             AuthenticationManager authenticationManager,
             JwtTokenProvider tokenProvider,
             LoginRateLimiterService rateLimiterService) {
-        this(authenticationManager, tokenProvider, rateLimiterService, null, null);
+        this(authenticationManager, tokenProvider, rateLimiterService, null, null, null, "auto");
     }
 
     public AuthController(AuthenticationManager authenticationManager, JwtTokenProvider tokenProvider) {
-        this(authenticationManager, tokenProvider, new LoginRateLimiterService(), null, null);
+        this(authenticationManager, tokenProvider, new LoginRateLimiterService(), null, null, null, "auto");
+    }
+
+    private boolean isCookieSecure(HttpServletRequest request) {
+        if ("true".equalsIgnoreCase(cookieSecureMode)) {
+            return true;
+        }
+        if ("false".equalsIgnoreCase(cookieSecureMode)) {
+            return false;
+        }
+        if (environment != null && environment.acceptsProfiles(Profiles.of("prod"))) {
+            return true;
+        }
+        return request != null && request.isSecure();
+    }
+
+    private void writeSessionCookies(
+            HttpServletRequest request,
+            HttpServletResponse response,
+            String accessToken,
+            String refreshTokenStr) {
+        if (response == null) {
+            return;
+        }
+        boolean secure = isCookieSecure(request);
+        ResponseCookie accessCookie = ResponseCookie.from(JwtAuthenticationFilter.ACCESS_TOKEN_COOKIE_NAME, accessToken)
+                .httpOnly(true)
+                .secure(secure)
+                .path("/")
+                .maxAge(Math.max(1L, tokenProvider.getJwtExpirationInMs() / 1000))
+                .sameSite("Lax")
+                .build();
+        ResponseCookie refreshCookie = ResponseCookie.from(REFRESH_TOKEN_COOKIE_NAME, refreshTokenStr)
+                .httpOnly(true)
+                .secure(secure)
+                .path("/api/auth")
+                .maxAge(Math.max(1L, tokenProvider.getRefreshTokenExpirationInMs() / 1000))
+                .sameSite("Lax")
+                .build();
+        response.addHeader(HttpHeaders.SET_COOKIE, accessCookie.toString());
+        response.addHeader(HttpHeaders.SET_COOKIE, refreshCookie.toString());
+    }
+
+    private void clearSessionCookies(HttpServletRequest request, HttpServletResponse response) {
+        if (response == null) {
+            return;
+        }
+        boolean secure = isCookieSecure(request);
+        ResponseCookie accessCookie = ResponseCookie.from(JwtAuthenticationFilter.ACCESS_TOKEN_COOKIE_NAME, "")
+                .httpOnly(true)
+                .secure(secure)
+                .path("/")
+                .maxAge(0)
+                .sameSite("Lax")
+                .build();
+        ResponseCookie refreshCookie = ResponseCookie.from(REFRESH_TOKEN_COOKIE_NAME, "")
+                .httpOnly(true)
+                .secure(secure)
+                .path("/api/auth")
+                .maxAge(0)
+                .sameSite("Lax")
+                .build();
+        response.addHeader(HttpHeaders.SET_COOKIE, accessCookie.toString());
+        response.addHeader(HttpHeaders.SET_COOKIE, refreshCookie.toString());
     }
 
     private String hashToken(String token) {
@@ -101,6 +186,22 @@ public class AuthController {
         } catch (NoSuchAlgorithmException e) {
             return String.valueOf(token.hashCode());
         }
+    }
+
+    @GetMapping("/csrf")
+    public ResponseEntity<Map<String, String>> csrf(HttpServletRequest request) {
+        if (request == null) {
+            return ResponseEntity.ok(Map.of());
+        }
+        CsrfToken csrfToken = (CsrfToken) request.getAttribute(CsrfToken.class.getName());
+        if (csrfToken == null) {
+            return ResponseEntity.ok(Map.of());
+        }
+        return ResponseEntity.ok(Map.of(
+                "token", csrfToken.getToken(),
+                "headerName", csrfToken.getHeaderName(),
+                "parameterName", csrfToken.getParameterName()
+        ));
     }
 
     @PostMapping("/login")
@@ -141,16 +242,7 @@ public class AuthController {
                 }
             }
 
-            if (response != null) {
-                ResponseCookie cookie = ResponseCookie.from("refreshToken", refreshTokenStr)
-                        .httpOnly(true)
-                        .secure(false)
-                        .path("/api/auth")
-                        .maxAge(tokenProvider.getRefreshTokenExpirationInMs() / 1000)
-                        .sameSite("Lax")
-                        .build();
-                response.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());
-            }
+            writeSessionCookies(request, response, accessToken, refreshTokenStr);
 
             List<String> roles = authentication.getAuthorities().stream()
                     .map(GrantedAuthority::getAuthority)
@@ -187,7 +279,7 @@ public class AuthController {
         String refreshTokenStr = null;
         if (request != null && request.getCookies() != null) {
             for (Cookie cookie : request.getCookies()) {
-                if ("refreshToken".equals(cookie.getName())) {
+                if (REFRESH_TOKEN_COOKIE_NAME.equals(cookie.getName())) {
                     refreshTokenStr = cookie.getValue();
                     break;
                 }
@@ -236,16 +328,7 @@ public class AuthController {
             }
         }
 
-        if (response != null) {
-            ResponseCookie cookie = ResponseCookie.from("refreshToken", newRefreshTokenStr)
-                    .httpOnly(true)
-                    .secure(false)
-                    .path("/api/auth")
-                    .maxAge(tokenProvider.getRefreshTokenExpirationInMs() / 1000)
-                    .sameSite("Lax")
-                    .build();
-            response.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());
-        }
+        writeSessionCookies(request, response, newAccessToken, newRefreshTokenStr);
 
         return ResponseEntity.ok(new AuthResponse(
                 newAccessToken,
@@ -266,7 +349,7 @@ public class AuthController {
         String refreshTokenStr = null;
         if (request != null && request.getCookies() != null) {
             for (Cookie cookie : request.getCookies()) {
-                if ("refreshToken".equals(cookie.getName())) {
+                if (REFRESH_TOKEN_COOKIE_NAME.equals(cookie.getName())) {
                     refreshTokenStr = cookie.getValue();
                     break;
                 }
@@ -284,14 +367,7 @@ public class AuthController {
             } catch (Exception ignored) {}
         }
 
-        if (response != null) {
-            ResponseCookie cookie = ResponseCookie.from("refreshToken", "")
-                    .httpOnly(true)
-                    .path("/api/auth")
-                    .maxAge(0)
-                    .build();
-            response.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());
-        }
+        clearSessionCookies(request, response);
 
         SecurityContextHolder.clearContext();
         return ResponseEntity.ok(Map.of("message", "Logged out successfully"));

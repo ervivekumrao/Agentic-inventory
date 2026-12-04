@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
-import axios from 'axios';
 import { X, Lock, User, AlertCircle } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { apiClient, ensureCsrfCookie } from '../api/client';
 
 interface LoginModalProps {
   isOpen: boolean;
@@ -23,9 +23,10 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose }) => {
     setError(null);
 
     try {
-      const response = await axios.post('/api/auth/login', { username, password });
-      const { accessToken, username: authUsername, roles } = response.data;
-      login(accessToken, authUsername, roles);
+      await ensureCsrfCookie();
+      const response = await apiClient.post('/api/v1/auth/login', { username, password });
+      const { username: authUsername, roles, permissions } = response.data;
+      login(null, authUsername, roles, permissions);
       onClose();
     } catch (err: any) {
       setError(err.response?.data?.message || 'Authentication failed. Please check credentials.');
@@ -50,7 +51,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose }) => {
           </div>
           <div>
             <h2 className="text-lg font-bold text-slate-100">Enterprise Sign In</h2>
-            <p className="text-xs text-slate-400">Stateless JWT Authentication Endpoint</p>
+            <p className="text-xs text-slate-400">HttpOnly Cookie Session Authentication</p>
           </div>
         </div>
 
@@ -102,7 +103,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose }) => {
               disabled={loading}
               className="w-full py-3 rounded-xl bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-400 hover:to-indigo-500 text-white font-bold text-sm shadow-lg shadow-sky-500/25 transition-all disabled:opacity-50"
             >
-              {loading ? 'Authenticating...' : 'Sign In & Get JWT Token'}
+              {loading ? 'Authenticating...' : 'Sign In'}
             </button>
           </div>
 

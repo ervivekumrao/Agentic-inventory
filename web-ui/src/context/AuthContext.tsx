@@ -1,7 +1,24 @@
+/*
+ * Copyright (c) 2026 Vivek Umrao.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import axios from 'axios';
+import { apiClient, ensureCsrfCookie, readCookie } from '../api/client';
 
-interface User {
+export interface User {
   username: string;
   roles: string[];
   permissions?: string[];
@@ -10,46 +27,38 @@ interface User {
 interface AuthContextType {
   user: User | null;
   token: string | null;
-  login: (token: string, username: string, roles: string[], permissions?: string[]) => void;
+  login: (token: string | null, username: string, roles: string[], permissions?: string[]) => void;
   logout: () => void;
   isAuthenticated: boolean;
-}
-
-function isTokenExpired(token: string | null): boolean {
-  if (!token) return true;
-  try {
-    const parts = token.split('.');
-    if (parts.length !== 3) return true;
-    const payload = JSON.parse(atob(parts[1]));
-    if (!payload.exp) return false;
-    return payload.exp * 1000 < Date.now();
-  } catch {
-    return true;
-  }
+  isLoading: boolean;
 }
 
 let onUnauthorizedHandler: (() => void) | null = null;
+const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
-// Synchronously configure axios request interceptor to attach JWT token
+// Ensure default axios instance also uses HttpOnly cookie credentials + X-XSRF-TOKEN
+axios.defaults.withCredentials = true;
+axios.defaults.xsrfCookieName = 'XSRF-TOKEN';
+axios.defaults.xsrfHeaderName = 'X-XSRF-TOKEN';
+
 axios.interceptors.request.use(
   (config) => {
-    const savedToken = localStorage.getItem('smart_inventory_jwt');
-    if (savedToken && config.headers) {
-      config.headers['Authorization'] = `Bearer ${savedToken}`;
+    const method = (config.method || 'GET').toUpperCase();
+    if (MUTATING_METHODS.has(method) && config.headers) {
+      const xsrfToken = readCookie('XSRF-TOKEN');
+      if (xsrfToken && !config.headers['X-XSRF-TOKEN']) {
+        config.headers['X-XSRF-TOKEN'] = xsrfToken;
+      }
     }
     return config;
   },
   (error) => Promise.reject(error)
 );
 
-// Synchronously configure axios response interceptor to handle 401 and 403 unauthenticated failures
 axios.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response && (error.response.status === 401 || error.response.status === 403)) {
-      localStorage.removeItem('smart_inventory_jwt');
-      localStorage.removeItem('smart_inventory_user');
-      delete axios.defaults.headers.common['Authorization'];
+    if (error.response && error.response.status === 401) {
       if (onUnauthorizedHandler) {
         onUnauthorizedHandler();
       } else {
@@ -62,56 +71,93 @@ axios.interceptors.response.use(
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [token, setToken] = useState<string | null>(() => {
-    const savedToken = localStorage.getItem('smart_inventory_jwt');
-    if (isTokenExpired(savedToken)) {
-      localStorage.removeItem('smart_inventory_jwt');
-      localStorage.removeItem('smart_inventory_user');
-      return null;
-    }
-    return savedToken;
-  });
+interface AuthProviderProps {
+  children: React.ReactNode;
+  initialUser?: User | null;
+}
 
-  const [user, setUser] = useState<User | null>(() => {
-    const savedToken = localStorage.getItem('smart_inventory_jwt');
-    if (isTokenExpired(savedToken)) {
-      return null;
-    }
-    const saved = localStorage.getItem('smart_inventory_user');
-    return saved ? JSON.parse(saved) : null;
-  });
+export const AuthProvider: React.FC<AuthProviderProps> = ({ children, initialUser }) => {
+  const hasInitialUserProp = initialUser !== undefined;
+  const [user, setUser] = useState<User | null>(initialUser ?? null);
+  const [isLoading, setIsLoading] = useState<boolean>(!hasInitialUserProp);
 
-  const login = (newToken: string, username: string, roles: string[], permissions?: string[]) => {
-    axios.defaults.headers.common['Authorization'] = `Bearer ${newToken}`;
-    setToken(newToken);
-    const userInfo = { username, roles, permissions };
-    setUser(userInfo);
-    localStorage.setItem('smart_inventory_jwt', newToken);
-    localStorage.setItem('smart_inventory_user', JSON.stringify(userInfo));
-  };
-
-  const logout = useCallback(() => {
-    delete axios.defaults.headers.common['Authorization'];
-    setToken(null);
-    setUser(null);
-    localStorage.removeItem('smart_inventory_jwt');
-    localStorage.removeItem('smart_inventory_user');
+  const login = useCallback((_newToken: string | null, username: string, roles: string[], permissions?: string[]) => {
+    setUser({ username, roles, permissions });
+    setIsLoading(false);
   }, []);
 
+  const clearSessionState = useCallback(() => {
+    setUser(null);
+    setIsLoading(false);
+  }, []);
+
+  const logout = useCallback(() => {
+    clearSessionState();
+    apiClient.post('/api/v1/auth/logout').catch(() => {});
+  }, [clearSessionState]);
+
   useEffect(() => {
-    onUnauthorizedHandler = logout;
-    const handleUnauthorizedEvent = () => logout();
-    window.addEventListener('auth:unauthorized', handleUnauthorizedEvent);
+    onUnauthorizedHandler = clearSessionState;
+    window.addEventListener('auth:unauthorized', clearSessionState);
 
     return () => {
       onUnauthorizedHandler = null;
-      window.removeEventListener('auth:unauthorized', handleUnauthorizedEvent);
+      window.removeEventListener('auth:unauthorized', clearSessionState);
     };
-  }, [logout]);
+  }, [clearSessionState]);
+
+  useEffect(() => {
+    if (hasInitialUserProp) {
+      return;
+    }
+
+    let cancelled = false;
+    const restoreSession = async () => {
+      try {
+        await ensureCsrfCookie();
+        const meRes = await apiClient.get('/api/v1/auth/me');
+        if (!cancelled && meRes.data?.username) {
+          setUser({
+            username: meRes.data.username,
+            roles: meRes.data.roles || [],
+            permissions: meRes.data.permissions,
+          });
+          setIsLoading(false);
+          return;
+        }
+      } catch {
+        try {
+          await ensureCsrfCookie();
+          const refreshRes = await apiClient.post('/api/v1/auth/refresh');
+          if (!cancelled && refreshRes.data?.username) {
+            setUser({
+              username: refreshRes.data.username,
+              roles: refreshRes.data.roles || [],
+              permissions: refreshRes.data.permissions,
+            });
+            setIsLoading(false);
+            return;
+          }
+        } catch {
+          // No active cookie session
+        }
+      }
+
+      if (!cancelled) {
+        setUser(null);
+        setIsLoading(false);
+      }
+    };
+
+    restoreSession();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [hasInitialUserProp]);
 
   return (
-    <AuthContext.Provider value={{ user, token, login, logout, isAuthenticated: !!token }}>
+    <AuthContext.Provider value={{ user, token: null, login, logout, isAuthenticated: !!user, isLoading }}>
       {children}
     </AuthContext.Provider>
   );

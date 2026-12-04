@@ -16,10 +16,11 @@
 
 package com.smartinventory.inventory.dto;
 
-import com.smartinventory.inventory.security.sqli.NoSqlInjection;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 import java.util.List;
@@ -27,21 +28,22 @@ import java.util.List;
 public record CreatePurchaseOrderRequest(
         @NotBlank(message = "Order number is mandatory")
         @Size(max = 100, message = "Order number must not exceed 100 characters")
-        @NoSqlInjection
+        @Pattern(regexp = "^[A-Za-z0-9._\\-/]{1,100}$", message = "Order number may contain only letters, digits, '.', '_', '-', and '/'")
         String orderNumber,
 
         @NotBlank(message = "Supplier code is mandatory")
         @Size(max = 100, message = "Supplier code must not exceed 100 characters")
-        @NoSqlInjection
+        @Pattern(regexp = "^[A-Za-z0-9._\\-]{1,100}$", message = "Supplier code may contain only letters, digits, '.', '_' and '-'")
         String supplierCode,
 
         @NotEmpty(message = "Items list cannot be empty")
         @Size(max = 100, message = "Cannot exceed 100 items per purchase order")
-        List<OrderItemRequest> items
+        List<@Valid OrderItemRequest> items
 ) {
     public record OrderItemRequest(
             @NotBlank(message = "SKU is mandatory")
-            @NoSqlInjection
+            @Size(max = 100, message = "SKU length must not exceed 100 characters")
+            @Pattern(regexp = "^[A-Za-z0-9._\\-/]{1,100}$", message = "SKU may contain only letters, digits, '.', '_', '-', and '/'")
             String sku,
 
             @Min(value = 1, message = "Ordered quantity must be positive")

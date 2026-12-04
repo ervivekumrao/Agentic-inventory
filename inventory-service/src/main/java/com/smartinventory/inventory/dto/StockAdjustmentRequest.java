@@ -16,8 +16,8 @@
 
 package com.smartinventory.inventory.dto;
 
-import com.smartinventory.inventory.security.sqli.NoSqlInjection;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 public record StockAdjustmentRequest(
@@ -25,10 +25,10 @@ public record StockAdjustmentRequest(
         Integer quantityChange,
 
         @Size(max = 50, message = "Transaction type must not exceed 50 characters")
-        @NoSqlInjection
+        @Pattern(regexp = "^[A-Za-z0-9_\\-]*$", message = "Transaction type may contain only letters, digits, '_' and '-'")
         String transactionType,
 
         @Size(max = 100, message = "Reference ID must not exceed 100 characters")
-        @NoSqlInjection
+        @Pattern(regexp = "^[A-Za-z0-9 ._'\\-/:#]*$", message = "Reference ID contains invalid characters")
         String referenceId
 ) {}

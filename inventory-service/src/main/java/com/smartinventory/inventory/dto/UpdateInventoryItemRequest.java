@@ -16,10 +16,10 @@
 
 package com.smartinventory.inventory.dto;
 
-import com.smartinventory.inventory.security.sqli.NoSqlInjection;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 public record UpdateInventoryItemRequest(
@@ -29,6 +29,6 @@ public record UpdateInventoryItemRequest(
 
         @NotBlank(message = "Warehouse location is mandatory")
         @Size(max = 100, message = "Warehouse location must not exceed 100 characters")
-        @NoSqlInjection
+        @Pattern(regexp = "^[A-Za-z0-9 ._'\\-/()&,#]{1,100}$", message = "Warehouse location contains invalid characters")
         String warehouseLocation
 ) {}

@@ -16,24 +16,25 @@
 
 package com.smartinventory.inventory.dto;
 
-import com.smartinventory.inventory.security.sqli.NoSqlInjection;
+import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 public record CreateSupplierRequest(
         @NotBlank(message = "Supplier code is mandatory")
         @Size(max = 100, message = "Supplier code must not exceed 100 characters")
-        @NoSqlInjection
+        @Pattern(regexp = "^[A-Za-z0-9._\\-]{1,100}$", message = "Supplier code may contain only letters, digits, '.', '_' and '-'")
         String code,
 
         @NotBlank(message = "Supplier name is mandatory")
         @Size(max = 200, message = "Supplier name must not exceed 200 characters")
-        @NoSqlInjection
+        @Pattern(regexp = "^[A-Za-z0-9 ._'\\-/()&,#]{1,200}$", message = "Supplier name contains invalid characters")
         String name,
 
         @Size(max = 255, message = "Contact email must not exceed 255 characters")
-        @NoSqlInjection
+        @Email(message = "Contact email must be a valid email address")
         String contactEmail,
 
         @Min(value = 1, message = "Lead time days must be positive")

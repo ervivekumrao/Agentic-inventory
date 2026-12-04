@@ -17,13 +17,31 @@
 import axios, { AxiosError } from 'axios';
 import { ApiError } from './types';
 
-export const apiClient = axios.create();
+const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+
+export function readCookie(name: string): string | null {
+  if (typeof document === 'undefined' || !document.cookie) {
+    return null;
+  }
+  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const match = document.cookie.match(new RegExp(`(?:^|; )${escaped}=([^;]*)`));
+  return match ? decodeURIComponent(match[1]) : null;
+}
+
+export const apiClient = axios.create({
+  withCredentials: true,
+  xsrfCookieName: 'XSRF-TOKEN',
+  xsrfHeaderName: 'X-XSRF-TOKEN',
+});
 
 apiClient.interceptors.request.use(
   (config) => {
-    const token = localStorage.getItem('smart_inventory_jwt');
-    if (token && config.headers) {
-      config.headers['Authorization'] = `Bearer ${token}`;
+    const method = (config.method || 'GET').toUpperCase();
+    if (MUTATING_METHODS.has(method) && config.headers) {
+      const xsrfToken = readCookie('XSRF-TOKEN');
+      if (xsrfToken && !config.headers['X-XSRF-TOKEN']) {
+        config.headers['X-XSRF-TOKEN'] = xsrfToken;
+      }
     }
     return config;
   },
@@ -33,24 +51,31 @@ apiClient.interceptors.request.use(
 apiClient.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response && (error.response.status === 401 || error.response.status === 403)) {
+    if (error.response && error.response.status === 401) {
       window.dispatchEvent(new Event('auth:unauthorized'));
     }
     return Promise.reject(error);
   }
 );
 
+export async function ensureCsrfCookie(): Promise<void> {
+  if (!readCookie('XSRF-TOKEN')) {
+    await apiClient.get('/api/v1/auth/csrf').catch(() => {});
+  }
+}
+
 export function normalizeError(error: unknown): ApiError {
   if (axios.isAxiosError(error)) {
     const axiosError = error as AxiosError<{
       error?: string;
+      detail?: string;
       message?: string;
       errors?: Record<string, string>;
     }>;
     const response = axiosError.response;
     const status = response?.status || 500;
     const data = response?.data;
-    const message = data?.error || data?.message || axiosError.message || 'An error occurred';
+    const message = data?.error || data?.detail || data?.message || axiosError.message || 'An error occurred';
     const fieldErrors = data?.errors;
 
     return {

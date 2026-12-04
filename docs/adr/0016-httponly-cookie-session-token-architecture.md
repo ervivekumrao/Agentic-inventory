@@ -1,21 +1,19 @@
-# ADR 0016: HttpOnly Cookie Session vs LocalStorage JWT Architecture
+# ADR 0016: HttpOnly Cookie Session & Double-Submit CSRF Architecture
 
 ## Status
-Accepted & Implemented (Option 2: Short-Lived Access Token + Refresh Token via ADR 0023)
+Accepted & Implemented (HttpOnly `accessToken` + `refreshToken` cookies + `XSRF-TOKEN` / `X-XSRF-TOKEN` double-submit CSRF; `Bearer` retained for service-to-service API callers only)
 
 ## Context
-Currently, `AuthContext.tsx` stores the JWT bearer token in browser `localStorage` (`localStorage.getItem('smart_inventory_token')`). Tokens stored in `localStorage` are vulnerable to Cross-Site Scripting (XSS) exfiltration if an attacker injects malicious scripts into the frontend DOM context.
+Storing JWT bearer tokens in browser `localStorage` exposes credentials to Cross-Site Scripting (XSS) exfiltration. Round 3 (`R3-F` / `T4.2`) completed the migration across both the Spring Boot backend and the React web UI.
 
-## Proposed Changes
-
-### Option 1: `httpOnly` Cookie Sessions (Recommended)
-- Modify `/api/auth/login` endpoint to issue JWT access tokens inside a `Set-Cookie: jwtToken=...; HttpOnly; Secure; SameSite=Strict` HTTP response header.
-- Remove `localStorage` token read/write logic in `AuthContext.tsx`.
-- Browser automatically includes `httpOnly` cookie on same-site API requests (`credentials: 'same-origin'`), rendering tokens inaccessible to client-side JavaScript scripts.
-
-### Option 2: Short-Lived Access Token + Refresh Token
-- Issue a short-lived access token (15-minute TTL) kept in memory (`AuthContext` state) combined with a long-lived refresh token stored in an `httpOnly` cookie (`/api/auth/refresh`).
-
-## Migration & Rollback Plan
-- **Migration**: Add `/api/auth/refresh` endpoint and `httpOnly` cookie configuration in `SecurityConfig.java`. Update `AuthContext.tsx` to rely on cookie session state.
-- **Rollback**: Fall back to Authorization Header bearer token transmission if cross-domain CORS requires multi-domain API deployment.
+## Decision
+1. **HttpOnly Cookie Session (`AuthController` + `JwtAuthenticationFilter`):**
+   - `POST /api/auth/login` and `POST /api/auth/refresh` issue both `accessToken` (`Path=/`, `HttpOnly`, `SameSite=Lax`, `Secure` in `prod` / HTTPS) and `refreshToken` (`Path=/api/auth`, `HttpOnly`, `SameSite=Lax`, `Secure` in `prod` / HTTPS).
+   - `JwtAuthenticationFilter` resolves JWTs from `Authorization: Bearer` (for stateless service-to-service / CLI callers) or the `accessToken` cookie (for browser requests).
+   - `POST /api/auth/logout` revokes persisted refresh tokens and clears both cookies (`Max-Age=0`).
+2. **React Client (`AuthContext.tsx` & `client.ts`):**
+   - Zero `localStorage` token or user storage. User profile/roles/permissions are kept strictly in React state and restored on page load via `GET /api/auth/me` (falling back to `POST /api/auth/refresh`).
+   - Axios sends `withCredentials: true` and echoes the `XSRF-TOKEN` cookie in the `X-XSRF-TOKEN` header.
+3. **CSRF Enforcement (`SecurityConfig`):**
+   - Enabled `CookieCsrfTokenRepository.withHttpOnlyFalse()` with `CsrfTokenRequestAttributeHandler` and eager token materialization (`CsrfCookieFilter` + `GET /api/auth/csrf`).
+   - Cookie-authenticated mutating requests without a valid `X-XSRF-TOKEN` header fail with `403 Forbidden`. Stateless `Authorization: Bearer` service-to-service requests and `/api/auth/login` are exempted.
