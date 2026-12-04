@@ -41,12 +41,16 @@ dependencies {
     implementation(libs.commons.lang3)
     implementation(libs.spring.boot.starter.security)
     implementation(libs.micrometer.prometheus)
+    implementation(libs.micrometer.tracing.bridge.otel)
+    implementation(libs.opentelemetry.exporter.otlp)
+    implementation(libs.logstash.logback.encoder)
     implementation(libs.spring.boot.starter.actuator)
 
     // gRPC & Protobuf
     implementation(libs.grpc.server.spring.boot.starter)
     implementation(libs.grpc.stub)
     implementation(libs.grpc.protobuf)
+    implementation(libs.grpc.services)
     implementation(libs.grpc.netty.shaded)
     implementation(libs.protobuf.java)
     implementation("javax.annotation:javax.annotation-api:1.3.2")
@@ -83,4 +87,32 @@ protobuf {
 
 tasks.named<Jar>("jar") {
     archiveClassifier.set("plain")
+}
+
+tasks.named<JacocoCoverageVerification>("jacocoTestCoverageVerification") {
+    dependsOn(tasks.named("test"))
+    classDirectories.setFrom(
+        files(classDirectories.files.map {
+            fileTree(it) {
+                include(
+                    "com/smartinventory/catalog/service/**",
+                    "com/smartinventory/catalog/controller/**"
+                )
+            }
+        })
+    )
+    violationRules {
+        rule {
+            element = "BUNDLE"
+            limit {
+                counter = "LINE"
+                value = "COVEREDRATIO"
+                minimum = "0.70".toBigDecimal()
+            }
+        }
+    }
+}
+
+tasks.named("check") {
+    dependsOn("jacocoTestCoverageVerification")
 }

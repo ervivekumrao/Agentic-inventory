@@ -45,6 +45,7 @@ spec:
       containers:
         - name: forecasting-service
           securityContext:
+            readOnlyRootFilesystem: true
             allowPrivilegeEscalation: false
             capabilities:
               drop:
@@ -54,6 +55,11 @@ spec:
           ports:
             - containerPort: 8083
               name: http
+            - containerPort: 9083
+              name: grpc
+          volumeMounts:
+            - name: tmp-dir
+              mountPath: /tmp
           env:
             - name: INVENTORY_SERVICE_URL
               value: {{ .Values.forecastingService.env.inventoryServiceUrl | quote }}
@@ -64,8 +70,18 @@ spec:
                 secretKeyRef:
                   name: {{ include "smart-inventory.fullname" . }}-secrets
                   key: FORECASTING_API_KEY
+            - name: GRPC_INTERNAL_AUTH_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "smart-inventory.fullname" . }}-secrets
+                  key: GRPC_INTERNAL_AUTH_TOKEN
           resources:
             {{- toYaml .Values.forecastingService.resources | nindent 12 }}
+          startupProbe:
+            grpc:
+              port: 9083
+            failureThreshold: 30
+            periodSeconds: 2
           livenessProbe:
             httpGet:
               path: /health
@@ -78,15 +94,16 @@ spec:
               port: 8083
             initialDelaySeconds: 15
             periodSeconds: 10
+      volumes:
+        - name: tmp-dir
+          emptyDir:
+            medium: Memory
 ---
 apiVersion: v1
 kind: Service
 metadata:
   name: forecasting-service
   labels:
-    app.kubernetes.io/name: forecasting-service
-    app.kubernetes.io/instance: {{ .Release.Name }}
-  selector:
     app.kubernetes.io/name: forecasting-service
     app.kubernetes.io/instance: {{ .Release.Name }}
 spec:
@@ -96,3 +113,10 @@ spec:
       targetPort: 8083
       protocol: TCP
       name: http
+    - port: 9083
+      targetPort: 9083
+      protocol: TCP
+      name: grpc
+  selector:
+    app.kubernetes.io/name: forecasting-service
+    app.kubernetes.io/instance: {{ .Release.Name }}

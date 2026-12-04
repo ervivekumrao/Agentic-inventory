@@ -60,6 +60,11 @@ spec:
                   key: GRPC_INTERNAL_AUTH_TOKEN
           resources:
             {{- toYaml .Values.catalogService.resources | nindent 12 }}
+          startupProbe:
+            grpc:
+              port: 9082
+            failureThreshold: 30
+            periodSeconds: 2
           livenessProbe:
             httpGet:
               path: /actuator/health

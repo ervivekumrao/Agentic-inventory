@@ -24,6 +24,13 @@ test.describe('Inventory Management E2E Flow', () => {
     await page.getByLabel(/password/i).fill('viewer123');
     await page.getByRole('button', { name: /sign in/i }).click();
 
+    await expect(page.getByText(/Operations Telemetry/i)).toBeVisible();
+
+    const storedJwt = await page.evaluate(() => localStorage.getItem('smart_inventory_jwt'));
+    const storedUser = await page.evaluate(() => localStorage.getItem('smart_inventory_user'));
+    expect(storedJwt).toBeNull();
+    expect(storedUser).toBeNull();
+
     await page.getByRole('tab', { name: /stock operations/i }).click();
 
     const addButton = page.getByRole('button', { name: /add item/i }).first();
@@ -35,7 +42,7 @@ test.describe('Inventory Management E2E Flow', () => {
     await expect(importButton).toHaveAttribute('title', /Requires Manager or Admin/i);
   });
 
-  test('operator can login, add item, adjust stock, and view transaction history', async ({ page }) => {
+  test('operator can login via HttpOnly cookie, survive reload, add item, adjust stock, and view history', async ({ page }) => {
     // 1. Navigate to Web UI & Login as operator
     await page.goto('/');
 
@@ -43,7 +50,13 @@ test.describe('Inventory Management E2E Flow', () => {
     await page.getByLabel(/password/i).fill('operator123');
     await page.getByRole('button', { name: /sign in/i }).click();
 
-    // Verify authenticated & navigated to dashboard
+    // Verify authenticated & navigated to dashboard with zero tokens in localStorage
+    await expect(page.getByText(/Operations Telemetry/i)).toBeVisible();
+    const tokenInStorage = await page.evaluate(() => localStorage.getItem('smart_inventory_jwt'));
+    expect(tokenInStorage).toBeNull();
+
+    // Reload page and confirm HttpOnly cookie session + /api/auth/me keeps user authenticated
+    await page.reload();
     await expect(page.getByText(/Operations Telemetry/i)).toBeVisible();
 
     // Navigate to Stock Operations tab

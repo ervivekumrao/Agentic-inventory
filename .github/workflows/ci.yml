@@ -46,8 +46,15 @@ jobs:
       - name: Make Gradle Wrapper Executable
         run: chmod +x gradlew
 
-      - name: Build & Test Java Microservices (Gradle)
-        run: ./gradlew test assemble --stacktrace
+      - name: Build & Test Java Microservices (Gradle + JaCoCo 70% Gate)
+        run: ./gradlew check assemble --stacktrace
+
+      - name: Upload OpenAPI v1 Spec Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: openapi-v1-spec
+          path: inventory-service/build/openapi/openapi.json
+          retention-days: 30
 
       - name: Set up Python 3.11
         uses: actions/setup-python@v5
@@ -58,18 +65,21 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r forecasting-service/requirements.txt
-          pip install pytest
+          pip install pytest pytest-cov
 
-      - name: Test Forecasting Service (Pytest)
+      - name: Verify Proto Single-Source Parity
+        run: python scripts/check_proto_parity.py
+
+      - name: Test Forecasting Service (Pytest + 70% Coverage Gate)
         run: |
           cd forecasting-service
-          python -m pytest app/
+          python -m pytest app/ --cov=app --cov-fail-under=70
 
-      - name: Build & Test Web UI
+      - name: Build & Test Web UI (Vitest + 70% Coverage Gate)
         run: |
           cd web-ui
           npm ci
-          npm test
+          npx vitest run --coverage
           npm run build
 
       - name: Validate AppCDS Snapshot Verification Scripts
@@ -164,7 +174,356 @@ jobs:
           docker info
 
       - name: Run Supported Database Integration Test
+        id: db-test
         env:
           TESTCONTAINERS_RYUK_DISABLED: "true"
         continue-on-error: ${{ matrix.db == 'oracle' || matrix.db == 'db2' }}
         run: ./gradlew :integration-tests:test -PdbMatrix=${{ matrix.db }} -DrequireDocker=true --stacktrace
+
+      - name: Write & Upload Database Support Status Artifact
+        if: always()
+        run: |
+          PASSED=false
+          if [ "${{ steps.db-test.outcome }}" = "success" ]; then
+            PASSED=true
+          fi
+          mkdir -p build/db-support
+          printf '{"engine":"%s","date":"%s","passed":%s}\n' "${{ matrix.db }}" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$PASSED" > "build/db-support/db-support-${{ matrix.db }}.json"
+          cat "build/db-support/db-support-${{ matrix.db }}.json"
+
+      - name: Upload DB Support Artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: db-support-${{ matrix.db }}
+          path: build/db-support/db-support-${{ matrix.db }}.json
+          retention-days: 30
+
+  e2e-playwright:
+    name: Web UI Playwright E2E
+    runs-on: ubuntu-latest
+    needs: build-and-test
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: inventory
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: gradle
+
+      - name: Make Gradle Wrapper Executable
+        run: chmod +x gradlew
+
+      - name: Build Web UI Bundle
+        run: |
+          cd web-ui
+          npm ci
+          npm run build
+
+      - name: Start inventory-service (PostgreSQL)
+        env:
+          SPRING_DATASOURCE_URL: jdbc:postgresql://localhost:5432/inventory
+          SPRING_DATASOURCE_USERNAME: postgres
+          SPRING_DATASOURCE_PASSWORD: password
+          INVENTORY_DB_TYPE: POSTGRESQL
+          APP_JWT_SECRET: ci-playwright-e2e-jwt-secret-key-minimum-32-bytes
+          SPRING_KAFKA_BOOTSTRAP_SERVERS: localhost:9092
+        run: |
+          ./gradlew :inventory-service:bootJar -PskipWebUi
+          nohup java -jar inventory-service/build/libs/inventory-service-*.jar > /tmp/inventory-e2e.log 2>&1 &
+          for i in $(seq 1 60); do
+            if curl -sf http://localhost:8081/actuator/health > /dev/null; then
+              echo "inventory-service is up"
+              exit 0
+            fi
+            sleep 2
+          done
+          cat /tmp/inventory-e2e.log
+          exit 1
+
+      - name: Install Playwright Chromium & Run E2E Tests
+        run: |
+          cd web-ui
+          npx playwright install --with-deps chromium
+          npx playwright test
+
+      - name: Upload Playwright HTML Report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: web-ui/playwright-report/
+          retention-days: 7
+
+  flash-sale-load-test:
+    name: Nightly Flash-Sale Load Test (k6)
+    runs-on: ubuntu-latest
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    needs: build-and-test
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: inventory
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: gradle
+
+      - name: Make Gradle Wrapper Executable
+        run: chmod +x gradlew
+
+      - name: Start inventory-service for Load Test (PostgreSQL, UNIT_POOL_SKIP_LOCKED)
+        env:
+          SPRING_DATASOURCE_URL: jdbc:postgresql://localhost:5432/inventory
+          SPRING_DATASOURCE_USERNAME: postgres
+          SPRING_DATASOURCE_PASSWORD: password
+          INVENTORY_DB_TYPE: POSTGRESQL
+          INVENTORY_RESERVATION_STRATEGY: UNIT_POOL_SKIP_LOCKED
+          APP_JWT_SECRET: ci-flash-sale-k6-jwt-secret-key-minimum-32-bytes
+          SPRING_KAFKA_BOOTSTRAP_SERVERS: localhost:9092
+        run: |
+          ./gradlew :inventory-service:bootJar -PskipWebUi
+          nohup java -jar inventory-service/build/libs/inventory-service-*.jar > /tmp/inventory-k6.log 2>&1 &
+          for i in $(seq 1 60); do
+            if curl -sf http://localhost:8081/actuator/health > /dev/null; then
+              echo "inventory-service is ready for k6 flash-sale burst"
+              exit 0
+            fi
+            sleep 2
+          done
+          cat /tmp/inventory-k6.log
+          exit 1
+
+      - name: Run k6 Flash-Sale Burst (2,000 VUs) & Reconcile
+        uses: grafana/k6-action@v0.3.1
+        with:
+          filename: infra/load-tests/k6-flash-sale.js
+        env:
+          BASE_URL: http://localhost:8081
+          HOT_STOCK: "2000"
+          BURST_VUS: "2000"
+          K6_SUMMARY_PATH: build/k6-flash-sale-summary.json
+
+      - name: Upload k6 Flash-Sale Report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: k6-flash-sale-report
+          path: build/k6-flash-sale-summary.json
+          retention-days: 30
+
+  supply-chain-security:
+    name: Supply Chain Scan & CycloneDX SBOM (T4.6)
+    runs-on: ubuntu-latest
+    needs: build-and-test
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: gradle
+
+      - name: Make Gradle Wrapper Executable
+        run: chmod +x gradlew
+
+      - name: Build Service JARs for Container Image Scans
+        run: ./gradlew :inventory-service:bootJar :catalog-service:bootJar -PskipWebUi
+
+      - name: Trivy Filesystem & Dependency Scan (HIGH/CRITICAL Gate)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          scan-type: 'fs'
+          scan-ref: '.'
+          severity: 'CRITICAL,HIGH'
+          ignore-unfixed: true
+          exit-code: '1'
+          trivyignores: '.trivyignore'
+
+      - name: Generate CycloneDX SBOM (Repository)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          scan-type: 'fs'
+          scan-ref: '.'
+          format: 'cyclonedx'
+          output: 'sbom-repo.cdx.json'
+
+      - name: Build & Scan Container Images (Trivy Image Gate)
+        run: |
+          docker build -t smart-inventory/inventory-service:ci inventory-service/
+          docker build -t smart-inventory/catalog-service:ci catalog-service/
+          docker build -t smart-inventory/forecasting-service:ci forecasting-service/
+
+      - name: Trivy Scan inventory-service Image
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: 'smart-inventory/inventory-service:ci'
+          severity: 'CRITICAL,HIGH'
+          ignore-unfixed: true
+          exit-code: '1'
+          trivyignores: '.trivyignore'
+
+      - name: Trivy Scan catalog-service Image
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: 'smart-inventory/catalog-service:ci'
+          severity: 'CRITICAL,HIGH'
+          ignore-unfixed: true
+          exit-code: '1'
+          trivyignores: '.trivyignore'
+
+      - name: Trivy Scan forecasting-service Image
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: 'smart-inventory/forecasting-service:ci'
+          severity: 'CRITICAL,HIGH'
+          ignore-unfixed: true
+          exit-code: '1'
+          trivyignores: '.trivyignore'
+
+      - name: Upload CycloneDX SBOM Artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sbom-cyclonedx
+          path: sbom-repo.cdx.json
+          retention-days: 30
+
+  codeql-analysis:
+    name: CodeQL SAST (${{ matrix.language }})
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        language: ['java-kotlin', 'javascript-typescript', 'python']
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        if: matrix.language == 'java-kotlin'
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: gradle
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@v3
+        with:
+          languages: ${{ matrix.language }}
+
+      - name: Autobuild
+        if: matrix.language == 'java-kotlin'
+        run: ./gradlew :inventory-service:compileJava :catalog-service:compileJava
+
+      - name: Perform CodeQL Analysis
+        uses: github/codeql-action/analyze@v3
+        with:
+          category: "/language:${{ matrix.language }}"
+
+  helm-validate:
+    name: Helm Lint & Rendered Manifest Assertions
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Install Helm
+        uses: azure/setup-helm@v4
+
+      - name: Lint & Assert Rendered Helm Chart (E1, E2, E4, E5, E6, E7)
+        run: |
+          helm lint infra/helm/smart-inventory
+          helm template smart-inventory infra/helm/smart-inventory \
+            --set security.jwtSecret=ci-validation-jwt-secret-min-32-chars \
+            --set security.forecastingApiKey=ci-validation-forecasting-key > /tmp/rendered-helm.yaml
+
+          python3 - << 'EOF'
+          import pathlib, yaml
+
+          docs = [d for d in yaml.safe_load_all(pathlib.Path('/tmp/rendered-helm.yaml').read_text()) if d]
+          kinds = {d['kind']: d for d in docs}
+
+          # E5: NetworkPolicy restricts Ingress and Egress by podSelector
+          netpol = next((d for d in docs if d['kind'] == 'NetworkPolicy'), None)
+          assert netpol is not None, 'Missing NetworkPolicy manifest'
+          assert 'Ingress' in netpol['spec']['policyTypes'] and 'Egress' in netpol['spec']['policyTypes']
+          assert {'podSelector': {}} in netpol['spec']['ingress'][0]['from']
+          assert {'podSelector': {}} in netpol['spec']['egress'][0]['to']
+
+          # E2, E4, E6, E7: Deployments enforce securityContext, resources, INVENTORY_DB_TYPE, and gRPC ports
+          deployments = {d['metadata']['name']: d for d in docs if d['kind'] == 'Deployment'}
+          assert len(deployments) == 3, f'Expected 3 deployments, got {list(deployments)}'
+          for name, dep in deployments.items():
+              pod_sec = dep['spec']['template']['spec']['securityContext']
+              assert pod_sec.get('runAsNonRoot') is True, f'{name} missing runAsNonRoot'
+              container = dep['spec']['template']['spec']['containers'][0]
+              c_sec = container['securityContext']
+              assert c_sec.get('allowPrivilegeEscalation') is False, f'{name} allows privilege escalation'
+              assert 'limits' in container['resources'] and 'requests' in container['resources'], f'{name} missing resources'
+              if 'inventory-service' in name:
+                  assert c_sec.get('readOnlyRootFilesystem') is True
+                  env_names = {e['name'] for e in container['env']}
+                  assert 'INVENTORY_DB_TYPE' in env_names, 'INVENTORY_DB_TYPE missing'
+              if 'catalog-service' in name:
+                  assert any(p['containerPort'] == 9082 for p in container['ports'])
+              if 'forecasting-service' in name:
+                  assert c_sec.get('readOnlyRootFilesystem') is True
+                  assert any(p['containerPort'] == 9083 for p in container['ports'])
+
+          services = {d['metadata']['name']: d for d in docs if d['kind'] == 'Service'}
+          assert any(p['port'] == 9082 for p in services['catalog-service']['spec']['ports'])
+          assert any(p['port'] == 9083 for p in services['forecasting-service']['spec']['ports'])
+          print('Helm lint & rendered manifest assertions passed.')
+          EOF

@@ -15,6 +15,9 @@
  */
 
 import com.google.protobuf.gradle.*
+import java.io.ByteArrayOutputStream
+import javax.inject.Inject
+import org.gradle.process.ExecOperations
 
 plugins {
     alias(libs.plugins.spring.boot)
@@ -26,6 +29,26 @@ plugins {
 java {
     sourceCompatibility = JavaVersion.VERSION_21
     targetCompatibility = JavaVersion.VERSION_21
+}
+
+springBoot {
+    buildInfo {
+        properties {
+            name.set("Smart Inventory")
+            additional.put(
+                "buildNumber",
+                providers.environmentVariable("GITHUB_RUN_NUMBER")
+                    .orElse(providers.environmentVariable("BUILD_NUMBER"))
+                    .orElse("local")
+            )
+            additional.put(
+                "commit",
+                providers.environmentVariable("GITHUB_SHA")
+                    .map { it.take(8) }
+                    .orElse("dev")
+            )
+        }
+    }
 }
 
 repositories {
@@ -60,6 +83,11 @@ dependencies {
     implementation(libs.hikaricp)
     implementation(libs.spring.kafka)
     implementation(libs.micrometer.prometheus)
+    implementation(libs.micrometer.tracing.bridge.otel)
+    implementation(libs.opentelemetry.exporter.otlp)
+    implementation(libs.resilience4j.spring.boot3)
+    implementation("org.springframework.boot:spring-boot-starter-aop")
+    implementation(libs.logstash.logback.encoder)
     implementation(libs.spring.boot.starter.actuator)
     implementation("net.javacrumbs.shedlock:shedlock-spring:5.16.0")
     implementation("net.javacrumbs.shedlock:shedlock-provider-jdbc-template:5.16.0")
@@ -155,6 +183,37 @@ tasks.register<Exec>("buildWebUi") {
     }
 }
 
+interface InjectedExecOps {
+    @get:Inject
+    val execOps: ExecOperations
+}
+
+tasks.register("testWebUi") {
+    group = "verification"
+    description = "Runs the web-ui Vitest unit test suite with coverage verification."
+    val webUiDir = file("${rootDir}/web-ui")
+    val injected = objects.newInstance<InjectedExecOps>()
+    doLast {
+        val output = ByteArrayOutputStream()
+        val result = injected.execOps.exec {
+            workingDir = webUiDir
+            isIgnoreExitValue = true
+            standardOutput = output
+            errorOutput = output
+            if (org.gradle.internal.os.OperatingSystem.current().isWindows) {
+                commandLine("cmd", "/c", "npx tsc --noEmit && npx vitest run --coverage")
+            } else {
+                commandLine("sh", "-c", "npx tsc --noEmit && npx vitest run --coverage")
+            }
+        }
+        val text = output.toString(Charsets.UTF_8)
+        print(text)
+        if (result.exitValue != 0) {
+            throw GradleException("testWebUi failed (exit ${result.exitValue}):\n${text.takeLast(6000)}")
+        }
+    }
+}
+
 tasks.register("verifyWebUiBundle") {
     group = "verification"
     description = "Verifies that the compiled React SPA bundle index.html exists in static resources before packaging."
@@ -177,4 +236,33 @@ tasks.named("processResources") {
 
 tasks.named("bootJar") {
     dependsOn("verifyWebUiBundle")
+}
+
+tasks.named<JacocoCoverageVerification>("jacocoTestCoverageVerification") {
+    dependsOn(tasks.named("test"))
+    classDirectories.setFrom(
+        files(classDirectories.files.map {
+            fileTree(it) {
+                include(
+                    "com/smartinventory/inventory/service/**",
+                    "com/smartinventory/inventory/controller/**",
+                    "com/smartinventory/inventory/db/**"
+                )
+            }
+        })
+    )
+    violationRules {
+        rule {
+            element = "BUNDLE"
+            limit {
+                counter = "LINE"
+                value = "COVEREDRATIO"
+                minimum = "0.70".toBigDecimal()
+            }
+        }
+    }
+}
+
+tasks.named("check") {
+    dependsOn("jacocoTestCoverageVerification")
 }

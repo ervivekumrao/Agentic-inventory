@@ -30,6 +30,8 @@ grpc-spring-boot = "3.1.0.RELEASE"
 grpc = "1.63.0"
 protobuf = "3.25.5"
 protobuf-plugin = "0.9.4"
+resilience4j = "2.3.0"
+logstash-logback = "8.0"
 
 [libraries]
 # Spring Boot Starters
@@ -62,6 +64,10 @@ spring-kafka = { module = "org.springframework.kafka:spring-kafka" }
 spring-kafka-test = { module = "org.springframework.kafka:spring-kafka-test" }
 spring-security-test = { module = "org.springframework.security:spring-security-test" }
 micrometer-prometheus = { module = "io.micrometer:micrometer-registry-prometheus" }
+micrometer-tracing-bridge-otel = { module = "io.micrometer:micrometer-tracing-bridge-otel" }
+opentelemetry-exporter-otlp = { module = "io.opentelemetry:opentelemetry-exporter-otlp" }
+resilience4j-spring-boot3 = { module = "io.github.resilience4j:resilience4j-spring-boot3", version.ref = "resilience4j" }
+logstash-logback-encoder = { module = "net.logstash.logback:logstash-logback-encoder", version.ref = "logstash-logback" }
 
 # Testcontainers BOM
 testcontainers-junit-jupiter = { module = "org.testcontainers:junit-jupiter" }
@@ -96,6 +102,7 @@ grpc-server-spring-boot-starter = { module = "net.devh:grpc-server-spring-boot-s
 grpc-client-spring-boot-starter = { module = "net.devh:grpc-client-spring-boot-starter", version.ref = "grpc-spring-boot" }
 grpc-stub = { module = "io.grpc:grpc-stub", version.ref = "grpc" }
 grpc-protobuf = { module = "io.grpc:grpc-protobuf", version.ref = "grpc" }
+grpc-services = { module = "io.grpc:grpc-services", version.ref = "grpc" }
 grpc-netty-shaded = { module = "io.grpc:grpc-netty-shaded", version.ref = "grpc" }
 protobuf-java = { module = "com.google.protobuf:protobuf-java", version.ref = "protobuf" }
 protobuf-protoc = { module = "com.google.protobuf:protoc", version.ref = "protobuf" }

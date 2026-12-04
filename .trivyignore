@@ -1,0 +1,9 @@
+# Copyright (c) 2026 Vivek Umrao.
+# Documented Trivy vulnerability suppressions with explicit expiry dates.
+
+# Pending ADR 0015 migration from xlsx@^0.18.5 to exceljs (requires npm lockfile regeneration on Node toolchain):
+# Prototype Pollution and ReDoS in SheetJS xlsx (only invoked client-side on admin CSV/XLSX preview & export).
+CVE-2023-30533 exp:2027-03-01
+CVE-2024-22363 exp:2027-03-01
+GHSA-4r6h-8v6p-xvw6 exp:2027-03-01
+GHSA-5pgg-2g8v-p4x9 exp:2027-03-01

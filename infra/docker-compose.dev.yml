@@ -24,7 +24,7 @@ services:
       POSTGRES_USER: ${DB_USER:-inventory}
       POSTGRES_PASSWORD: ${DB_PASSWORD:-inventory}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -56,7 +56,7 @@ services:
       RESERVE_POOL_SIZE: 5
       LISTEN_PORT: 6432
     ports:
-      - "6432:6432"
+      - "127.0.0.1:6432:6432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -p 6432 -U ${DB_USER:-inventory} || exit 1"]
       interval: 5s
@@ -80,7 +80,7 @@ services:
       MSSQL_SA_PASSWORD: "${DB_PASSWORD:-Password123!}"
       MSSQL_PID: "Express"
     ports:
-      - "${DB_PORT:-1433}:1433"
+      - "127.0.0.1:${DB_PORT:-1433}:1433"
     healthcheck:
       test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P '${DB_PASSWORD:-Password123!}' -Q 'SELECT 1' -C || exit 1"]
       interval: 15s
@@ -102,7 +102,7 @@ services:
       MYSQL_PASSWORD: "${DB_PASSWORD:-inventory}"
       MYSQL_ROOT_PASSWORD: "${DB_PASSWORD:-inventory}"
     ports:
-      - "${DB_PORT:-3306}:3306"
+      - "127.0.0.1:${DB_PORT:-3306}:3306"
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "${DB_USER:-inventory}", "--password=${DB_PASSWORD:-inventory}"]
       interval: 10s
@@ -123,7 +123,7 @@ services:
       APP_USER: "${DB_USER:-inventory}"
       APP_PASSWORD: "${DB_PASSWORD:-inventory}"
     ports:
-      - "${DB_PORT:-1521}:1521"
+      - "127.0.0.1:${DB_PORT:-1521}:1521"
     healthcheck:
       test: ["CMD-SHELL", "healthcheck.sh || exit 1"]
       interval: 30s
@@ -145,7 +145,7 @@ services:
       DB2INST1_PASSWORD: "${DB_PASSWORD:-Password123!}"
       DBNAME: invdb
     ports:
-      - "${DB_PORT:-50000}:50000"
+      - "127.0.0.1:${DB_PORT:-50000}:50000"
     healthcheck:
       test: ["CMD-SHELL", "db2 ping || exit 1"]
       interval: 30s
@@ -161,7 +161,7 @@ services:
     container_name: mongo_db
     restart: unless-stopped
     ports:
-      - "27017:27017"
+      - "127.0.0.1:27017:27017"
     environment:
       MONGO_INITDB_ROOT_USERNAME: ${MONGO_USER:-catalog}
       MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD:-catalog123}
@@ -182,7 +182,7 @@ services:
     container_name: redis_cache
     restart: unless-stopped
     ports:
-      - "${REDIS_PORT:-6379}:6379"
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
     command: >
       redis-server
       --requirepass ${REDIS_PASSWORD:-redispassword}
@@ -207,7 +207,7 @@ services:
     environment:
       ZOOKEEPER_CLIENT_PORT: 2181
     ports:
-      - "2181:2181"
+      - "127.0.0.1:2181:2181"
     healthcheck:
       test: ["CMD-SHELL", "bash -c 'cat < /dev/null > /dev/tcp/127.0.0.1/2181' || exit 1"]
       interval: 5s
@@ -232,7 +232,7 @@ services:
       KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
     ports:
-      - "9092:9092"
+      - "127.0.0.1:9092:9092"
     healthcheck:
       test: ["CMD-SHELL", "bash -c 'cat < /dev/null > /dev/tcp/127.0.0.1/9092' || exit 1"]
       interval: 5s
@@ -247,7 +247,7 @@ services:
     container_name: prometheus
     restart: unless-stopped
     ports:
-      - "9090:9090"
+      - "127.0.0.1:9090:9090"
     volumes:
       - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
       - ./prometheus/alerts.yml:/etc/prometheus/alerts.yml
@@ -270,7 +270,7 @@ services:
     container_name: grafana
     restart: unless-stopped
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     environment:
       - GF_SECURITY_ADMIN_USER=admin
       - GF_SECURITY_ADMIN_PASSWORD=admin
@@ -295,7 +295,7 @@ services:
     container_name: inventory-service
     stop_grace_period: 30s
     ports:
-      - "8081:8081"
+      - "127.0.0.1:8081:8081"
     environment:
       - "APP_JWT_SECRET=${APP_JWT_SECRET:?Error: APP_JWT_SECRET environment variable is required. Run ./scripts/setup.sh}"
       - SPRING_DATASOURCE_URL=${SPRING_DATASOURCE_URL:-jdbc:postgresql://postgres:5432/inventory}
@@ -366,8 +366,8 @@ services:
     container_name: catalog-service
     stop_grace_period: 30s
     ports:
-      - "8082:8082"
-      - "9082:9082"
+      - "127.0.0.1:8082:8082"
+      - "127.0.0.1:9082:9082"
     environment:
       - SPRING_DATA_MONGODB_URI=mongodb://${MONGO_USER:-catalog}:${MONGO_PASSWORD:-catalog123}@mongo:27017/catalog?authSource=admin
       - SPRING_DATA_REDIS_HOST=redis
@@ -409,8 +409,8 @@ services:
     container_name: forecasting-service
     stop_grace_period: 30s
     ports:
-      - "8083:8083"
-      - "9083:9083"
+      - "127.0.0.1:8083:8083"
+      - "127.0.0.1:9083:9083"
     environment:
       - FORECASTING_API_KEY=${FORECASTING_API_KEY:?FORECASTING_API_KEY must be set}
       - ALLOW_INSECURE_DEV=${ALLOW_INSECURE_DEV:-false}
@@ -439,6 +439,35 @@ services:
       timeout: 5s
       retries: 5
       start_period: 5s
+    networks:
+      - inventory-net
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.114.0
+    container_name: otel-collector
+    restart: unless-stopped
+    profiles:
+      - otel
+    command: ["--config=/etc/otelcol-contrib/config.yaml"]
+    volumes:
+      - ./otel/otel-collector-config.yaml:/etc/otelcol-contrib/config.yaml:ro
+    ports:
+      - "127.0.0.1:4317:4317"
+      - "127.0.0.1:4318:4318"
+    networks:
+      - inventory-net
+
+  tempo:
+    image: grafana/tempo:2.6.1
+    container_name: tempo
+    restart: unless-stopped
+    profiles:
+      - otel
+    command: ["-config.file=/etc/tempo.yaml"]
+    volumes:
+      - ./otel/tempo.yaml:/etc/tempo.yaml:ro
+    ports:
+      - "127.0.0.1:3200:3200"
     networks:
       - inventory-net
 

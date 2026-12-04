@@ -21,14 +21,22 @@ on:
 
 jobs:
   release:
-    name: Build and Create GitHub Release
+    name: Build, Sign & Publish Multi-Arch Release
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      packages: write
+      id-token: write
 
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
+
+      - name: Derive Semantic Version from Tag
+        id: version
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          echo "semver=${VERSION}" >> "$GITHUB_OUTPUT"
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -45,21 +53,67 @@ jobs:
       - name: Make Gradle Wrapper Executable
         run: chmod +x gradlew
 
-      - name: Build Web UI
-        run: |
-          cd web-ui
-          npm ci
-          npm run build
+      - name: Build & Verify All Artifacts
+        run: ./gradlew check assemble --stacktrace
 
-      - name: Build Executable Boot JARs
-        run: ./gradlew :inventory-service:bootJar :catalog-service:bootJar
+      - name: Set up QEMU & Docker Buildx
+        uses: docker/setup-qemu-action@v3
 
-      - name: Package Helm Chart
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Install Cosign (Keyless OIDC Signing)
+        uses: sigstore/cosign-installer@v3
+
+      - name: Build, Push & Sign Multi-Arch Images
+        env:
+          VERSION: ${{ steps.version.outputs.semver }}
+          OWNER: ${{ github.repository_owner }}
         run: |
           mkdir -p build/release-assets
+          for svc in inventory-service catalog-service forecasting-service; do
+            IMAGE="ghcr.io/${OWNER}/smart-inventory-${svc}"
+            docker buildx build \
+              --platform linux/amd64,linux/arm64 \
+              --push \
+              --metadata-file "build/release-assets/${svc}-metadata.json" \
+              -t "${IMAGE}:${VERSION}" \
+              -t "${IMAGE}:latest" \
+              "${svc}/"
+            DIGEST=$(python3 -c "import json; d=json.load(open('build/release-assets/${svc}-metadata.json')); print(d['containerimage.digest'])")
+            echo "${IMAGE}@${DIGEST}" >> build/release-assets/image-digests.txt
+            cosign sign --yes "${IMAGE}@${DIGEST}"
+          done
+
+      - name: Generate CycloneDX SBOM
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          scan-type: 'fs'
+          scan-ref: '.'
+          format: 'cyclonedx'
+          output: 'build/release-assets/sbom-${{ github.ref_name }}.cdx.json'
+
+      - name: Bump Helm Chart Version & Package Release Assets
+        env:
+          VERSION: ${{ steps.version.outputs.semver }}
+        run: |
+          sed -i "s/^version:.*/version: ${VERSION}/" infra/helm/smart-inventory/Chart.yaml
+          sed -i "s/^appVersion:.*/appVersion: \"${VERSION}\"/" infra/helm/smart-inventory/Chart.yaml
           cp inventory-service/build/libs/inventory-service-*.jar build/release-assets/
           cp catalog-service/build/libs/catalog-service-*.jar build/release-assets/
-          tar -czf build/release-assets/helm-smart-inventory-${{ github.ref_name }}.tgz -C infra/helm smart-inventory
+          tar -czf "build/release-assets/helm-smart-inventory-${{ github.ref_name }}.tgz" -C infra/helm smart-inventory
+          (cd build/release-assets && sha256sum *.jar *.tgz *.cdx.json > SHA256SUMS.txt)
+          cosign sign-blob --yes \
+            --output-signature build/release-assets/SHA256SUMS.txt.sig \
+            --output-certificate build/release-assets/SHA256SUMS.txt.pem \
+            build/release-assets/SHA256SUMS.txt
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
@@ -67,6 +121,11 @@ jobs:
           files: |
             build/release-assets/*.jar
             build/release-assets/*.tgz
+            build/release-assets/*.cdx.json
+            build/release-assets/image-digests.txt
+            build/release-assets/SHA256SUMS.txt
+            build/release-assets/SHA256SUMS.txt.sig
+            build/release-assets/SHA256SUMS.txt.pem
           draft: false
           prerelease: false
           generate_release_notes: true

@@ -57,3 +57,46 @@ groups:
         annotations:
           summary: "HikariCP database connection pool has waiting threads"
           description: "More than 5 request threads are blocked waiting for database connections."
+
+      # SLO 3: Inventory API Availability < 99.9% (5xx error ratio > 0.1%)
+      - alert: InventoryApiAvailabilitySloBurn
+        expr: |
+          (
+            sum(rate(http_server_requests_seconds_count{status=~"5.."}[5m]))
+            /
+            clamp_min(sum(rate(http_server_requests_seconds_count[5m])), 1e-6)
+          ) > 0.001
+        for: 2m
+        labels:
+          severity: critical
+          slo: availability_99_9
+        annotations:
+          summary: "Inventory API availability below 99.9% SLO"
+          description: "HTTP 5xx error ratio exceeded 0.1% over the last 5 minutes."
+
+      # SLO 4: Reservation Endpoint p99 Latency > 300 ms
+      - alert: InventoryReservationLatencyP99SloBreach
+        expr: |
+          histogram_quantile(
+            0.99,
+            sum(rate(http_server_requests_seconds_bucket{uri="/api/inventory/reservations/reserve"}[5m])) by (le)
+          ) > 0.3
+        for: 2m
+        labels:
+          severity: warning
+          slo: reservation_latency_p99
+        annotations:
+          summary: "Reservation p99 latency exceeds 300 ms SLO"
+          description: "POST /api/inventory/reservations/reserve 99th-percentile latency exceeded 300 ms."
+
+      # SLO 5: Stock Reconciliation Drift Detected
+      - alert: InventoryReconciliationDriftDetected
+        expr: |
+          inventory_reconciliation_drift > 0
+        for: 5m
+        labels:
+          severity: critical
+          component: stock_reconciliation
+        annotations:
+          summary: "Stock reconciliation drift detected across inventory ledger and reservations"
+          description: "StockReconciliationService reported non-zero drifted SKUs; inspect /api/admin/reconciliation immediately."
