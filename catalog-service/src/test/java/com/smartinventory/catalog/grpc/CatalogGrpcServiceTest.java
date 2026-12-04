@@ -114,4 +114,36 @@ class CatalogGrpcServiceTest {
         assertEquals(2, response.getTotalItems());
         assertEquals("SKU-1", response.getItems(0).getSku());
     }
+
+    @Test
+    void grpcHealthService_servesHealthyWithoutAuthToken_whileCatalogRpcRequiresToken() throws Exception {
+        String healthServerName = InProcessServerBuilder.generateName();
+        io.grpc.protobuf.services.HealthStatusManager healthManager = new io.grpc.protobuf.services.HealthStatusManager();
+        healthManager.setStatus("catalog.v1.CatalogService", io.grpc.health.v1.HealthCheckResponse.ServingStatus.SERVING);
+
+        GrpcAuthServerInterceptor authInterceptor = new GrpcAuthServerInterceptor();
+        org.springframework.test.util.ReflectionTestUtils.setField(authInterceptor, "expectedToken", "secret-token");
+
+        InProcessServerBuilder.forName(healthServerName)
+                .directExecutor()
+                .addService(new CatalogGrpcService(catalogService))
+                .addService(healthManager.getHealthService())
+                .intercept(authInterceptor)
+                .build()
+                .start();
+
+        io.grpc.ManagedChannel channel = InProcessChannelBuilder.forName(healthServerName).directExecutor().build();
+        io.grpc.health.v1.HealthGrpc.HealthBlockingStub healthStub = io.grpc.health.v1.HealthGrpc.newBlockingStub(channel);
+        io.grpc.health.v1.HealthCheckResponse healthRes = healthStub.check(
+                io.grpc.health.v1.HealthCheckRequest.newBuilder().setService("catalog.v1.CatalogService").build()
+        );
+        assertEquals(io.grpc.health.v1.HealthCheckResponse.ServingStatus.SERVING, healthRes.getStatus());
+
+        CatalogServiceGrpc.CatalogServiceBlockingStub unauthStub = CatalogServiceGrpc.newBlockingStub(channel);
+        io.grpc.StatusRuntimeException ex = assertThrows(io.grpc.StatusRuntimeException.class, () ->
+                unauthStub.getCatalogItem(GetCatalogItemRequest.newBuilder().setSku("SKU-1").build())
+        );
+        assertEquals(io.grpc.Status.Code.UNAUTHENTICATED, ex.getStatus().getCode());
+        channel.shutdownNow();
+    }
 }

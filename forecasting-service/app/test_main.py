@@ -234,3 +234,18 @@ def test_async_fake_llm_provider_route():
         assert fake_answer in data["answer"]
     finally:
         agent.active_provider = orig_provider
+
+
+def test_traceparent_and_correlation_id_propagation():
+    traceparent = "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"
+    response = client.get(
+        "/health",
+        headers={
+            "traceparent": traceparent,
+            "X-Correlation-ID": "corr-abc-123"
+        }
+    )
+    assert response.status_code == 200
+    assert response.headers.get("X-Correlation-ID") == "corr-abc-123"
+    assert response.headers.get("traceparent") == traceparent
+

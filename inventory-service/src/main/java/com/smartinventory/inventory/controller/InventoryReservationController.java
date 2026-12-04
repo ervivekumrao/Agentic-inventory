@@ -28,6 +28,9 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import com.smartinventory.inventory.config.ReservationAdmission;
+import com.smartinventory.inventory.exception.ReservationCongestionException;
+import com.smartinventory.inventory.service.AdmissionGate;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
@@ -40,19 +43,29 @@ import java.util.UUID;
 import java.util.concurrent.*;
 
 @RestController
-@RequestMapping(value = "/api/inventory/reservations", produces = MediaType.APPLICATION_JSON_VALUE)
+@RequestMapping(value = {"/api/v1/inventory/reservations", "/api/inventory/reservations"}, produces = MediaType.APPLICATION_JSON_VALUE)
 public class InventoryReservationController {
 
     private static final Logger log = LoggerFactory.getLogger(InventoryReservationController.class);
 
     private final InventoryReservationService reservationService;
     private final ReservationAdmission admission;
+    private final AdmissionGate admissionGate;
+
+    @Autowired
+    public InventoryReservationController(
+            InventoryReservationService reservationService,
+            @Autowired(required = false) ReservationAdmission admission,
+            @Autowired(required = false) AdmissionGate admissionGate) {
+        this.reservationService = reservationService;
+        this.admission = admission;
+        this.admissionGate = admissionGate;
+    }
 
     public InventoryReservationController(
             InventoryReservationService reservationService,
-            @org.springframework.beans.factory.annotation.Autowired(required = false) ReservationAdmission admission) {
-        this.reservationService = reservationService;
-        this.admission = admission;
+            ReservationAdmission admission) {
+        this(reservationService, admission, null);
     }
 
     @PostMapping("/reserve")
@@ -63,6 +76,10 @@ public class InventoryReservationController {
         String username = authentication != null ? authentication.getName() : "ANONYMOUS";
         log.info("POST /api/inventory/reservations/reserve requested by user: {} for SKU: {}, qty: {}, ref: {}",
                 username, request.sku(), request.quantity(), request.reservationId());
+
+        if (admissionGate != null && !admissionGate.tryAdmitRequest(request.sku(), request.quantity())) {
+            throw new ReservationCongestionException("Flash-sale admission gate rejected request for SKU " + request.sku());
+        }
 
         if (admission != null) {
             try (ReservationAdmission.Permit permit = admission.acquire(request.sku())) {

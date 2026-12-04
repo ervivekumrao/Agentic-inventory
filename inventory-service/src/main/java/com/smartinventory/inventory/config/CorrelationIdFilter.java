@@ -47,7 +47,10 @@ public class CorrelationIdFilter implements Filter {
         if (request instanceof HttpServletRequest httpRequest && response instanceof HttpServletResponse httpResponse) {
             String correlationId = httpRequest.getHeader(CORRELATION_ID_HEADER);
             if (correlationId == null || !SAFE_CORRELATION_ID_PATTERN.matcher(correlationId.trim()).matches()) {
-                correlationId = UUID.randomUUID().toString();
+                String activeTraceId = MDC.get("traceId");
+                correlationId = (activeTraceId != null && SAFE_CORRELATION_ID_PATTERN.matcher(activeTraceId).matches())
+                        ? activeTraceId
+                        : UUID.randomUUID().toString();
             } else {
                 correlationId = correlationId.trim();
             }

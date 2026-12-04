@@ -19,7 +19,9 @@ package com.smartinventory.inventory.controller;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.smartinventory.inventory.db.dialect.QueryDialect;
 import com.smartinventory.inventory.model.InventoryReservationUnit;
+import com.smartinventory.inventory.service.AdmissionGate;
 import com.smartinventory.inventory.service.InventoryReservationService;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -32,6 +34,8 @@ import java.time.Instant;
 import java.util.Map;
 
 import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -51,6 +55,14 @@ class InventoryReservationControllerTest {
 
     @MockitoBean
     private QueryDialect queryDialect;
+
+    @MockitoBean
+    private AdmissionGate admissionGate;
+
+    @BeforeEach
+    void setUp() {
+        when(admissionGate.tryAdmitRequest(anyString(), anyInt())).thenReturn(true);
+    }
 
     @Test
     @WithMockUser
@@ -74,6 +86,24 @@ class InventoryReservationControllerTest {
                 .andExpect(jsonPath("$.reservationId").value("RES-123"))
                 .andExpect(jsonPath("$.quantityReserved").value(2))
                 .andExpect(jsonPath("$.sku").value("SKU-001"));
+
+        verify(admissionGate).tryAdmitRequest("SKU-001", 2);
+    }
+
+    @Test
+    @WithMockUser
+    void reserveStock_shouldReturn429_whenAdmissionGateRejects() throws Exception {
+        when(admissionGate.tryAdmitRequest("HOT-SKU", 3)).thenReturn(false);
+
+        mockMvc.perform(post("/api/inventory/reservations/reserve")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("sku", "HOT-SKU", "quantity", 3))))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(header().string("Retry-After", "1"))
+                .andExpect(jsonPath("$.error").value("RESERVATION_CONGESTION"));
+
+        verifyNoInteractions(reservationService);
     }
 
     @Test

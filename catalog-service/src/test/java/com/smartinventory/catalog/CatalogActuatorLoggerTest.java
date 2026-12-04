@@ -20,6 +20,7 @@ import com.smartinventory.catalog.repository.ProductRepository;
 import com.smartinventory.catalog.service.CatalogService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.actuate.observability.AutoConfigureObservability;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
@@ -28,16 +29,22 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import org.springframework.security.test.context.support.WithMockUser;
 
+import static org.hamcrest.Matchers.allOf;
+import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest(properties = {
         "grpc.server.port=0",
+        "management.prometheus.scrape-token=catalog-scrape-token",
         "spring.autoconfigure.exclude=org.springframework.boot.autoconfigure.mongo.MongoAutoConfiguration,org.springframework.boot.autoconfigure.data.mongo.MongoDataAutoConfiguration,org.springframework.boot.autoconfigure.data.mongo.MongoRepositoriesAutoConfiguration"
 })
 @AutoConfigureMockMvc
+@AutoConfigureObservability
 class CatalogActuatorLoggerTest {
 
     @Autowired
@@ -50,10 +57,34 @@ class CatalogActuatorLoggerTest {
     private CatalogService catalogService;
 
     @Test
-    void getHealth_shouldBePubliclyAccessible() throws Exception {
-        mockMvc.perform(get("/actuator/health"))
+    void getHealth_shouldBePubliclyAccessibleAndIncludeSecurityHeaders() throws Exception {
+        mockMvc.perform(get("/actuator/health").secure(true))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value("UP"));
+                .andExpect(jsonPath("$.status").value("UP"))
+                .andExpect(header().string("X-Content-Type-Options", "nosniff"))
+                .andExpect(header().string("Referrer-Policy", "strict-origin-when-cross-origin"))
+                .andExpect(header().string("Permissions-Policy",
+                        "camera=(), microphone=(), geolocation=(), payment=()"))
+                .andExpect(header().string("Strict-Transport-Security",
+                        allOf(containsString("max-age=31536000"), containsString("includeSubDomains"))))
+                .andExpect(header().string("Content-Security-Policy", containsString("default-src 'self'")));
+    }
+
+    @Test
+    void getInfo_shouldBeTrimmed() throws Exception {
+        mockMvc.perform(get("/actuator/info"))
+                .andExpect(status().isOk())
+                .andExpect(content().json("{}"));
+    }
+
+    @Test
+    void getPrometheus_shouldRequireAdminOrScrapeToken() throws Exception {
+        mockMvc.perform(get("/actuator/prometheus"))
+                .andExpect(status().isUnauthorized());
+
+        mockMvc.perform(get("/actuator/prometheus")
+                        .header("X-Metrics-Token", "catalog-scrape-token"))
+                .andExpect(status().isOk());
     }
 
     @Test

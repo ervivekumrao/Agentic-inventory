@@ -1,7 +1,31 @@
 import React, { useState, useEffect } from 'react';
 import { apiClient } from '../api/client';
-import { ShieldAlert, Search, RefreshCw, CheckCircle, RotateCcw, X, Layers, Filter } from 'lucide-react';
+import { ShieldAlert, Search, RefreshCw, CheckCircle, RotateCcw, X, Filter, Database, Inbox } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+
+interface DeadLetterEvent {
+  id: number;
+  aggregateType: string;
+  aggregateId: string;
+  eventType: string;
+  status: string;
+  retryCount: number;
+  createdAt: string;
+}
+
+interface SystemCapabilities {
+  product: string;
+  version: string;
+  probeResult: string;
+  supportsSkipLocked: boolean;
+  skipLockedSyntax: string;
+  tier: string;
+  effectiveStrategy: string;
+  configuredStrategy: string;
+  flywayVendorFolder: string;
+  hotSkus: string[];
+  explanation: string;
+}
 
 interface ServiceStatus {
   id: string;
@@ -21,9 +45,13 @@ interface LoggerEntry {
 const LOG_LEVELS = ['TRACE', 'DEBUG', 'INFO', 'WARN', 'ERROR', 'OFF'];
 
 export const LoggingAdmin: React.FC = () => {
-  const { token } = useAuth();
+  const { isAuthenticated, user } = useAuth();
+  const isAdmin = (user?.roles || []).some((r) => String(r).toUpperCase().includes('ADMIN'));
   const [loggers, setLoggers] = useState<LoggerEntry[]>([]);
   const [services, setServices] = useState<ServiceStatus[]>([]);
+  const [capabilities, setCapabilities] = useState<SystemCapabilities | null>(null);
+  const [deadLetters, setDeadLetters] = useState<DeadLetterEvent[]>([]);
+  const [dlqLoading, setDlqLoading] = useState(false);
   const [filterName, setFilterName] = useState('');
   const [filterService, setFilterService] = useState('ALL');
   const [filterEffectiveLevel, setFilterEffectiveLevel] = useState('ALL');
@@ -36,7 +64,7 @@ export const LoggingAdmin: React.FC = () => {
     setStatusMsg(null);
     try {
       // First attempt multi-service aggregator endpoint
-      const response = await apiClient.get('/api/admin/multi-loggers');
+      const response = await apiClient.get('/api/v1/admin/multi-loggers');
       const data = response.data;
       if (data && Array.isArray(data.loggers)) {
         setLoggers(data.loggers);
@@ -70,16 +98,62 @@ export const LoggingAdmin: React.FC = () => {
     }
   };
 
-  useEffect(() => {
-    if (token) {
-      fetchLoggers();
+  const fetchCapabilities = async () => {
+    if (!isAdmin) return;
+    try {
+      const response = await apiClient.get<SystemCapabilities>('/api/v1/admin/system/capabilities');
+      setCapabilities(response.data);
+    } catch {
+      // Optional diagnostic card for ADMIN role only
     }
-  }, [token]);
+  };
+
+  const fetchDeadLetters = async () => {
+    if (!isAdmin) return;
+    setDlqLoading(true);
+    try {
+      const response = await apiClient.get<DeadLetterEvent[]>('/api/v1/admin/outbox/dead-letters');
+      setDeadLetters(Array.isArray(response.data) ? response.data : []);
+    } catch {
+      // Optional admin DLQ panel
+    } finally {
+      setDlqLoading(false);
+    }
+  };
+
+  const replayDeadLetter = async (id: number) => {
+    try {
+      await apiClient.post(`/api/v1/admin/outbox/dead-letters/${id}/replay`);
+      setStatusMsg(`Queued outbox event #${id} for replay.`);
+      await fetchDeadLetters();
+    } catch (err: any) {
+      setStatusMsg(`Failed to replay outbox event #${id}: ${err.response?.data?.error || err.message}`);
+    }
+  };
+
+  const replayAllDeadLetters = async () => {
+    try {
+      const res = await apiClient.post('/api/v1/admin/outbox/dead-letters/replay-all');
+      const count = res.data?.replayedCount ?? deadLetters.length;
+      setStatusMsg(`Queued ${count} dead-letter outbox event(s) for replay.`);
+      await fetchDeadLetters();
+    } catch (err: any) {
+      setStatusMsg(`Failed to replay dead-letter events: ${err.response?.data?.error || err.message}`);
+    }
+  };
+
+  useEffect(() => {
+    if (isAuthenticated) {
+      fetchLoggers();
+      fetchCapabilities();
+      fetchDeadLetters();
+    }
+  }, [isAuthenticated, isAdmin]);
 
   const updateLoggerLevel = async (serviceId: string, loggerName: string, level: string | null) => {
     try {
       try {
-        await apiClient.post(`/api/admin/multi-loggers/${serviceId}/${encodeURIComponent(loggerName)}`, {
+        await apiClient.post(`/api/v1/admin/multi-loggers/${serviceId}/${encodeURIComponent(loggerName)}`, {
           configuredLevel: level,
         });
       } catch {
@@ -412,6 +486,140 @@ export const LoggingAdmin: React.FC = () => {
           </table>
         </div>
       </div>
+
+      {/* System Capabilities Footer Card (ADMIN only) */}
+      {isAdmin && capabilities && (
+        <section
+          aria-label="Database and Reservation Capabilities"
+          className="p-4 rounded-2xl bg-slate-900/90 border border-slate-800 shadow-xl space-y-3"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2.5">
+            <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">
+              <Database className="w-4 h-4 text-sky-400" />
+              Database &amp; Reservation Capabilities
+            </h3>
+            <div className="flex items-center gap-2 text-[11px] font-bold">
+              <span className="px-2 py-0.5 rounded-md bg-slate-800 text-slate-200 border border-slate-700">
+                Tier: {capabilities.tier}
+              </span>
+              <span
+                className={`px-2 py-0.5 rounded-md border ${
+                  capabilities.effectiveStrategy === 'UNIT_POOL_SKIP_LOCKED'
+                    ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
+                    : 'bg-amber-500/10 text-amber-400 border-amber-500/30'
+                }`}
+              >
+                Strategy: {capabilities.effectiveStrategy}
+              </span>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 text-xs">
+            <div className="p-2.5 rounded-xl bg-slate-950 border border-slate-800">
+              <div className="text-slate-500">Engine</div>
+              <div className="font-semibold text-slate-200 mt-0.5">
+                {capabilities.product} {capabilities.version}
+              </div>
+            </div>
+            <div className="p-2.5 rounded-xl bg-slate-950 border border-slate-800">
+              <div className="text-slate-500">Probe Result</div>
+              <div className="font-mono font-semibold text-slate-200 mt-0.5">
+                {capabilities.probeResult}
+              </div>
+            </div>
+            <div className="p-2.5 rounded-xl bg-slate-950 border border-slate-800">
+              <div className="text-slate-500">Flyway Vendor</div>
+              <div className="font-mono font-semibold text-slate-200 mt-0.5">
+                {capabilities.flywayVendorFolder}
+              </div>
+            </div>
+            <div className="p-2.5 rounded-xl bg-slate-950 border border-slate-800">
+              <div className="text-slate-500">Skip-Locked Syntax</div>
+              <div className="font-mono font-semibold text-slate-200 mt-0.5">
+                {capabilities.skipLockedSyntax}
+              </div>
+            </div>
+            <div className="p-2.5 rounded-xl bg-slate-950 border border-slate-800">
+              <div className="text-slate-500">Hot SKUs</div>
+              <div className="font-mono font-semibold text-slate-200 mt-0.5 truncate">
+                {capabilities.hotSkus.length > 0 ? capabilities.hotSkus.join(', ') : 'None'}
+              </div>
+            </div>
+          </div>
+
+          <p className="text-xs text-slate-400">{capabilities.explanation}</p>
+        </section>
+      )}
+
+      {/* Dead-Letter Outbox Replay Panel (ADMIN only) */}
+      {isAdmin && (
+        <section
+          aria-label="Dead-Letter Outbox Replay"
+          className="p-4 rounded-2xl bg-slate-900/90 border border-slate-800 shadow-xl space-y-3"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2.5">
+            <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">
+              <Inbox className="w-4 h-4 text-amber-400" />
+              Dead-Letter Outbox Replay ({deadLetters.length})
+            </h3>
+            <div className="flex items-center gap-2">
+              {deadLetters.length > 0 && (
+                <button
+                  onClick={replayAllDeadLetters}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500/15 border border-amber-500/30 text-amber-300 hover:bg-amber-500/25 text-xs font-bold transition-colors"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  Replay All
+                </button>
+              )}
+              <button
+                onClick={fetchDeadLetters}
+                disabled={dlqLoading}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-950 border border-slate-800 text-slate-300 hover:text-white text-xs font-medium transition-colors"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${dlqLoading ? 'animate-spin' : ''}`} />
+                Refresh DLQ
+              </button>
+            </div>
+          </div>
+
+          {deadLetters.length === 0 ? (
+            <p className="text-xs text-slate-400">No dead-lettered outbox events awaiting replay.</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="border-b border-slate-800 text-[11px] font-bold text-slate-400 uppercase">
+                    <th className="py-2 pr-3">ID</th>
+                    <th className="py-2 pr-3">Aggregate</th>
+                    <th className="py-2 pr-3">Event Type</th>
+                    <th className="py-2 pr-3">Retries</th>
+                    <th className="py-2 text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-800/60 text-slate-200">
+                  {deadLetters.map((evt) => (
+                    <tr key={evt.id}>
+                      <td className="py-2 pr-3 font-mono">#{evt.id}</td>
+                      <td className="py-2 pr-3 font-mono">{evt.aggregateType}:{evt.aggregateId}</td>
+                      <td className="py-2 pr-3">{evt.eventType}</td>
+                      <td className="py-2 pr-3">{evt.retryCount}</td>
+                      <td className="py-2 text-right">
+                        <button
+                          onClick={() => replayDeadLetter(evt.id)}
+                          className="px-2.5 py-1 rounded-md bg-sky-500/15 border border-sky-500/30 text-sky-300 hover:bg-sky-500/25 font-bold"
+                        >
+                          Replay
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      )}
     </div>
   );
 };

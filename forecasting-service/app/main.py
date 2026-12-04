@@ -12,9 +12,12 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import contextvars
 import hmac
 import logging
 import os
+import re
+import uuid
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field, model_validator
@@ -31,12 +34,28 @@ from app.mcp_server import (
     query_inventory_agent
 )
 
+_correlation_id_ctx: contextvars.ContextVar[str] = contextvars.ContextVar("correlation_id", default="-")
+_trace_id_ctx: contextvars.ContextVar[str] = contextvars.ContextVar("trace_id", default="-")
+_TRACEPARENT_RE = re.compile(r"^[0-9a-f]{2}-([0-9a-f]{32})-([0-9a-f]{16})-[0-9a-f]{2}$", re.IGNORECASE)
+
+
+class TraceContextFilter(logging.Filter):
+    def filter(self, record: logging.LogRecord) -> bool:
+        record.correlation_id = _correlation_id_ctx.get()
+        record.trace_id = _trace_id_ctx.get()
+        return True
+
+
 # Configure structured logging for Python FastAPI
 logging.basicConfig(
     level=logging.INFO,
-    format="%(asctime)s [%(levelname)s] %(name)s - %(message)s"
+    format="%(asctime)s [%(levelname)s] [corr=%(correlation_id)s trace=%(trace_id)s] %(name)s - %(message)s"
 )
+_trace_filter = TraceContextFilter()
+for _handler in logging.getLogger().handlers:
+    _handler.addFilter(_trace_filter)
 logger = logging.getLogger("app.main")
+logger.addFilter(_trace_filter)
 
 app = FastAPI(
     title="Smart Inventory AI & Forecasting Service",
@@ -44,11 +63,21 @@ app = FastAPI(
     version="1.0.0"
 )
 
-from app.grpc_server import start_grpc_server
+from app.forecaster import compute_forecast
+from app.grpc_server import start_grpc_server, stop_grpc_server
+
+_grpc_server = None
+
 
 @app.on_event("startup")
 def on_startup():
-    start_grpc_server(port=9083)
+    global _grpc_server
+    _grpc_server = start_grpc_server(port=9083)
+
+
+@app.on_event("shutdown")
+def on_shutdown():
+    stop_grpc_server(_grpc_server)
 
 # Enable CORS for web dashboard access securely without wildcard origins (CWE-942)
 allowed_origins_env = os.getenv("ALLOWED_ORIGINS", "http://localhost:8080,http://127.0.0.1:8080,http://localhost:3000")
@@ -64,6 +93,35 @@ app.add_middleware(
 
 from fastapi import Request
 from fastapi.responses import JSONResponse
+
+
+@app.middleware("http")
+async def trace_context_middleware(request: Request, call_next):
+    traceparent = (request.headers.get("traceparent") or "").strip()
+    correlation_id = (request.headers.get("X-Correlation-ID") or "").strip()
+    trace_id = "-"
+
+    match = _TRACEPARENT_RE.match(traceparent)
+    if match:
+        trace_id = match.group(1).lower()
+    elif correlation_id:
+        trace_id = correlation_id
+
+    if not correlation_id:
+        correlation_id = trace_id if trace_id != "-" else str(uuid.uuid4())
+
+    corr_token = _correlation_id_ctx.set(correlation_id)
+    trace_token = _trace_id_ctx.set(trace_id)
+    try:
+        response = await call_next(request)
+        response.headers["X-Correlation-ID"] = correlation_id
+        if traceparent:
+            response.headers["traceparent"] = traceparent
+        return response
+    finally:
+        _correlation_id_ctx.reset(corr_token)
+        _trace_id_ctx.reset(trace_token)
+
 
 @app.middleware("http")
 async def verify_api_key_middleware(request: Request, call_next):
@@ -282,114 +340,40 @@ def forecast_demand(req: ForecastRequest):
     statistical anomaly detection, and safety stock / reorder point calculations.
     """
     logger.info("Demand forecast requested for SKU: %s over horizon: %d days", req.sku, req.horizon)
-    if not req.historical_sales or len(req.historical_sales) < 3:
-        logger.warning("Insufficient historical sales provided for SKU: %s (count: %d). Rejecting forecast request.", req.sku, len(req.historical_sales) if req.historical_sales else 0)
-        raise HTTPException(
-            status_code=422,
-            detail=f"Insufficient historical sales data for SKU '{req.sku}'. At least 3 transaction data points required to compute Holt-Winters trend and confidence intervals."
+    try:
+        res = compute_forecast(
+            sku=req.sku,
+            historical_sales=req.historical_sales,
+            horizon=req.horizon,
+            lead_time_days=req.lead_time_days,
         )
+    except ValueError as ve:
+        logger.warning(
+            "Insufficient historical sales provided for SKU: %s (count: %d). Rejecting forecast request.",
+            req.sku,
+            len(req.historical_sales) if req.historical_sales else 0,
+        )
+        raise HTTPException(status_code=422, detail=str(ve))
 
-    series = pd.Series(req.historical_sales, dtype=float)
-    n = len(series)
-    y = series.values
-    std_dev = float(series.std()) if n > 1 else 0.0
-    mean_val = float(series.mean())
-
-    # 1. Advanced Model Selection: Intermittent (Croston) vs Seasonal Holt-Winters / Exponential Smoothing
-    zero_count = np.sum(y == 0)
-    is_intermittent = (zero_count / n) > 0.3
-
-    predictions = []
-    lower_bound = []
-    upper_bound = []
-
-    if is_intermittent:
-        # Croston's Method for intermittent demand forecasting
-        non_zero_indices = np.where(y > 0)[0]
-        if len(non_zero_indices) > 0:
-            demand_sizes = y[non_zero_indices]
-            intervals = np.diff(np.insert(non_zero_indices, 0, -1))
-            alpha = 0.2
-            z_est = demand_sizes[0]
-            p_est = intervals[0] if len(intervals) > 0 else 1.0
-
-            for i in range(1, len(demand_sizes)):
-                z_est = alpha * demand_sizes[i] + (1 - alpha) * z_est
-                p_est = alpha * intervals[i] + (1 - alpha) * p_est
-
-            croston_forecast = max(0.1, z_est / max(1.0, p_est))
-            for step in range(1, req.horizon + 1):
-                pred = round(float(croston_forecast), 2)
-                margin = max(1.0, 1.96 * std_dev)
-                predictions.append(pred)
-                lower_bound.append(round(max(0.0, pred - margin), 2))
-                upper_bound.append(round(pred + margin, 2))
-            trend_str = "INTERMITTENT"
-        else:
-            predictions = [0.0] * req.horizon
-            lower_bound = [0.0] * req.horizon
-            upper_bound = [0.0] * req.horizon
-            trend_str = "STABLE"
-    else:
-        # Holt-Winters / Double-Exponential Smoothing
-        alpha, beta = 0.3, 0.1
-        level = y[0]
-        trend = y[1] - y[0] if n > 1 else 0.0
-
-        for i in range(1, n):
-            val = y[i]
-            last_level = level
-            level = alpha * val + (1 - alpha) * (level + trend)
-            trend = beta * (level - last_level) + (1 - beta) * trend
-
-        # Apply weekly seasonal index if history >= 14
-        seasonal_factors = np.ones(7)
-        if n >= 14:
-            weekly_averages = [series[i::7].mean() for i in range(7)]
-            overall_avg = series.mean()
-            if overall_avg > 0:
-                seasonal_factors = np.array([max(0.2, avg / overall_avg) for avg in weekly_averages])
-
-        for step in range(1, req.horizon + 1):
-            s_idx = (n + step - 1) % 7
-            season_mult = seasonal_factors[s_idx] if n >= 14 else 1.0
-            base_pred = max(0.0, level + (trend * step))
-            pred = round(base_pred * season_mult, 2)
-            margin = max(1.0, 1.96 * (std_dev if std_dev > 0 else 1.0) * np.sqrt(step * 0.5))
-            predictions.append(pred)
-            lower_bound.append(round(max(0.0, pred - margin), 2))
-            upper_bound.append(round(pred + margin, 2))
-
-        slope = trend
-        trend_str = "INCREASING" if slope > 0.2 else ("DECREASING" if slope < -0.2 else "STABLE")
-
-    # 2. Anomaly Detection (Z-score > 2.0)
-    anomalies = []
-    if std_dev > 0:
-        z_scores = np.abs((y - mean_val) / std_dev)
-        anomalies = [int(idx) for idx, z in enumerate(z_scores) if z > 2.0]
-
-    # 3. Dynamic Safety Stock Formula (Z = 1.65 for 95% service level)
-    lead_time = req.lead_time_days
-    safety_stock = round(1.65 * (std_dev if std_dev > 0 else 1.5) * np.sqrt(lead_time), 1)
-    daily_demand = max(1.0, mean_val)
-    reorder_point = round((daily_demand * lead_time) + safety_stock, 1)
-
-    confidence = round(min(0.95, max(0.70, 0.90 - (std_dev / (mean_val + 1e-5) * 0.1))), 2)
-
-    logger.debug("Forecast calculated for SKU %s: trend=%s, ROP=%.1f, horizon=%d", req.sku, trend_str, reorder_point, req.horizon)
+    logger.debug(
+        "Forecast calculated for SKU %s: trend=%s, ROP=%.1f, horizon=%d",
+        req.sku,
+        res["trend"],
+        res["reorder_point_recommendation"],
+        req.horizon,
+    )
 
     return ForecastResponse(
-        sku=req.sku,
-        horizon=req.horizon,
-        predictions=predictions,
-        confidence_score=confidence,
-        trend=trend_str,
-        safety_stock_recommendation=safety_stock,
-        reorder_point_recommendation=reorder_point,
-        anomalies=anomalies,
-        confidence_interval_lower=lower_bound,
-        confidence_interval_upper=upper_bound
+        sku=res["sku"],
+        horizon=res["horizon"],
+        predictions=res["predictions"],
+        confidence_score=res["confidence_score"],
+        trend=res["trend"],
+        safety_stock_recommendation=res["safety_stock_recommendation"],
+        reorder_point_recommendation=res["reorder_point_recommendation"],
+        anomalies=res["anomalies"],
+        confidence_interval_lower=res["confidence_interval_lower"],
+        confidence_interval_upper=res["confidence_interval_upper"],
     )
 
 @app.post("/forecast/backtest", response_model=ForecastBacktestResponse)

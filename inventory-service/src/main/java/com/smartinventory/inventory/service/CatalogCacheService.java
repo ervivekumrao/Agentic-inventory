@@ -17,9 +17,17 @@
 package com.smartinventory.inventory.service;
 
 import com.smartinventory.catalog.grpc.v1.CatalogServiceGrpc.CatalogServiceBlockingStub;
+import com.smartinventory.inventory.config.DownstreamResilienceConfig;
+import io.github.resilience4j.bulkhead.Bulkhead;
+import io.github.resilience4j.bulkhead.BulkheadRegistry;
+import io.github.resilience4j.circuitbreaker.CircuitBreaker;
+import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
+import io.github.resilience4j.retry.Retry;
+import io.github.resilience4j.retry.RetryRegistry;
 import io.micrometer.core.instrument.MeterRegistry;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
@@ -37,6 +45,7 @@ import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.locks.StampedLock;
+import java.util.function.Supplier;
 
 @Service
 public class CatalogCacheService {
@@ -65,16 +74,36 @@ public class CatalogCacheService {
     private Duration failureBackoff = Duration.ofSeconds(15);
 
     private final MeterRegistry meterRegistry;
+    private final CircuitBreaker catalogCircuitBreaker;
+    private final Retry catalogGetRetry;
+    private final Bulkhead catalogBulkhead;
     private final AtomicBoolean isRefreshing = new AtomicBoolean(false);
     private volatile long nextAttemptAllowedAtMs = 0L;
 
     @Autowired
-    public CatalogCacheService(@Autowired(required = false) MeterRegistry meterRegistry) {
+    public CatalogCacheService(
+            @Autowired(required = false) MeterRegistry meterRegistry,
+            @Autowired(required = false) CircuitBreakerRegistry circuitBreakerRegistry,
+            @Autowired(required = false) RetryRegistry retryRegistry,
+            @Autowired(required = false) BulkheadRegistry bulkheadRegistry) {
         this.meterRegistry = meterRegistry;
+        this.catalogCircuitBreaker = circuitBreakerRegistry != null
+                ? circuitBreakerRegistry.circuitBreaker(DownstreamResilienceConfig.CATALOG_CB)
+                : DownstreamResilienceConfig.createDefaultCircuitBreakerRegistry().circuitBreaker(DownstreamResilienceConfig.CATALOG_CB);
+        this.catalogGetRetry = retryRegistry != null
+                ? retryRegistry.retry(DownstreamResilienceConfig.CATALOG_RETRY)
+                : DownstreamResilienceConfig.createDefaultRetryRegistry().retry(DownstreamResilienceConfig.CATALOG_RETRY);
+        this.catalogBulkhead = bulkheadRegistry != null
+                ? bulkheadRegistry.bulkhead(DownstreamResilienceConfig.CATALOG_BULKHEAD)
+                : DownstreamResilienceConfig.createDefaultBulkheadRegistry().bulkhead(DownstreamResilienceConfig.CATALOG_BULKHEAD);
+    }
+
+    public CatalogCacheService(MeterRegistry meterRegistry) {
+        this(meterRegistry, null, null, null);
     }
 
     public CatalogCacheService() {
-        this(null);
+        this(null, null, null, null);
     }
 
     private void recordMetric(String resultTag) {
@@ -140,46 +169,63 @@ public class CatalogCacheService {
             String catalogServiceUrl,
             CatalogServiceBlockingStub catalogGrpcStub) {
 
-        if (catalogGrpcStub != null) {
-            try {
-                CatalogServiceBlockingStub stubWithDeadline = catalogGrpcStub.withDeadlineAfter(2000, java.util.concurrent.TimeUnit.MILLISECONDS);
-                com.smartinventory.catalog.grpc.v1.ListCatalogItemsResponse response = stubWithDeadline.listCatalogItems(
-                        com.smartinventory.catalog.grpc.v1.ListCatalogItemsRequest.newBuilder().build());
+        Supplier<List<Map<String, Object>>> protectedCall = () -> {
+            if (catalogGrpcStub != null) {
+                try {
+                    CatalogServiceBlockingStub stubWithDeadline = catalogGrpcStub.withDeadlineAfter(2000, java.util.concurrent.TimeUnit.MILLISECONDS);
+                    com.smartinventory.catalog.grpc.v1.ListCatalogItemsResponse response = stubWithDeadline.listCatalogItems(
+                            com.smartinventory.catalog.grpc.v1.ListCatalogItemsRequest.newBuilder().build());
 
-                if (response != null) {
-                    List<Map<String, Object>> freshList = new ArrayList<>();
-                    for (com.smartinventory.catalog.grpc.v1.CatalogItemMessage item : response.getItemsList()) {
-                        Map<String, Object> map = new HashMap<>();
-                        map.put("sku", item.getSku());
-                        map.put("name", item.getName());
-                        map.put("category", item.getCategory());
-                        map.put("price", item.getPrice());
-                        map.put("description", item.getDescription());
-                        freshList.add(map);
+                    if (response != null) {
+                        List<Map<String, Object>> freshList = new ArrayList<>();
+                        for (com.smartinventory.catalog.grpc.v1.CatalogItemMessage item : response.getItemsList()) {
+                            Map<String, Object> map = new HashMap<>();
+                            map.put("sku", item.getSku());
+                            map.put("name", item.getName());
+                            map.put("category", item.getCategory());
+                            map.put("price", item.getPrice());
+                            map.put("description", item.getDescription());
+                            freshList.add(map);
+                        }
+                        return freshList;
                     }
-                    return freshList;
+                } catch (Exception e) {
+                    log.warn("Catalog gRPC query failed: {}. Falling back to REST...", e.getMessage());
                 }
-            } catch (Exception e) {
-                log.warn("Catalog gRPC query failed: {}. Falling back to REST...", e.getMessage());
             }
-        }
 
-        if (restClient != null && catalogServiceUrl != null) {
-            try {
-                List<Map<String, Object>> freshList = restClient.get()
-                        .uri(catalogServiceUrl + "/api/catalog")
+            if (restClient != null && catalogServiceUrl != null) {
+                var spec = restClient.get().uri(catalogServiceUrl + "/api/catalog");
+                String corrId = MDC.get("correlationId");
+                if (corrId != null && !corrId.isBlank()) {
+                    spec.header("X-Correlation-ID", corrId);
+                }
+                List<Map<String, Object>> freshList = spec
                         .retrieve()
                         .body(new ParameterizedTypeReference<>() {});
-
                 if (freshList != null) {
                     return freshList;
                 }
-            } catch (Exception e) {
-                log.warn("Catalog REST service fetch failed at {}: {}", catalogServiceUrl, e.getMessage());
             }
-        }
+            throw new IllegalStateException("Catalog upstream returned null or no client configured");
+        };
 
-        return null;
+        // Wrap idempotent GET upstream calls with Resilience4j Bulkhead + CircuitBreaker + Jittered Retry
+        Supplier<List<Map<String, Object>>> resilient = Bulkhead.decorateSupplier(
+                catalogBulkhead,
+                CircuitBreaker.decorateSupplier(
+                        catalogCircuitBreaker,
+                        Retry.decorateSupplier(catalogGetRetry, protectedCall)
+                )
+        );
+
+        try {
+            return resilient.get();
+        } catch (Exception e) {
+            log.warn("Resilience4j catalog fetch failed/short-circuited (state={}): {}",
+                    catalogCircuitBreaker.getState(), e.getMessage());
+            return null;
+        }
     }
 
     public boolean isCacheValid() {

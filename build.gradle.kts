@@ -67,3 +67,33 @@ subprojects {
         }
     }
 }
+
+tasks.register("verifyProtoParity") {
+    group = "verification"
+    description = "Verifies that proto/ and forecasting-service/proto/ remain identical (R3-D1c / D8)."
+    doLast {
+        val rootProto = file("${rootDir}/proto")
+        val pyProto = file("${rootDir}/forecasting-service/proto")
+        val rootFiles = rootProto.walkTopDown()
+            .filter { it.isFile && it.extension == "proto" }
+            .associate { it.relativeTo(rootProto).invariantSeparatorsPath to it.readText() }
+        val pyFiles = pyProto.walkTopDown()
+            .filter { it.isFile && it.extension == "proto" }
+            .associate { it.relativeTo(pyProto).invariantSeparatorsPath to it.readText() }
+
+        if (rootFiles.isEmpty()) {
+            throw GradleException("No .proto files found under ${rootProto.absolutePath}")
+        }
+        if (rootFiles != pyFiles) {
+            throw GradleException(
+                "Proto drift detected between proto/ (${rootFiles.keys}) and forecasting-service/proto/ (${pyFiles.keys})."
+            )
+        }
+    }
+}
+
+subprojects {
+    tasks.matching { it.name == "check" }.configureEach {
+        dependsOn(rootProject.tasks.named("verifyProtoParity"))
+    }
+}

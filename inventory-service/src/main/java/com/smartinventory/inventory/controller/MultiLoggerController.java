@@ -45,7 +45,7 @@ import java.util.List;
 import java.util.Map;
 
 @RestController
-@RequestMapping("/api/admin/multi-loggers")
+@RequestMapping({"/api/v1/admin/multi-loggers", "/api/admin/multi-loggers"})
 @Tag(name = "Multi-Service Logger Governance", description = "Centralized dynamic log level governance across all microservices")
 public class MultiLoggerController {
 

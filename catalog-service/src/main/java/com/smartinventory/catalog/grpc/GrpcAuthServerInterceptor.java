@@ -47,6 +47,11 @@ public class GrpcAuthServerInterceptor implements ServerInterceptor {
             Metadata headers,
             ServerCallHandler<ReqT, RespT> next) {
 
+        String fullMethodName = call.getMethodDescriptor() != null ? call.getMethodDescriptor().getFullMethodName() : "";
+        if (fullMethodName.startsWith("grpc.health.v1.Health/")) {
+            return next.startCall(call, headers);
+        }
+
         String token = headers.get(AUTH_HEADER_KEY);
         if (expectedToken != null && !expectedToken.isBlank() && !expectedToken.equals(token)) {
             log.warn("gRPC call rejected: Invalid or missing X-Internal-Token header");
