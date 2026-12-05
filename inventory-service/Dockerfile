@@ -40,7 +40,7 @@ RUN JAR_PATH=$(ls /tmp/libs/*.jar | grep -v -- '-plain\.jar$' | head -n 1) && \
     test -s /app/cds/app.jsa
 
 FROM eclipse-temurin:21-jre-jammy
-RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
 RUN groupadd -r appgroup && useradd -r -u 10001 -g appgroup appuser
 WORKDIR /app
 

@@ -50,9 +50,9 @@ Common labels
 {{- define "smart-inventory.labels" -}}
 helm.sh/chart: {{ include "smart-inventory.chart" . }}
 {{ include "smart-inventory.selectorLabels" . }}
-{{- if .Chart.AppVersion -}}
+{{- if .Chart.AppVersion }}
 app.kubernetes.io/version: {{ .Chart.AppVersion | quote }}
-{{- end -}}
+{{- end }}
 app.kubernetes.io/managed-by: {{ .Release.Service }}
 {{- end -}}
 

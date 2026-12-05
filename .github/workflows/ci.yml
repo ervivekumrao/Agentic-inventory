@@ -252,12 +252,13 @@ jobs:
           APP_JWT_SECRET: ci-playwright-e2e-jwt-secret-key-minimum-32-bytes
           SPRING_KAFKA_BOOTSTRAP_SERVERS: localhost:9092
           SPRING_KAFKA_PRODUCER_PROPERTIES_MAX_BLOCK_MS: "2000"
+          APP_MESSAGING_PROVIDER: in-memory
         run: |
           ./gradlew :inventory-service:bootJar -PskipWebUi
           BOOT_JAR=$(find inventory-service/build/libs -maxdepth 1 -name 'inventory-service-*.jar' ! -name '*-plain.jar' | head -n 1)
           nohup java -jar "${BOOT_JAR}" > /tmp/inventory-e2e.log 2>&1 &
           for i in $(seq 1 60); do
-            if curl -sf http://localhost:8081/actuator/health > /dev/null; then
+            if curl -sf http://localhost:8081/actuator/health/readiness > /dev/null; then
               echo "inventory-service is up"
               exit 0
             fi
@@ -332,12 +333,13 @@ jobs:
           APP_JWT_SECRET: ci-flash-sale-k6-jwt-secret-key-minimum-32-bytes
           SPRING_KAFKA_BOOTSTRAP_SERVERS: localhost:9092
           SPRING_KAFKA_PRODUCER_PROPERTIES_MAX_BLOCK_MS: "2000"
+          APP_MESSAGING_PROVIDER: in-memory
         run: |
           ./gradlew :inventory-service:bootJar -PskipWebUi
           BOOT_JAR=$(find inventory-service/build/libs -maxdepth 1 -name 'inventory-service-*.jar' ! -name '*-plain.jar' | head -n 1)
           nohup java -jar "${BOOT_JAR}" > /tmp/inventory-k6.log 2>&1 &
           for i in $(seq 1 60); do
-            if curl -sf http://localhost:8081/actuator/health > /dev/null; then
+            if curl -sf http://localhost:8081/actuator/health/readiness > /dev/null; then
               echo "inventory-service is ready for k6 flash-sale burst"
               exit 0
             fi
@@ -387,7 +389,7 @@ jobs:
         run: ./gradlew :inventory-service:bootJar :catalog-service:bootJar -PskipWebUi
 
       - name: Trivy Filesystem & Dependency Scan (HIGH/CRITICAL Gate)
-        uses: aquasecurity/trivy-action@v0.28.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: 'fs'
           scan-ref: '.'
@@ -397,7 +399,7 @@ jobs:
           trivyignores: '.trivyignore'
 
       - name: Generate CycloneDX SBOM (Repository)
-        uses: aquasecurity/trivy-action@v0.28.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: 'fs'
           scan-ref: '.'
@@ -411,7 +413,7 @@ jobs:
           docker build -t smart-inventory/forecasting-service:ci forecasting-service/
 
       - name: Trivy Scan inventory-service Image
-        uses: aquasecurity/trivy-action@v0.28.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: 'smart-inventory/inventory-service:ci'
           severity: 'CRITICAL,HIGH'
@@ -420,7 +422,7 @@ jobs:
           trivyignores: '.trivyignore'
 
       - name: Trivy Scan catalog-service Image
-        uses: aquasecurity/trivy-action@v0.28.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: 'smart-inventory/catalog-service:ci'
           severity: 'CRITICAL,HIGH'
@@ -429,7 +431,7 @@ jobs:
           trivyignores: '.trivyignore'
 
       - name: Trivy Scan forecasting-service Image
-        uses: aquasecurity/trivy-action@v0.28.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: 'smart-inventory/forecasting-service:ci'
           severity: 'CRITICAL,HIGH'
