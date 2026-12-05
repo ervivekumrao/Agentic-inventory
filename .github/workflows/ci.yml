@@ -249,6 +249,8 @@ jobs:
           SPRING_DATASOURCE_URL: jdbc:postgresql://localhost:5432/inventory
           SPRING_DATASOURCE_USERNAME: postgres
           SPRING_DATASOURCE_PASSWORD: password
+          SPRING_FLYWAY_USER: postgres
+          SPRING_FLYWAY_PASSWORD: password
           INVENTORY_DB_TYPE: POSTGRESQL
           APP_JWT_SECRET: ci-playwright-e2e-jwt-secret-key-minimum-32-bytes
           SPRING_KAFKA_BOOTSTRAP_SERVERS: localhost:9092
@@ -329,6 +331,8 @@ jobs:
           SPRING_DATASOURCE_URL: jdbc:postgresql://localhost:5432/inventory
           SPRING_DATASOURCE_USERNAME: postgres
           SPRING_DATASOURCE_PASSWORD: password
+          SPRING_FLYWAY_USER: postgres
+          SPRING_FLYWAY_PASSWORD: password
           INVENTORY_DB_TYPE: POSTGRESQL
           INVENTORY_RESERVATION_STRATEGY: UNIT_POOL_SKIP_LOCKED
           APP_JWT_SECRET: ci-flash-sale-k6-jwt-secret-key-minimum-32-bytes
