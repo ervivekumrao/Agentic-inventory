@@ -190,18 +190,18 @@ flowchart TB
     AIO -->|"gRPC / HTTP"| FC
     CORE -->|"gRPC"| CAT
 
-    classDef client fill:#E2E8F0,stroke:#475569,color:#0F172A
-    classDef edge fill:#FDE68A,stroke:#B45309,color:#1C1917
-    classDef core fill:#BAE6FD,stroke:#0369A1,color:#0C4A6E
-    classDef pool fill:#A7F3D0,stroke:#047857,color:#022C22
-    classDef db fill:#BFDBFE,stroke:#1D4ED8,color:#172554
-    classDef ai fill:#DDD6FE,stroke:#6D28D9,color:#2E1065
-    classDef svc fill:#99F6E4,stroke:#0F766E,color:#042F2E
-    classDef data fill:#F1F5F9,stroke:#334155,color:#0F172A
-    style CLIENTS fill:#F8FAFC,stroke:#94A3B8,color:#0F172A
-    style INV fill:#F8FAFC,stroke:#94A3B8,color:#0F172A
-    style COMP fill:#F8FAFC,stroke:#94A3B8,color:#0F172A
-    style DATA fill:#F8FAFC,stroke:#94A3B8,color:#0F172A
+    classDef client fill:#64748B24,stroke:#64748B,stroke-width:2px
+    classDef edge fill:#F59E0B26,stroke:#D97706,stroke-width:2px
+    classDef core fill:#0EA5E926,stroke:#0284C7,stroke-width:2px
+    classDef pool fill:#10B98126,stroke:#059669,stroke-width:2px
+    classDef db fill:#3B82F626,stroke:#2563EB,stroke-width:2px
+    classDef ai fill:#8B5CF626,stroke:#7C3AED,stroke-width:2px
+    classDef svc fill:#14B8A626,stroke:#0D9488,stroke-width:2px
+    classDef data fill:#64748B1A,stroke:#64748B,stroke-width:2px
+    style CLIENTS fill:#94A3B812,stroke:#64748B,stroke-width:1px
+    style INV fill:#94A3B812,stroke:#64748B,stroke-width:1px
+    style COMP fill:#94A3B812,stroke:#64748B,stroke-width:1px
+    style DATA fill:#94A3B812,stroke:#64748B,stroke-width:1px
 ```
 
 ### Reservation flow
@@ -243,9 +243,9 @@ The application enforces strict `UNIT_POOL_SKIP_LOCKED` reservations across supp
 
 ```mermaid
 flowchart TB
-    START(["Application start"]):::start --> PROBE["DbCapabilityProbe<br/>metadata + executable skip-locked query"]:::probe
+    START(["Application start"]):::start --> PROBE["DbCapabilityProbe<br/>metadata + executable<br/>skip-locked query"]:::probe
     PROBE --> Q{"Supported version<br/>+ SKIP LOCKED OK?"}:::dec
-    Q -->|"CERTIFIED / SUPPORTED"| UP["UNIT_POOL_SKIP_LOCKED<br/>auto SQL &amp; Hibernate dialect"]:::pool
+    Q -->|"CERTIFIED / SUPPORTED"| UP["UNIT_POOL_SKIP_LOCKED<br/>auto SQL &amp; Hibernate<br/>dialect"]:::pool
     Q -->|"EXPERIMENTAL (Oracle 19c+ / DB2 11.5.4+)"| UPX["UNIT_POOL_SKIP_LOCKED<br/>warn: experimental"]:::exp
     Q -->|"TEST_ONLY (H2 2.2.220+)"| PROD{"prod profile<br/>active?"}:::dec
     Q -->|"Old / Unsupported / Probe failed"| FAIL["Fail startup fast<br/>upgrade DB required"]:::fail
@@ -255,13 +255,13 @@ flowchart TB
     UPX --> HDR
     HDR --> REL["claim / release / expire"]:::hdr
 
-    classDef start fill:#E2E8F0,stroke:#475569,color:#0F172A
-    classDef probe fill:#BAE6FD,stroke:#0369A1,color:#0C4A6E
-    classDef dec fill:#C7D2FE,stroke:#4338CA,color:#1E1B4B
-    classDef pool fill:#A7F3D0,stroke:#047857,color:#022C22
-    classDef exp fill:#FDE68A,stroke:#B45309,color:#1C1917
-    classDef fail fill:#FECDD3,stroke:#BE123C,color:#4C0519
-    classDef hdr fill:#BFDBFE,stroke:#1D4ED8,color:#172554
+    classDef start fill:#64748B24,stroke:#64748B,stroke-width:2px
+    classDef probe fill:#0EA5E926,stroke:#0284C7,stroke-width:2px
+    classDef dec fill:#6366F126,stroke:#4F46E5,stroke-width:2px
+    classDef pool fill:#10B98126,stroke:#059669,stroke-width:2px
+    classDef exp fill:#F59E0B26,stroke:#D97706,stroke-width:2px
+    classDef fail fill:#F43F5E26,stroke:#E11D48,stroke-width:2px
+    classDef hdr fill:#3B82F626,stroke:#2563EB,stroke-width:2px
 ```
 
 | Strategy | Mechanism | Requirement |
@@ -281,10 +281,10 @@ stateDiagram-v2
     FAILED --> [*]
     EXPIRED --> [*]
 
-    classDef active fill:#BAE6FD,stroke:#0369A1,color:#0C4A6E
-    classDef ok fill:#A7F3D0,stroke:#047857,color:#022C22
-    classDef bad fill:#FECDD3,stroke:#BE123C,color:#4C0519
-    classDef warn fill:#FDE68A,stroke:#B45309,color:#1C1917
+    classDef active fill:#0EA5E926,stroke:#0284C7,stroke-width:2px
+    classDef ok fill:#10B98126,stroke:#059669,stroke-width:2px
+    classDef bad fill:#F43F5E26,stroke:#E11D48,stroke-width:2px
+    classDef warn fill:#F59E0B26,stroke:#D97706,stroke-width:2px
     class PENDING_PAYMENT active
     class COMPLETED ok
     class FAILED bad
@@ -627,20 +627,20 @@ python scripts/test_live_environment.py                     # end-to-end API che
 
 ```mermaid
 flowchart TB
-    PUSH(["Push or pull request"]):::start --> B1["build-and-test<br/>Gradle, JaCoCo 70%, pytest, Vitest, proto parity"]:::job
-    B1 --> B2["test-certified-databases<br/>PostgreSQL, MySQL, MariaDB"]:::job
+    PUSH(["Push or pull request"]):::start --> B1["build-and-test<br/>Gradle, JaCoCo, pytest,<br/>Vitest, proto parity"]:::job
+    B1 --> B2["test-certified-databases<br/>PostgreSQL, MySQL,<br/>MariaDB"]:::job
     B1 --> E2E["e2e-playwright<br/>Chromium E2E"]:::job
-    PUSH --> SEC["supply-chain-security &amp; codeql<br/>Trivy, SBOM, CodeQL, helm-validate"]:::job
+    PUSH --> SEC["supply-chain &amp; codeql<br/>Trivy, SBOM, CodeQL,<br/>helm-validate"]:::job
     CRON(["Nightly schedule"]):::start --> B3["test-supported-databases<br/>SQL Server, Oracle, DB2"]:::exp
     CRON --> K6["flash-sale-load-test<br/>k6 2,000-VU burst"]:::exp
     B2 --> OK(["Merge checks complete"]):::ok
     E2E --> OK
     SEC --> OK
 
-    classDef start fill:#E2E8F0,stroke:#475569,color:#0F172A
-    classDef job fill:#BAE6FD,stroke:#0369A1,color:#0C4A6E
-    classDef exp fill:#FDE68A,stroke:#B45309,color:#1C1917
-    classDef ok fill:#A7F3D0,stroke:#047857,color:#022C22
+    classDef start fill:#64748B24,stroke:#64748B,stroke-width:2px
+    classDef job fill:#0EA5E926,stroke:#0284C7,stroke-width:2px
+    classDef exp fill:#F59E0B26,stroke:#D97706,stroke-width:2px
+    classDef ok fill:#10B98126,stroke:#059669,stroke-width:2px
 ```
 
 See [`docs/TESTING_AND_DEVOPS.md`](docs/TESTING_AND_DEVOPS.md). `-PdbMatrix` selects the database family for the integration suite; progress and verification status are tracked in [`docs/plan/PROGRESS.md`](docs/plan/PROGRESS.md).
@@ -728,11 +728,11 @@ Legend: ✅ **Implemented** (works as described) &middot; 🟡 **Partial** (work
 
 ```mermaid
 flowchart TB
-    D["DONE IN CODE (Phases 0-3)<br/>Portable reservations, security/CSRF,<br/>reconciliation, OTel, DLQ, API v1"]:::done --> V["CI &amp; SOAK VERIFICATION<br/>Testcontainers matrix, Playwright,<br/>k6 burst, Trivy/Cosign, Oracle/DB2 4-wk green"]:::now --> L["FUTURE ENTERPRISE<br/>OIDC/SSO, payment-event claim,<br/>multi-tenant isolation (ADR 0028)"]:::later
+    D["DONE IN CODE (Phases 0-3)<br/>Portable reservations, CSRF,<br/>reconciliation, OTel, DLQ,<br/>API v1"]:::done --> V["CI &amp; SOAK VERIFICATION<br/>Testcontainers matrix,<br/>Playwright, k6 burst,<br/>Trivy/Cosign, Oracle/DB2"]:::now --> L["FUTURE ENTERPRISE<br/>OIDC/SSO, payment-event<br/>claim, multi-tenancy<br/>(ADR 0028)"]:::later
 
-    classDef done fill:#A7F3D0,stroke:#047857,color:#022C22
-    classDef now fill:#FDE68A,stroke:#B45309,color:#1C1917
-    classDef later fill:#DDD6FE,stroke:#6D28D9,color:#2E1065
+    classDef done fill:#10B98126,stroke:#059669,stroke-width:2px
+    classDef now fill:#F59E0B26,stroke:#D97706,stroke-width:2px
+    classDef later fill:#8B5CF626,stroke:#7C3AED,stroke-width:2px
 ```
 
 | Phase | Focus |

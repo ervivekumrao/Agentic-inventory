@@ -1,7 +1,6 @@
 flowchart TB
-    D["DONE (Phases 0-2)<br/>Reservation core, Flyway,<br/>management UI"]:::done --> N["NOW (Blocks A-C)<br/>Truth audit, UI entry,<br/>executable DB probe"]:::now --> T["NEXT (Block D)<br/>Prod fail-fast, cookie/CSRF,<br/>reconciliation, idempotency"]:::next --> L["LATER<br/>Resilience, OTel tracing,<br/>DLQ replay, k6, cosign"]:::later
+    D["DONE IN CODE (Phases 0-3)<br/>Portable reservations, CSRF,<br/>reconciliation, OTel, DLQ,<br/>API v1"]:::done --> V["CI &amp; SOAK VERIFICATION<br/>Testcontainers matrix,<br/>Playwright, k6 burst,<br/>Trivy/Cosign, Oracle/DB2"]:::now --> L["FUTURE ENTERPRISE<br/>OIDC/SSO, payment-event<br/>claim, multi-tenancy<br/>(ADR 0028)"]:::later
 
-    classDef done fill:#A7F3D0,stroke:#047857,color:#022C22
-    classDef now fill:#FDE68A,stroke:#B45309,color:#1C1917
-    classDef next fill:#BAE6FD,stroke:#0369A1,color:#0C4A6E
-    classDef later fill:#DDD6FE,stroke:#6D28D9,color:#2E1065
+    classDef done fill:#10B98126,stroke:#059669,stroke-width:2px
+    classDef now fill:#F59E0B26,stroke:#D97706,stroke-width:2px
+    classDef later fill:#8B5CF626,stroke:#7C3AED,stroke-width:2px

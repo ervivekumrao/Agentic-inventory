@@ -363,8 +363,8 @@ Verify that `forecasting-service` is running on port `8083`. If `inventory-servi
 All Mermaid diagrams in `docs/diagrams/*.mmd` and markdown files must follow these rules so they render reliably in both GitHub light and dark themes:
 
 1. **No `%%{init ...}%%` block. No `fontFamily`. No `themeVariables`.** Let GitHub pick the light or dark theme.
-2. Every `classDef` sets **both** `fill` and `color` (text), so node text never depends on the theme.
-3. Every `subgraph` gets an explicit `style ID fill:...,stroke:...,color:...` line (a light fill with dark text works in both themes).
+2. Every `classDef` uses translucent `#RRGGBB26` (approx. 15% alpha) fills with saturated `stroke` borders and **omits** a hardcoded `color`, so node text always inherits the active viewer's light or dark theme foreground (preventing invisible light-on-pastel text in IDE dark-mode Mermaid previews where `classDef color:` does not override `.nodeLabel`).
+3. Every `subgraph` gets an explicit `style ID fill:#94A3B812,stroke:#64748B,stroke-width:1px` line (subtle translucent neutral fill, no hardcoded `color`), so subgraph titles remain legible in both light and dark themes.
 4. No `rect rgba(...)` in sequence diagrams. Use `Note over` only.
 5. No `direction` line inside a subgraph that has edges to the outside.
 6. Labels: max about 28 characters per line; break with `<br/>`; edge labels max 3 words, no commas.

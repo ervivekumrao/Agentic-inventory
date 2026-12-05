@@ -1,7 +1,7 @@
 flowchart TB
-    START(["Application start"]):::start --> PROBE["DbCapabilityProbe<br/>metadata + executable skip-locked query"]:::probe
+    START(["Application start"]):::start --> PROBE["DbCapabilityProbe<br/>metadata + executable<br/>skip-locked query"]:::probe
     PROBE --> Q{"Supported version<br/>+ SKIP LOCKED OK?"}:::dec
-    Q -->|"CERTIFIED / SUPPORTED"| UP["UNIT_POOL_SKIP_LOCKED<br/>auto SQL &amp; Hibernate dialect"]:::pool
+    Q -->|"CERTIFIED / SUPPORTED"| UP["UNIT_POOL_SKIP_LOCKED<br/>auto SQL &amp; Hibernate<br/>dialect"]:::pool
     Q -->|"EXPERIMENTAL (Oracle 19c+ / DB2 11.5.4+)"| UPX["UNIT_POOL_SKIP_LOCKED<br/>warn: experimental"]:::exp
     Q -->|"TEST_ONLY (H2 2.2.220+)"| PROD{"prod profile<br/>active?"}:::dec
     Q -->|"Old / Unsupported / Probe failed"| FAIL["Fail startup fast<br/>upgrade DB required"]:::fail
@@ -11,10 +11,10 @@ flowchart TB
     UPX --> HDR
     HDR --> REL["claim / release / expire"]:::hdr
 
-    classDef start fill:#E2E8F0,stroke:#475569,color:#0F172A
-    classDef probe fill:#BAE6FD,stroke:#0369A1,color:#0C4A6E
-    classDef dec fill:#C7D2FE,stroke:#4338CA,color:#1E1B4B
-    classDef pool fill:#A7F3D0,stroke:#047857,color:#022C22
-    classDef exp fill:#FDE68A,stroke:#B45309,color:#1C1917
-    classDef fail fill:#FECDD3,stroke:#BE123C,color:#4C0519
-    classDef hdr fill:#BFDBFE,stroke:#1D4ED8,color:#172554
+    classDef start fill:#64748B24,stroke:#64748B,stroke-width:2px
+    classDef probe fill:#0EA5E926,stroke:#0284C7,stroke-width:2px
+    classDef dec fill:#6366F126,stroke:#4F46E5,stroke-width:2px
+    classDef pool fill:#10B98126,stroke:#059669,stroke-width:2px
+    classDef exp fill:#F59E0B26,stroke:#D97706,stroke-width:2px
+    classDef fail fill:#F43F5E26,stroke:#E11D48,stroke-width:2px
+    classDef hdr fill:#3B82F626,stroke:#2563EB,stroke-width:2px

@@ -1,10 +1,15 @@
 flowchart TB
-    PUSH(["Push or pull request"]):::start --> B1["build-and-test<br/>Gradle, pytest, npm"]:::job
-    B1 --> B2["test-certified-databases<br/>PostgreSQL, MySQL, MariaDB"]:::job
+    PUSH(["Push or pull request"]):::start --> B1["build-and-test<br/>Gradle, JaCoCo, pytest,<br/>Vitest, proto parity"]:::job
+    B1 --> B2["test-certified-databases<br/>PostgreSQL, MySQL,<br/>MariaDB"]:::job
+    B1 --> E2E["e2e-playwright<br/>Chromium E2E"]:::job
+    PUSH --> SEC["supply-chain &amp; codeql<br/>Trivy, SBOM, CodeQL,<br/>helm-validate"]:::job
     CRON(["Nightly schedule"]):::start --> B3["test-supported-databases<br/>SQL Server, Oracle, DB2"]:::exp
-    B2 --> OK(["Merge allowed"]):::ok
+    CRON --> K6["flash-sale-load-test<br/>k6 2,000-VU burst"]:::exp
+    B2 --> OK(["Merge checks complete"]):::ok
+    E2E --> OK
+    SEC --> OK
 
-    classDef start fill:#E2E8F0,stroke:#475569,color:#0F172A
-    classDef job fill:#BAE6FD,stroke:#0369A1,color:#0C4A6E
-    classDef exp fill:#FDE68A,stroke:#B45309,color:#1C1917
-    classDef ok fill:#A7F3D0,stroke:#047857,color:#022C22
+    classDef start fill:#64748B24,stroke:#64748B,stroke-width:2px
+    classDef job fill:#0EA5E926,stroke:#0284C7,stroke-width:2px
+    classDef exp fill:#F59E0B26,stroke:#D97706,stroke-width:2px
+    classDef ok fill:#10B98126,stroke:#059669,stroke-width:2px
