@@ -15,6 +15,8 @@ db2 = "12.1.5.0"
 
 # Common Utilities & Transitive Security Hardening
 jjwt = "0.12.6"
+jackson-bom = "2.23.0"
+lz4-java = "1.15.0"
 commons-lang3 = "3.22.0"
 commons-compress = "1.28.0"
 commons-io = "2.22.0"
@@ -84,6 +86,9 @@ testcontainers-kafka = { module = "org.testcontainers:kafka" }
 jjwt-api = { module = "io.jsonwebtoken:jjwt-api", version.ref = "jjwt" }
 jjwt-impl = { module = "io.jsonwebtoken:jjwt-impl", version.ref = "jjwt" }
 jjwt-jackson = { module = "io.jsonwebtoken:jjwt-jackson", version.ref = "jjwt" }
+jackson-core = { module = "com.fasterxml.jackson.core:jackson-core", version.ref = "jackson-bom" }
+jackson-databind = { module = "com.fasterxml.jackson.core:jackson-databind", version.ref = "jackson-bom" }
+lz4-java = { module = "at.yawk.lz4:lz4-java", version.ref = "lz4-java" }
 commons-lang3 = { module = "org.apache.commons:commons-lang3", version.ref = "commons-lang3" }
 caffeine = { module = "com.github.ben-manes.caffeine:caffeine", version.ref = "caffeine" }
 commons-compress = { module = "org.apache.commons:commons-compress", version.ref = "commons-compress" }

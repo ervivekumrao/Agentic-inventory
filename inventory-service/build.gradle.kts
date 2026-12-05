@@ -231,7 +231,9 @@ tasks.register("verifyWebUiBundle") {
 }
 
 tasks.named("processResources") {
-    dependsOn("buildWebUi")
+    if (!project.hasProperty("skipWebUi")) {
+        dependsOn("buildWebUi")
+    }
 }
 
 tasks.named("bootJar") {

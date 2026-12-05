@@ -255,6 +255,7 @@ jobs:
           APP_JWT_SECRET: ci-playwright-e2e-jwt-secret-key-minimum-32-bytes
           SPRING_KAFKA_BOOTSTRAP_SERVERS: localhost:9092
           SPRING_KAFKA_PRODUCER_PROPERTIES_MAX_BLOCK_MS: "2000"
+          SPRING_KAFKA_LISTENER_AUTO_STARTUP: "false"
           APP_MESSAGING_PROVIDER: in-memory
         run: |
           ./gradlew :inventory-service:bootJar -PskipWebUi
@@ -338,6 +339,7 @@ jobs:
           APP_JWT_SECRET: ci-flash-sale-k6-jwt-secret-key-minimum-32-bytes
           SPRING_KAFKA_BOOTSTRAP_SERVERS: localhost:9092
           SPRING_KAFKA_PRODUCER_PROPERTIES_MAX_BLOCK_MS: "2000"
+          SPRING_KAFKA_LISTENER_AUTO_STARTUP: "false"
           APP_MESSAGING_PROVIDER: in-memory
         run: |
           ./gradlew :inventory-service:bootJar -PskipWebUi
@@ -353,15 +355,32 @@ jobs:
           cat /tmp/inventory-k6.log
           exit 1
 
+      - name: Install Native k6 Binary
+        run: |
+          K6_VERSION="v2.4.0"
+          K6_TAR="k6-${K6_VERSION}-linux-amd64.tar.gz"
+          K6_SHA256="5a5ecf23529ccf93135bc7e5b0c1cd5126ecf5f2672e22eed1556a0ab74abb87"
+          curl -fsSL -o "/tmp/${K6_TAR}" "https://github.com/grafana/k6/releases/download/${K6_VERSION}/${K6_TAR}"
+          echo "${K6_SHA256}  /tmp/${K6_TAR}" | sha256sum -c -
+          tar -xzf "/tmp/${K6_TAR}" -C /tmp
+          sudo install -m 0755 "/tmp/k6-${K6_VERSION}-linux-amd64/k6" /usr/local/bin/k6
+          k6 version
+
       - name: Run k6 Flash-Sale Burst (2,000 VUs) & Reconcile
-        uses: grafana/k6-action@v0.3.1
-        with:
-          filename: infra/load-tests/k6-flash-sale.js
         env:
           BASE_URL: http://localhost:8081
           HOT_STOCK: "2000"
           BURST_VUS: "2000"
           K6_SUMMARY_PATH: build/k6-flash-sale-summary.json
+        run: |
+          mkdir -p build
+          k6 run infra/load-tests/k6-flash-sale.js
+
+      - name: Dump inventory-service k6 Log on Failure
+        if: failure()
+        run: |
+          echo "=== /tmp/inventory-k6.log (tail 200) ==="
+          tail -n 200 /tmp/inventory-k6.log || true
 
       - name: Upload k6 Flash-Sale Report
         if: always()

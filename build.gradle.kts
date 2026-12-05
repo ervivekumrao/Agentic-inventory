@@ -37,10 +37,14 @@ subprojects {
 
     extra["commons-lang3.version"] = libs.versions.commons.lang3.get()
     extra["assertj.version"] = libs.versions.assertj.get()
+    extra["jackson-bom.version"] = libs.versions.jackson.bom.get()
     extra["tomcat.version"] = "10.1.62"
 
     dependencies {
         constraints {
+            add("implementation", libs.jackson.core)
+            add("implementation", libs.jackson.databind)
+            add("implementation", libs.lz4.java)
             add("implementation", libs.commons.lang3)
             add("implementation", libs.commons.compress)
             add("implementation", libs.commons.io)
