@@ -43,6 +43,26 @@ test.describe('Inventory Management E2E Flow', () => {
   });
 
   test('operator can login via HttpOnly cookie, survive reload, add item, adjust stock, and view history', async ({ page }) => {
+    const pageErrors: string[] = [];
+    const apiErrors: string[] = [];
+    page.on('pageerror', (err) => pageErrors.push(err.message));
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') {
+        pageErrors.push(msg.text());
+      }
+    });
+    page.on('response', async (res) => {
+      if (res.url().includes('/api/') && res.status() >= 400) {
+        let body = '';
+        try {
+          body = await res.text();
+        } catch {
+          body = '<unreadable>';
+        }
+        apiErrors.push(`${res.request().method()} ${res.url()} -> ${res.status()} ${body}`);
+      }
+    });
+
     // 1. Navigate to Web UI & Login as operator
     await page.goto('/');
 
@@ -78,8 +98,17 @@ test.describe('Inventory Management E2E Flow', () => {
     // Verify Toast notification
     await expect(page.getByText('Item created successfully!')).toBeVisible();
 
-    // 3. Search for the newly created item
+    // 3. Search for the newly created item and wait for the debounced search request
+    const searchResponsePromise = page.waitForResponse(
+      (res) =>
+        res.request().method() === 'GET' &&
+        res.url().includes('/api/v1/inventory') &&
+        res.url().includes(encodeURIComponent(testSku)),
+      { timeout: 10000 }
+    );
     await page.getByPlaceholder(/filter by sku code/i).fill(testSku);
+    const searchResponse = await searchResponsePromise;
+    expect(searchResponse.ok()).toBeTruthy();
     await expect(page.getByText(testSku)).toBeVisible();
 
     // 4. Open Item Drawer
@@ -91,12 +120,24 @@ test.describe('Inventory Management E2E Flow', () => {
     await page.locator('#adjust-qty').fill('5');
     await page.locator('#adjust-ref').fill('E2E-PO-900');
 
+    const adjustResponsePromise = page.waitForResponse(
+      (res) =>
+        res.request().method() === 'POST' &&
+        res.url().includes(`/api/v1/inventory/${encodeURIComponent(testSku)}/adjust`),
+      { timeout: 10000 }
+    );
     await page.getByRole('button', { name: /confirm stock adjustment/i }).click();
-    await expect(page.getByText('Stock adjusted successfully!')).toBeVisible();
+    const adjustResponse = await adjustResponsePromise;
+    const adjustBody = await adjustResponse.text();
+    expect(adjustResponse.ok(), `Adjust stock API failed (${adjustResponse.status()}): ${adjustBody}`).toBeTruthy();
+    await expect(page.getByText('Stock adjusted successfully!')).toBeVisible({ timeout: 10000 });
 
     // 5. Verify History Tab
     await page.getByRole('button', { name: /history/i }).click();
     await expect(page.getByText('+5 units')).toBeVisible();
     await expect(page.getByText(/E2E-PO-900/)).toBeVisible();
+
+    expect(apiErrors, `Unexpected API errors: ${apiErrors.join('; ')}`).toEqual([]);
+    expect(pageErrors, `Unexpected page/console errors: ${pageErrors.join('; ')}`).toEqual([]);
   });
 });

@@ -106,6 +106,7 @@ describe('ItemDrawer Component', () => {
         transactionType: 'SALE',
         referenceId: 'PO-9001',
       });
+      expect(screen.getByText('Stock adjusted successfully!')).toBeInTheDocument();
     });
   });
 

@@ -133,4 +133,48 @@ class CsrfSecurityTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.sku").value(uniqueSku));
     }
+
+    @Test
+    void operatorCookieSessionCanCreateAndAdjustStockViaV1Api() throws Exception {
+        MvcResult csrfBoot = mockMvc.perform(get("/api/v1/auth/csrf"))
+                .andExpect(status().isOk())
+                .andReturn();
+        Cookie xsrfCookie = csrfBoot.getResponse().getCookie("XSRF-TOKEN");
+        assertThat(xsrfCookie).isNotNull();
+
+        MvcResult loginResult = mockMvc.perform(post("/api/v1/auth/login")
+                        .cookie(xsrfCookie)
+                        .header("X-XSRF-TOKEN", xsrfCookie.getValue())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"operator\",\"password\":\"operator123\"}"))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        Cookie accessCookie = loginResult.getResponse().getCookie("accessToken");
+        assertThat(accessCookie).isNotNull();
+
+        String sku = "E2E-OP-" + System.nanoTime();
+        String createBody = "{\"sku\":\"" + sku + "\",\"quantity\":10,\"reorderThreshold\":5,\"warehouseLocation\":\"Warehouse-North\"}";
+        mockMvc.perform(post("/api/v1/inventory")
+                        .cookie(accessCookie, xsrfCookie)
+                        .header("X-XSRF-TOKEN", xsrfCookie.getValue())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(createBody))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.sku").value(sku));
+
+        String adjustBody = "{\"quantityChange\":5,\"transactionType\":\"ADJUSTMENT\",\"referenceId\":\"E2E-PO-900\"}";
+        mockMvc.perform(post("/api/v1/inventory/" + sku + "/adjust")
+                        .cookie(accessCookie, xsrfCookie)
+                        .header("X-XSRF-TOKEN", xsrfCookie.getValue())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(adjustBody))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.quantity").value(15));
+
+        mockMvc.perform(get("/api/v1/inventory/" + sku + "/transactions?page=0&size=10")
+                        .cookie(accessCookie, xsrfCookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(2));
+    }
 }

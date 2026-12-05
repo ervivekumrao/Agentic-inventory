@@ -17,12 +17,17 @@
 package com.smartinventory.inventory.kafka;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.smartinventory.inventory.db.DatabaseType;
+import com.smartinventory.inventory.db.DbCapabilities;
+import com.smartinventory.inventory.db.DbCapabilityProbe;
 import com.smartinventory.inventory.model.OutboxEvent;
+import com.smartinventory.inventory.repository.OutboxClaimDao;
 import com.smartinventory.inventory.repository.OutboxEventRepository;
 import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -35,24 +40,8 @@ import java.util.List;
  * Periodically polls unpublished or failed OutboxEvent records from the database
  * and reliably publishes them to Apache Kafka with at-least-once delivery semantics.
  */
-import com.smartinventory.inventory.db.DatabaseType;
-import com.smartinventory.inventory.db.DbCapabilities;
-import com.smartinventory.inventory.db.DbCapabilityProbe;
-import com.smartinventory.inventory.model.OutboxEvent;
-import com.smartinventory.inventory.repository.OutboxClaimDao;
-import com.smartinventory.inventory.repository.OutboxEventRepository;
-import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.kafka.core.KafkaTemplate;
-import org.springframework.scheduling.annotation.Scheduled;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-
-import java.util.List;
-
 @Service
+@ConditionalOnProperty(name = "app.messaging.provider", havingValue = "kafka", matchIfMissing = true)
 public class OutboxRelayService {
 
     private static final Logger log = LoggerFactory.getLogger(OutboxRelayService.class);
