@@ -387,7 +387,7 @@ jobs:
         run: ./gradlew :inventory-service:bootJar :catalog-service:bootJar -PskipWebUi
 
       - name: Trivy Filesystem & Dependency Scan (HIGH/CRITICAL Gate)
-        uses: aquasecurity/trivy-action@v0.28.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: 'fs'
           scan-ref: '.'
@@ -397,7 +397,7 @@ jobs:
           trivyignores: '.trivyignore'
 
       - name: Generate CycloneDX SBOM (Repository)
-        uses: aquasecurity/trivy-action@v0.28.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: 'fs'
           scan-ref: '.'
@@ -411,7 +411,7 @@ jobs:
           docker build -t smart-inventory/forecasting-service:ci forecasting-service/
 
       - name: Trivy Scan inventory-service Image
-        uses: aquasecurity/trivy-action@v0.28.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: 'smart-inventory/inventory-service:ci'
           severity: 'CRITICAL,HIGH'
@@ -420,7 +420,7 @@ jobs:
           trivyignores: '.trivyignore'
 
       - name: Trivy Scan catalog-service Image
-        uses: aquasecurity/trivy-action@v0.28.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: 'smart-inventory/catalog-service:ci'
           severity: 'CRITICAL,HIGH'
@@ -429,7 +429,7 @@ jobs:
           trivyignores: '.trivyignore'
 
       - name: Trivy Scan forecasting-service Image
-        uses: aquasecurity/trivy-action@v0.28.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: 'smart-inventory/forecasting-service:ci'
           severity: 'CRITICAL,HIGH'
