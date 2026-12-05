@@ -106,8 +106,8 @@ jobs:
         run: |
           sed -i "s/^version:.*/version: ${VERSION}/" infra/helm/smart-inventory/Chart.yaml
           sed -i "s/^appVersion:.*/appVersion: \"${VERSION}\"/" infra/helm/smart-inventory/Chart.yaml
-          cp inventory-service/build/libs/inventory-service-*.jar build/release-assets/
-          cp catalog-service/build/libs/catalog-service-*.jar build/release-assets/
+          find inventory-service/build/libs -maxdepth 1 -name 'inventory-service-*.jar' ! -name '*-plain.jar' -exec cp {} build/release-assets/ \;
+          find catalog-service/build/libs -maxdepth 1 -name 'catalog-service-*.jar' ! -name '*-plain.jar' -exec cp {} build/release-assets/ \;
           tar -czf "build/release-assets/helm-smart-inventory-${{ github.ref_name }}.tgz" -C infra/helm smart-inventory
           (cd build/release-assets && sha256sum *.jar *.tgz *.cdx.json > SHA256SUMS.txt)
           cosign sign-blob --yes \

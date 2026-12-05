@@ -8,4 +8,5 @@ spec:
   minAvailable: 1
   selector:
     matchLabels:
-      app.kubernetes.io/component: inventory-service
+      app.kubernetes.io/name: inventory-service
+      app.kubernetes.io/instance: {{ .Release.Name }}

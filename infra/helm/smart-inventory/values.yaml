@@ -106,6 +106,13 @@ ingress:
           port: 8083
   tls: []
 
+database:
+  username: "inventory"
+  password: "change-me-db-password"
+
+ai:
+  geminiApiKey: ""
+
 security:
   jwtSecret: "change-me-super-secret-jwt-key-min-32-chars-long!"
   forecastingApiKey: "change-me-forecasting-key"

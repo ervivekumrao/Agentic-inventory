@@ -8,7 +8,7 @@ spec:
   scaleTargetRef:
     apiVersion: apps/v1
     kind: Deployment
-    name: {{ include "smart-inventory.fullname" . }}-inventory
+    name: {{ include "smart-inventory.fullname" . }}-inventory-service
   minReplicas: 2
   maxReplicas: 10
   metrics:

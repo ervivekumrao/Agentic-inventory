@@ -251,10 +251,11 @@ jobs:
           INVENTORY_DB_TYPE: POSTGRESQL
           APP_JWT_SECRET: ci-playwright-e2e-jwt-secret-key-minimum-32-bytes
           SPRING_KAFKA_BOOTSTRAP_SERVERS: localhost:9092
-          SPRING_KAFKA_LISTENER_AUTO_STARTUP: "false"
+          SPRING_KAFKA_PRODUCER_PROPERTIES_MAX_BLOCK_MS: "2000"
         run: |
           ./gradlew :inventory-service:bootJar -PskipWebUi
-          nohup java -jar inventory-service/build/libs/inventory-service-*.jar > /tmp/inventory-e2e.log 2>&1 &
+          BOOT_JAR=$(find inventory-service/build/libs -maxdepth 1 -name 'inventory-service-*.jar' ! -name '*-plain.jar' | head -n 1)
+          nohup java -jar "${BOOT_JAR}" > /tmp/inventory-e2e.log 2>&1 &
           for i in $(seq 1 60); do
             if curl -sf http://localhost:8081/actuator/health > /dev/null; then
               echo "inventory-service is up"
@@ -271,12 +272,20 @@ jobs:
           npx playwright install --with-deps chromium
           npx playwright test
 
+      - name: Dump inventory-service E2E Log on Failure
+        if: failure()
+        run: |
+          echo "=== /tmp/inventory-e2e.log (tail 200) ==="
+          tail -n 200 /tmp/inventory-e2e.log || true
+
       - name: Upload Playwright HTML Report
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: playwright-report
-          path: web-ui/playwright-report/
+          path: |
+            web-ui/playwright-report/
+            web-ui/test-results/
           retention-days: 7
 
   flash-sale-load-test:
@@ -322,10 +331,11 @@ jobs:
           INVENTORY_RESERVATION_STRATEGY: UNIT_POOL_SKIP_LOCKED
           APP_JWT_SECRET: ci-flash-sale-k6-jwt-secret-key-minimum-32-bytes
           SPRING_KAFKA_BOOTSTRAP_SERVERS: localhost:9092
-          SPRING_KAFKA_LISTENER_AUTO_STARTUP: "false"
+          SPRING_KAFKA_PRODUCER_PROPERTIES_MAX_BLOCK_MS: "2000"
         run: |
           ./gradlew :inventory-service:bootJar -PskipWebUi
-          nohup java -jar inventory-service/build/libs/inventory-service-*.jar > /tmp/inventory-k6.log 2>&1 &
+          BOOT_JAR=$(find inventory-service/build/libs -maxdepth 1 -name 'inventory-service-*.jar' ! -name '*-plain.jar' | head -n 1)
+          nohup java -jar "${BOOT_JAR}" > /tmp/inventory-k6.log 2>&1 &
           for i in $(seq 1 60); do
             if curl -sf http://localhost:8081/actuator/health > /dev/null; then
               echo "inventory-service is ready for k6 flash-sale burst"
@@ -484,6 +494,14 @@ jobs:
       - name: Install Helm
         uses: azure/setup-helm@v4
 
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install PyYAML for Manifest Assertions
+        run: python -m pip install pyyaml
+
       - name: Lint & Assert Rendered Helm Chart (E1, E2, E4, E5, E6, E7)
         run: |
           helm lint infra/helm/smart-inventory
@@ -491,8 +509,7 @@ jobs:
             --set security.jwtSecret=ci-validation-jwt-secret-min-32-chars \
             --set security.forecastingApiKey=ci-validation-forecasting-key > /tmp/rendered-helm.yaml
 
-          python3 -m pip install pyyaml
-          python3 - << 'EOF'
+          python - << 'EOF'
           import pathlib, yaml
 
           docs = [d for d in yaml.safe_load_all(pathlib.Path('/tmp/rendered-helm.yaml').read_text()) if d]

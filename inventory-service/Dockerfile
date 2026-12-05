@@ -17,10 +17,12 @@ WORKDIR /app
 ARG JAR_FILE=build/libs/*.jar
 ARG BUILD_JWT_SECRET=build-time-training-secret-key-64-bytes-min-length-0123456789abcdef
 
-COPY ${JAR_FILE} app.jar
+COPY ${JAR_FILE} /tmp/libs/
 COPY entrypoint.sh /app/entrypoint.sh
 
-RUN java -Djarmode=tools -jar app.jar extract --destination /app/extracted && \
+RUN JAR_PATH=$(ls /tmp/libs/*.jar | grep -v -- '-plain\.jar$' | head -n 1) && \
+    test -n "${JAR_PATH}" && cp "${JAR_PATH}" /app/app.jar && rm -rf /tmp/libs && \
+    java -Djarmode=tools -jar app.jar extract --destination /app/extracted && \
     mkdir -p /app/cds && \
     java -XX:ArchiveClassesAtExit=/app/cds/app.jsa \
          -XX:MaxRAMPercentage=75.0 -XX:InitialRAMPercentage=50.0 \

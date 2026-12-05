@@ -16,8 +16,10 @@ FROM eclipse-temurin:21-jre-jammy
 RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
 RUN groupadd -r appgroup && useradd -r -u 10001 -g appgroup appuser
 ARG JAR_FILE=build/libs/*.jar
-COPY ${JAR_FILE} app.jar
-RUN chown appuser:appgroup /app.jar
+COPY ${JAR_FILE} /tmp/libs/
+RUN JAR_PATH=$(ls /tmp/libs/*.jar | grep -v -- '-plain\.jar$' | head -n 1) && \
+    test -n "${JAR_PATH}" && cp "${JAR_PATH}" /app.jar && rm -rf /tmp/libs && \
+    chown appuser:appgroup /app.jar
 USER 10001
 EXPOSE 8082
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
