@@ -180,3 +180,20 @@ Status: Clean (0 %%{init directives, 0 version/Enterprise badges in Navbar).
 | R3-D1d | Add Helm template/lint CI check (E1) | COMPLETED | fb49524 | Added `helm-validate` job in `.github/workflows/ci.yml`. |
 | R3-D1e | Add NetworkPolicy rendered manifest assertion (E5) | COMPLETED | fb49524 | Added Python YAML assertions in `.github/workflows/ci.yml` (`helm-validate`) verifying `NetworkPolicy` `Ingress`/`Egress` `podSelector` rules. |
 | R3-D2 | Bind Dev Compose published ports to `127.0.0.1` | COMPLETED | fb49524 | Updated all 17 published host ports in `infra/docker-compose.dev.yml` to `127.0.0.1:...` and synced `README.md`. |
+
+---
+
+## Full Workflow Dispatch Run Verification (2026-12-05)
+
+Passing GitHub Actions `workflow_dispatch` Run: [47527751591](https://github.com/ervivekumrao/Agentic-inventory/actions/runs/47527751591)
+
+| Job Name | Status | Verified Commits |
+|---|---|---|
+| `Build & Test (Java, Python & Web UI Microservices)` | PASSED | `19b2d99`, `315df49` |
+| `Certified Database (postgresql, mysql, mariadb)` | PASSED | `19b2d99`, `315df49` |
+| `Supported/Experimental Database (sqlserver, oracle, db2)` | PASSED | `19b2d99`, `315df49` |
+| `Web UI Playwright E2E` | PASSED | `19b2d99`, `315df49` |
+| `Nightly Flash-Sale Load Test (k6)` | PASSED | `19b2d99`, `315df49` |
+| `Supply Chain Scan & CycloneDX SBOM (T4.6)` | PASSED | `19b2d99`, `315df49` |
+| `CodeQL SAST (java-kotlin, javascript-typescript, python)` | PASSED | `19b2d99`, `315df49` |
+| `Helm Lint & Rendered Manifest Assertions` | PASSED | `19b2d99`, `315df49` |
