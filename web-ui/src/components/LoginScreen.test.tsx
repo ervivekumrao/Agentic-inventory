@@ -51,6 +51,9 @@ describe('LoginScreen', () => {
       </AuthProvider>
     );
 
+    expect(screen.getByRole('heading', { name: 'Smart Inventory' })).toBeInTheDocument();
+    expect(screen.queryByText(/Enterprise/i)).not.toBeInTheDocument();
+
     fireEvent.change(screen.getByLabelText(/Username/i), { target: { value: 'admin' } });
     fireEvent.change(screen.getByLabelText(/Password/i), { target: { value: 'admin123' } });
     fireEvent.click(screen.getByRole('button', { name: /Sign In & Access Platform/i }));

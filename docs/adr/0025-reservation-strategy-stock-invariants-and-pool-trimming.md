@@ -1,10 +1,10 @@
 # ADR 0025: Reservation Strategy Stock Invariants and Pool Trimming
 
 ## Status
-Accepted (`COUNTER` mode subsequently retired per [ADR 0027](0027-non-skip-locked-fast-path-decision.md))
+Accepted (`COUNTER` mode subsequently retired per [ADR 0027](0027-strict-skip-locked-no-fallback.md))
 
 ## Context
-Originally the system supported dual reservation allocation strategies (`UNIT_POOL_SKIP_LOCKED` and `COUNTER`). Under [ADR 0027](0027-non-skip-locked-fast-path-decision.md), `COUNTER` fallback was retired in favor of strict `UNIT_POOL_SKIP_LOCKED` across all supported engines, while unit-pool stock invariants and `PoolTrimmer` remain active:
+Originally the system supported dual reservation allocation strategies (`UNIT_POOL_SKIP_LOCKED` and `COUNTER`). Under [ADR 0027](0027-strict-skip-locked-no-fallback.md), `COUNTER` fallback was retired in favor of strict `UNIT_POOL_SKIP_LOCKED` across all supported engines, while unit-pool stock invariants and `PoolTrimmer` remain active:
 1. `UNIT_POOL_SKIP_LOCKED`: Pre-allocates granular unit rows (`InventoryReservationUnit`) in status `AVAILABLE` or `RESERVED` for non-blocking reservations via `FOR UPDATE SKIP LOCKED` (and dialect equivalents).
 
 A stock level mismatch could arise if master item `quantity` drops (due to negative stock adjustments or bulk imports) while surplus `AVAILABLE` unit pool rows remain in the database.

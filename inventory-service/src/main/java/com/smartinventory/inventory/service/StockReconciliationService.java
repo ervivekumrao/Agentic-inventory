@@ -111,6 +111,7 @@ public class StockReconciliationService {
         }
 
         Map<String, Long> pendingUnitPoolBySku = new HashMap<>();
+        // Legacy read-only COUNTER check retained for historical audit visibility (ADR 0027 / R4-6).
         Map<String, Long> pendingCounterBySku = new HashMap<>();
         for (Object[] row : reservationRepository.sumQuantityBySkuAndStrategyForStatus(InventoryReservation.STATUS_PENDING_PAYMENT)) {
             String sku = (String) row[0];

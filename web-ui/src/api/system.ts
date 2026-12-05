@@ -16,19 +16,27 @@
 
 import { apiClient } from './client';
 
+export interface AboutLinks {
+  documentation: string;
+  source: string;
+  issues: string;
+}
+
 export interface SystemAboutInfo {
   name: string;
   version: string;
   buildNumber: string;
-  commit: string;
   buildTime: string | null;
+  commit: string;
   license: string;
+  links?: AboutLinks;
+}
+
+export interface SystemRuntimeInfo {
   javaVersion: string;
-  jvmName: string;
-  jvmVendor: string;
+  javaVendor: string;
   springBootVersion: string;
   osName: string;
-  osVersion: string;
   osArch: string;
   availableProcessors: number;
   maxMemoryMb: number;
@@ -36,13 +44,19 @@ export interface SystemAboutInfo {
   activeProfiles: string[];
   databaseProduct: string;
   databaseVersion: string;
-  databaseDialect: string;
   databaseTier: string;
+  databaseDialect: string;
   skipLockedSyntax: string;
   reservationStrategy: string;
+  dependencies?: Record<string, string>;
 }
 
 export async function getSystemAbout(): Promise<SystemAboutInfo> {
   const response = await apiClient.get<SystemAboutInfo>('/api/v1/system/about');
+  return response.data;
+}
+
+export async function getAdminSystemRuntime(): Promise<SystemRuntimeInfo> {
+  const response = await apiClient.get<SystemRuntimeInfo>('/api/v1/admin/system/runtime');
   return response.data;
 }

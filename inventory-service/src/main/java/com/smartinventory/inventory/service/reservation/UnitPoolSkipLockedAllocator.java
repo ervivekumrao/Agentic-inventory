@@ -88,6 +88,16 @@ public class UnitPoolSkipLockedAllocator implements ReservationAllocator {
         return STRATEGY_NAME;
     }
 
+    private DatabaseType resolveDialectType() {
+        if (capabilityProbe != null) {
+            DbCapabilities caps = capabilityProbe.probeCapabilities();
+            if (caps != null) {
+                return caps.dialectType();
+            }
+        }
+        return null;
+    }
+
     private List<InventoryReservationUnit> fetchAvailableUnits(String sku, int quantity) {
         if (lockDao != null && capabilityProbe != null) {
             DbCapabilities caps = capabilityProbe.probeCapabilities();
@@ -103,11 +113,14 @@ public class UnitPoolSkipLockedAllocator implements ReservationAllocator {
     @Override
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public ReservationResult allocate(String sku, int quantity, String reservationId, Instant expiresAt, String reservedByUser) {
+        DatabaseType dbType = resolveDialectType();
+        boolean requireConditionalClaim = (dbType == DatabaseType.DB2 && lockDao != null);
+        Instant claimTimestamp = Instant.now();
         List<InventoryReservationUnit> lockedUnits = new ArrayList<>(Math.max(quantity, 1));
 
         for (int attempt = 1; attempt <= MAX_LOCK_ATTEMPTS; attempt++) {
             List<InventoryReservationUnit> batch = fetchAvailableUnits(sku, quantity);
-            mergeUnique(lockedUnits, batch, quantity);
+            mergeUnique(lockedUnits, batch, quantity, requireConditionalClaim, reservationId, claimTimestamp, expiresAt);
             if (lockedUnits.size() >= quantity) {
                 break;
             }
@@ -119,7 +132,7 @@ public class UnitPoolSkipLockedAllocator implements ReservationAllocator {
         if (lockedUnits.size() < quantity) {
             replenishPoolFromMasterLedger(sku, quantity - lockedUnits.size());
             List<InventoryReservationUnit> refillBatch = fetchAvailableUnits(sku, quantity);
-            mergeUnique(lockedUnits, refillBatch, quantity);
+            mergeUnique(lockedUnits, refillBatch, quantity, requireConditionalClaim, reservationId, claimTimestamp, expiresAt);
         }
 
         if (lockedUnits.size() < quantity) {
@@ -129,7 +142,7 @@ public class UnitPoolSkipLockedAllocator implements ReservationAllocator {
                 extraAttempts++;
                 sleepJitteredBackoff();
                 List<InventoryReservationUnit> retryBatch = fetchAvailableUnits(sku, quantity - lockedUnits.size());
-                mergeUnique(lockedUnits, retryBatch, quantity);
+                mergeUnique(lockedUnits, retryBatch, quantity, requireConditionalClaim, reservationId, claimTimestamp, expiresAt);
             }
         }
 
@@ -139,10 +152,12 @@ public class UnitPoolSkipLockedAllocator implements ReservationAllocator {
             throw new IllegalArgumentException("Insufficient inventory available to reserve " + quantity + " units for SKU: " + sku);
         }
 
-        for (InventoryReservationUnit unit : lockedUnits) {
-            unit.reserve(reservationId, expiresAt);
+        if (!requireConditionalClaim) {
+            for (InventoryReservationUnit unit : lockedUnits) {
+                unit.reserve(reservationId, expiresAt);
+            }
+            unitRepository.saveAll(lockedUnits);
         }
-        unitRepository.saveAll(lockedUnits);
 
         return new ReservationResult(
                 reservationId,
@@ -154,7 +169,15 @@ public class UnitPoolSkipLockedAllocator implements ReservationAllocator {
         );
     }
 
-    private void mergeUnique(List<InventoryReservationUnit> target, List<InventoryReservationUnit> incoming, int maxNeeded) {
+    private void mergeUnique(
+            List<InventoryReservationUnit> target,
+            List<InventoryReservationUnit> incoming,
+            int maxNeeded,
+            boolean requireConditionalClaim,
+            String reservationId,
+            Instant claimTimestamp,
+            Instant expiresAt
+    ) {
         if (incoming == null || incoming.isEmpty() || target.size() >= maxNeeded) {
             return;
         }
@@ -169,7 +192,16 @@ public class UnitPoolSkipLockedAllocator implements ReservationAllocator {
                 continue;
             }
             if (candidate.getId() != null) {
-                if (seenIds.add(candidate.getId())) {
+                if (!seenIds.contains(candidate.getId())) {
+                    if (requireConditionalClaim) {
+                        if (!lockDao.claimUnitIfAvailable(candidate.getId(), reservationId, claimTimestamp, expiresAt)) {
+                            log.debug("Conditional claim skipped unit {} for reservation {}: row no longer AVAILABLE",
+                                    candidate.getId(), reservationId);
+                            continue;
+                        }
+                        candidate.reserve(reservationId, expiresAt);
+                    }
+                    seenIds.add(candidate.getId());
                     target.add(candidate);
                 }
             } else if (!containsByIdentity(target, candidate)) {

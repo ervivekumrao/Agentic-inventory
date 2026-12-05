@@ -22,7 +22,9 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -37,25 +39,92 @@ class SystemAboutControllerTest {
     @Test
     void getAbout_unauthenticated_isRejected() throws Exception {
         mockMvc.perform(get("/api/v1/system/about"))
-                .andExpect(status().is4xxClientError());
+                .andExpect(status().isUnauthorized());
     }
 
     @Test
     @WithMockUser(roles = "USER")
-    void getAbout_asAuthenticatedViewer_returnsBuildJvmAndDbInfo() throws Exception {
-        mockMvc.perform(get("/api/v1/system/about"))
+    void getAbout_asAuthenticatedViewer_returnsPublicBasicsAndOmitsRuntimeFields() throws Exception {
+        MvcResult result = mockMvc.perform(get("/api/v1/system/about"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.name").value("Smart Inventory"))
                 .andExpect(jsonPath("$.version").isNotEmpty())
                 .andExpect(jsonPath("$.buildNumber").isNotEmpty())
+                .andExpect(jsonPath("$.commit").isNotEmpty())
                 .andExpect(jsonPath("$.license").value("Apache-2.0"))
+                .andExpect(jsonPath("$.links.documentation").isNotEmpty())
+                .andExpect(jsonPath("$.links.source").isNotEmpty())
+                .andExpect(jsonPath("$.links.issues").isNotEmpty())
+                .andExpect(jsonPath("$.javaVersion").doesNotExist())
+                .andExpect(jsonPath("$.javaVendor").doesNotExist())
+                .andExpect(jsonPath("$.jvmName").doesNotExist())
+                .andExpect(jsonPath("$.springBootVersion").doesNotExist())
+                .andExpect(jsonPath("$.osName").doesNotExist())
+                .andExpect(jsonPath("$.osVersion").doesNotExist())
+                .andExpect(jsonPath("$.osArch").doesNotExist())
+                .andExpect(jsonPath("$.availableProcessors").doesNotExist())
+                .andExpect(jsonPath("$.maxMemoryMb").doesNotExist())
+                .andExpect(jsonPath("$.uptimeSeconds").doesNotExist())
+                .andExpect(jsonPath("$.activeProfiles").doesNotExist())
+                .andExpect(jsonPath("$.databaseProduct").doesNotExist())
+                .andExpect(jsonPath("$.databaseVersion").doesNotExist())
+                .andExpect(jsonPath("$.databaseTier").doesNotExist())
+                .andExpect(jsonPath("$.databaseDialect").doesNotExist())
+                .andExpect(jsonPath("$.reservationStrategy").doesNotExist())
+                .andReturn();
+
+        String body = result.getResponse().getContentAsString();
+        assertNoSensitiveStrings(body);
+    }
+
+    @Test
+    void getRuntime_unauthenticated_returns401() throws Exception {
+        mockMvc.perform(get("/api/v1/admin/system/runtime"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @WithMockUser(roles = "USER")
+    void getRuntime_asViewer_returns403() throws Exception {
+        mockMvc.perform(get("/api/v1/admin/system/runtime"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void getRuntime_asAdmin_returnsRuntimeWithoutOsVersionOrSensitiveStrings() throws Exception {
+        MvcResult result = mockMvc.perform(get("/api/v1/admin/system/runtime"))
+                .andExpect(status().isOk())
                 .andExpect(jsonPath("$.javaVersion").isNotEmpty())
-                .andExpect(jsonPath("$.jvmName").isNotEmpty())
+                .andExpect(jsonPath("$.javaVendor").isNotEmpty())
                 .andExpect(jsonPath("$.springBootVersion").isNotEmpty())
                 .andExpect(jsonPath("$.osName").isNotEmpty())
+                .andExpect(jsonPath("$.osArch").isNotEmpty())
+                .andExpect(jsonPath("$.osVersion").doesNotExist())
                 .andExpect(jsonPath("$.availableProcessors").isNumber())
                 .andExpect(jsonPath("$.maxMemoryMb").isNumber())
+                .andExpect(jsonPath("$.uptimeSeconds").isNumber())
+                .andExpect(jsonPath("$.activeProfiles").isArray())
                 .andExpect(jsonPath("$.databaseProduct").isNotEmpty())
-                .andExpect(jsonPath("$.reservationStrategy").value("UNIT_POOL_SKIP_LOCKED"));
+                .andExpect(jsonPath("$.databaseVersion").isNotEmpty())
+                .andExpect(jsonPath("$.databaseTier").isNotEmpty())
+                .andExpect(jsonPath("$.databaseDialect").isNotEmpty())
+                .andExpect(jsonPath("$.reservationStrategy").value("UNIT_POOL_SKIP_LOCKED"))
+                .andExpect(jsonPath("$.dependencies.kafka").isNotEmpty())
+                .andExpect(jsonPath("$.dependencies.catalog").isNotEmpty())
+                .andExpect(jsonPath("$.dependencies.forecasting").isNotEmpty())
+                .andReturn();
+
+        assertNoSensitiveStrings(result.getResponse().getContentAsString());
+    }
+
+    private static void assertNoSensitiveStrings(String json) {
+        String lower = json.toLowerCase();
+        assertThat(lower).doesNotContain("password");
+        assertThat(lower).doesNotContain("secret");
+        assertThat(lower).doesNotContain("jdbc:");
+        assertThat(lower).doesNotContain("token");
+        assertThat(lower).doesNotContain("/home/");
+        assertThat(lower).doesNotContain("/app/");
     }
 }

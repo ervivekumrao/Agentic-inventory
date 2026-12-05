@@ -111,7 +111,7 @@
 
 | Area | What changed | Where to look |
 | :--- | :--- | :--- |
-| **Portable reservations** | Strict `UNIT_POOL_SKIP_LOCKED` allocation with automatic SQL/Hibernate dialect selection (`AUTO`), an executable startup capability probe, fail-fast version checks, and dialect-specific parameterised lock SQL | [ADR 0021](docs/adr/0021-portable-reservation-strategies.md) · [ADR 0027](docs/adr/0027-non-skip-locked-fast-path-decision.md) |
+| **Portable reservations** | Strict `UNIT_POOL_SKIP_LOCKED` allocation with automatic SQL/Hibernate dialect selection (`AUTO`), an executable startup capability probe, fail-fast version checks, and dialect-specific parameterised lock SQL | [ADR 0021](docs/adr/0021-portable-reservation-strategies.md) · [ADR 0027](docs/adr/0027-strict-skip-locked-no-fallback.md) |
 | **Vendor-aware schema** | Flyway resolves a per-vendor migration folder (`V1`–`V12` on PostgreSQL; baselines `V1`, `V8`–`V12` on MySQL, SQL Server, Oracle, DB2) with `ddl-auto=validate` parity tests | `inventory-service/src/main/resources/db/migration/` |
 | **Flash-sale hardening & reconciliation** | `READ COMMITTED` reservation transactions, single-refiller lock per SKU, `429` admission control (`Retry-After`), k6 2,000-VU flash-sale load test, and pool-vs-master reconciliation (`GET /api/v1/admin/reconciliation`) | [Flash-sale operations](#flash-sale-operations) |
 | **Stock management UI** | Add item, edit/adjust/locations/transfers drawer with ledger history, delta-based CSV import wizard (`IMPORT_ADJUSTMENT`), suppliers and PO creation, server-side search/sort/paging, and catalog-backed dashboard valuation | [Web interface](#web-interface) |
@@ -119,7 +119,7 @@
 | **Security & observability** | `HttpOnly; SameSite=Lax` cookies + double-submit CSRF, `prod` fail-fast credential validator, Resilience4j circuit breakers, OpenTelemetry tracing, DLQ replay (`OUTBOX`), and 5 operational runbooks | [Security](#security) · [Observability](#observability) |
 | **Build & supply-chain integrity** | UI build failures fail Gradle; JaCoCo / pytest / Vitest 70% coverage gates, Playwright E2E, Helm lint/assertions, Trivy/CodeQL/CycloneDX SBOM, and Cosign-signed releases | [Testing](#testing) |
 
-Progress and audit status for all tasks are tracked in [`docs/plan/PROGRESS.md`](docs/plan/PROGRESS.md) and [`docs/plan/ENTERPRISE_READINESS_PLAN_R3.md`](docs/plan/ENTERPRISE_READINESS_PLAN_R3.md).
+Progress and audit status for all tasks are tracked in [`docs/plan/PROGRESS.md`](docs/plan/PROGRESS.md).
 
 ## Features
 
@@ -239,7 +239,7 @@ sequenceDiagram
 
 ### How the reservation strategy is chosen
 
-The application enforces strict `UNIT_POOL_SKIP_LOCKED` reservations across supported databases (with automatic SQL and Hibernate dialect selection). At startup, `DbCapabilityProbe` verifies the database engine, minimum version, and live skip-locked execution. Any outdated or unsupported database fails startup fast with an upgrade message instead of falling back to degraded single-row locking ([ADR 0027](docs/adr/0027-non-skip-locked-fast-path-decision.md)).
+The application enforces strict `UNIT_POOL_SKIP_LOCKED` reservations across supported databases (with automatic SQL and Hibernate dialect selection). At startup, `DbCapabilityProbe` verifies the database engine, minimum version, and live skip-locked execution. Any outdated or unsupported database fails startup fast with an upgrade message instead of falling back to degraded single-row locking ([ADR 0027](docs/adr/0027-strict-skip-locked-no-fallback.md)).
 
 ```mermaid
 flowchart TB
@@ -293,32 +293,19 @@ stateDiagram-v2
 
 ## Database support
 
-This platform **strictly requires skip-locked row claiming (`UNIT_POOL_SKIP_LOCKED`)** with no non-skip-locked fallback ([ADR 0027](docs/adr/0027-non-skip-locked-fast-path-decision.md)). SQL and Hibernate dialects are detected automatically (`INVENTORY_DB_TYPE=AUTO`) from JDBC metadata. If your database is below the minimum supported version, uses an unsupported table type, or fails the executable startup capability probe, startup fails fast and you must upgrade to a supported database version.
+This platform **strictly requires skip-locked row claiming (`UNIT_POOL_SKIP_LOCKED`)** with no non-skip-locked fallback ([ADR 0027](docs/adr/0027-strict-skip-locked-no-fallback.md)). SQL and Hibernate dialects are detected automatically (`INVENTORY_DB_TYPE=AUTO`) from JDBC metadata, and `DbCapabilityProbe` enforces version, live SQL probe, and engine-condition checks (InnoDB tables, MySQL `binlog_format`, SQL Server/Db2 isolation levels).
 
-| Engine & Minimum Version | Target tier | Skip-locked syntax & conditions | Migrations | CI schedule ([`ci.yml`](.github/workflows/ci.yml)) |
-| :--- | :---: | :--- | :--- | :--- |
-| **PostgreSQL 12.0+** (14+ rec, 16 CI) | ![Certified](https://img.shields.io/badge/-Certified-2EA043?style=flat-square) | `FOR UPDATE SKIP LOCKED` (Hibernate 6.6 & Flyway minimum `12.0`; `< 12.0` fails fast) | `postgresql/` (`V1` to `V12`) | CI on every PR |
-| **MySQL 8.0+** (8.4 LTS CI) | ![Certified](https://img.shields.io/badge/-Certified-2EA043?style=flat-square) | `FOR UPDATE SKIP LOCKED` (introduced in 8.0.1 & Hibernate 6.6 minimum; 5.7 fails fast) | `mysql/` (baseline `V1`, `V8` to `V12`) | CI on every PR |
-| **MariaDB 10.6+** (11 CI) | ![Certified](https://img.shields.io/badge/-Certified-2EA043?style=flat-square) | `FOR UPDATE SKIP LOCKED` (added in 10.6; uses `MariaDBDialect` for Hibernate; `< 10.6` fails fast) | shares `mysql/` | CI on every PR |
-| **SQL Server 2012 (11.0)+** (2016+ rec, 2022 CI) | ![Supported](https://img.shields.io/badge/-Supported-0284C7?style=flat-square) | `WITH (UPDLOCK, READPAST, ROWLOCK)` (`OFFSET/FETCH` & Hibernate 6.6 require `11.0+`; `< 11.0` fails fast) | `sqlserver/` (baseline `V1`, `V8` to `V12`) | Nightly (must pass; emits `db-support-sqlserver.json` artifact) |
-| **Oracle 19c (19.0)+** (23 Free CI) | ![Experimental](https://img.shields.io/badge/-Experimental-9CA3AF?style=flat-square) | Subquery + `FOR UPDATE SKIP LOCKED` (Hibernate 6.6 & Flyway minimum `19c`; `< 19.0` fails fast) | `oracle/` (baseline `V1`, `V8` to `V12`) | Nightly, may fail (`continue-on-error`; emits `db-support-oracle.json` artifact) |
-| **IBM DB2 LUW 11.5.4+** (11.5 Mod Pack 4+) | ![Experimental](https://img.shields.io/badge/-Experimental-9CA3AF?style=flat-square) | `WITH RS ... SKIP LOCKED DATA` (requires **11.5.4+ Mod Pack 4** and **row-organized tables**; BLU column-organized tables are rejected at probe time) | `db2/` (baseline `V1`, `V8` to `V12`) | Nightly, may fail (`continue-on-error`; emits `db-support-db2.json` artifact) |
-| **H2 2.2.220+** (`2.3.232` bundled) | ![Test-only](https://img.shields.io/badge/-Test%20only-64748B?style=flat-square) | `FOR UPDATE SKIP LOCKED` in `MODE=PostgreSQL` (**blocked when `prod` profile is active**) | H2 uses PostgreSQL scripts | Unit & integration harness |
+| Engine | CI tested | Minimum (untested floor) | Tier | Driver packaging |
+| :--- | :--- | :--- | :---: | :--- |
+| **PostgreSQL** | 16 | 12.0 | ![Certified](https://img.shields.io/badge/-Certified-2EA043?style=flat-square) | Bundled (`postgresql`) |
+| **MySQL** | 8.4 LTS | 8.0 | ![Certified](https://img.shields.io/badge/-Certified-2EA043?style=flat-square) | Bundled (`mysql-connector-j`) |
+| **MariaDB** | 11 | 10.6 | ![Certified](https://img.shields.io/badge/-Certified-2EA043?style=flat-square) | BYO `mariadb-java-client` (`jdbc:mariadb://...`) or bundled `mysql-connector-j` |
+| **SQL Server** | 2022 | 2012 (11.0) | ![Supported](https://img.shields.io/badge/-Supported-0284C7?style=flat-square) | Bundled (`mssql-jdbc`) |
+| **Oracle** | 23 Free | 19c (19.0) | ![Experimental](https://img.shields.io/badge/-Experimental-9CA3AF?style=flat-square) | BYO (`ojdbc11`) |
+| **IBM Db2** | 11.5 LUW | 11.5.4 | ![Experimental](https://img.shields.io/badge/-Experimental-9CA3AF?style=flat-square) | BYO (`jcc`) |
+| **H2** | 2.3.232 | 2.2.220 | ![Test-only](https://img.shields.io/badge/-Test%20only-64748B?style=flat-square) | Test/dev only (`prod` rejected) |
 
-> Older or unsupported engines (including PostgreSQL `< 12`, MySQL `5.7`, MariaDB `< 10.6`, SQL Server `< 2012`, Oracle `< 19c`, Db2 `< 11.5.4` or column-organized Db2 tables) fail startup fast and require upgrading to a supported version. A database moves up a tier only after 4 consecutive green weeks of automated nightly runs (tracked via the `db-support-<engine>.json` workflow artifacts in [CI runs](../../actions/workflows/ci.yml)). See [`docs/plan/PROGRESS.md`](docs/plan/PROGRESS.md).
-
-### JDBC drivers and licences
-
-| Engine | Artifact | Licence | Packaging in `inventory-service` |
-| :--- | :--- | :--- | :--- |
-| PostgreSQL | `org.postgresql:postgresql` | BSD-2-Clause | Bundled (`implementation`) |
-| MySQL | `com.mysql:mysql-connector-j` | GPL v2 with FOSS exception | Bundled (`implementation`); confirm the terms fit your distribution |
-| MariaDB | `org.mariadb.jdbc:mariadb-java-client` | LGPL v2.1 | Testcontainers only; runtime uses `MYSQL` query dialect (`MariaDBDialect` auto-selected for Hibernate) |
-| SQL Server | `com.microsoft.sqlserver:mssql-jdbc` | MIT | Bundled (`implementation`) |
-| Oracle | `com.oracle.database.jdbc:ojdbc11` | Oracle Free Use Terms | Bring-your-own (`compileOnly`) — see [Adding a JDBC driver](docs/ADDING_JDBC_DRIVER.md) |
-| IBM DB2 | `com.ibm.db2:jcc` | IBM licence agreement | Bring-your-own (`compileOnly`) — see [Adding a JDBC driver](docs/ADDING_JDBC_DRIVER.md) |
-
-By default `INVENTORY_DB_TYPE` is `AUTO`, which detects the engine from `SPRING_DATASOURCE_URL` JDBC metadata (or can be pinned explicitly to `POSTGRESQL`, `MYSQL`, `MSSQL`, `ORACLE`, or `DB2`). For Oracle and DB2, see [Adding a JDBC driver](docs/ADDING_JDBC_DRIVER.md).
+For full engine conditions, exact MariaDB connection instructions, PostgreSQL-compatible managed services (Aurora, AlloyDB, Databricks Lakebase), explicitly unsupported engines (TiDB, SQLite, Databricks SQL/Delta, Cloud Spanner), driver licences, and verification workflows, see **[Database Support Matrix](docs/DATABASE_SUPPORT.md)** and [Adding a JDBC driver](docs/ADDING_JDBC_DRIVER.md).
 
 ## Technology stack
 
@@ -415,7 +402,7 @@ uvicorn app.main:app --port 8083 --reload
 
 ### Web interface
 
-After signing in, the navigation offers a **dashboard** with stock KPIs, **stock operations**, **purchase orders**, a **reservation console**, an **AI workspace** (chat with Excel, Word and PDF export) and, for administrators, **user administration** and a runtime **log-level console** that spans all three services. Clicking the **`SI`** project icon in the top navigation opens a closable **About Smart Inventory** popup displaying project version, build number, commit, JVM/Spring Boot runtime, and active database dialect/strategy details. Every action is shown only to roles the backend allows, and the backend enforces the same rules.
+After signing in, the navigation offers a **dashboard** with stock KPIs, **stock operations**, **purchase orders**, a **reservation console**, an **AI workspace** (chat with Excel, Word and PDF export) and, for administrators, **user administration** and a runtime **log-level console** that spans all three services. Clicking the **`SI`** project icon in the top navigation opens a closable **About Smart Inventory** popup displaying project version, build number, and commit for all users, plus JVM/Spring Boot runtime and database dialect/strategy diagnostics for `ADMIN` users. Every action is shown only to roles the backend allows, and the backend enforces the same rules.
 
 | Capability | Viewer<br>`USER` | Operator<br>`ENTRY_OPERATOR` | Manager<br>`MANAGER` | Admin<br>`ADMIN` |
 | :--- | :---: | :---: | :---: | :---: |
@@ -502,8 +489,8 @@ Full, current documentation is served as OpenAPI at the Swagger URLs above (all 
 | Reservations | `POST /api/v1/inventory/reservations/reserve`, `.../claim/{id}`, `.../release/{id}`, `GET .../active`, `GET .../pool/{sku}`, `POST .../simulate-flash-sale` |
 | Purchase orders | `GET/POST /api/v1/inventory/po`, `GET /api/v1/inventory/po/{orderNumber}`, `POST .../approve`, `POST .../receive`, `GET/POST /api/v1/inventory/suppliers` |
 | AI | `POST /api/v1/ai/query` (aliases `/api/v1/ai/agent/chat`, `/api/v1/ai/inventory-assistant`), `GET /api/v1/ai/copilot/dead-stock-advisor`, `GET /api/v1/ai/sales-history/{sku}`, `POST /api/v1/ai/copilot/purchase-order-draft`, `POST /api/v1/ai/feedback` |
-| User & system | `GET/PUT /api/v1/user/profile`, `PUT /api/v1/user/profile/password`, `GET /api/v1/system/about` (authenticated About dialog payload) |
-| Administration | `/api/v1/admin/users`, `/api/v1/admin/users/{id}` (`/roles`, `/status`), `/api/v1/admin/roles`, `/api/v1/admin/config`, `/api/v1/admin/multi-loggers`, `GET /api/v1/admin/reconciliation`, `GET/POST /api/v1/admin/outbox/dead-letters` (`/replay`, `/replay-all`), `GET /api/v1/admin/system/capabilities` |
+| User & system | `GET/PUT /api/v1/user/profile`, `PUT /api/v1/user/profile/password`, `GET /api/v1/system/about` (authenticated build/version metadata) |
+| Administration | `/api/v1/admin/users`, `/api/v1/admin/users/{id}` (`/roles`, `/status`), `/api/v1/admin/roles`, `/api/v1/admin/config`, `/api/v1/admin/multi-loggers`, `GET /api/v1/admin/reconciliation`, `GET/POST /api/v1/admin/outbox/dead-letters` (`/replay`, `/replay-all`), `GET /api/v1/admin/system/capabilities`, `GET /api/v1/admin/system/runtime` |
 
 </details>
 
@@ -528,6 +515,8 @@ Settings come from environment variables. [`.env.example`](.env.example) lists a
 | Variable | Purpose | Notes |
 | :--- | :--- | :--- |
 | `APP_JWT_SECRET` | Signs JWTs | Required, 32 bytes or more. Generate with `openssl rand -base64 48` |
+| `WEBHOOK_HMAC_SECRET` | Signs/verifies inbound ERP/POS webhooks (`inventory.webhook.secret`) | Required in `prod` (min 32 bytes, dev default rejected by `ProdSecurityValidator`) unless `INVENTORY_WEBHOOK_ENABLED=false` |
+| `INVENTORY_WEBHOOK_ENABLED` | Enables or disables `POST /api/v1/webhooks/{source}` | Default `true` |
 | `FORECASTING_API_KEY` | Shared secret between inventory and forecasting services | Required in Compose and Helm |
 | `ALLOW_INSECURE_DEV` | Lets forecasting-service run without a key | Keep `false` |
 | `APP_SECURITY_DEFAULT_*_PASSWORD` | Passwords of the seeded users | Defaults are public |
@@ -546,7 +535,7 @@ Spring relaxed binding applies, so `inventory.reservation.max-concurrent` can be
 
 | Property | Default | Meaning |
 | :--- | :---: | :--- |
-| `inventory.reservation.strategy` | `AUTO` | `AUTO` or `UNIT_POOL_SKIP_LOCKED`. Strict `SKIP LOCKED` is required ([ADR 0027](docs/adr/0027-non-skip-locked-fast-path-decision.md)); unsupported DBs, outdated DB versions, or legacy `COUNTER` settings fail startup fast |
+| `inventory.reservation.strategy` | `AUTO` | `AUTO` or `UNIT_POOL_SKIP_LOCKED`. Strict `SKIP LOCKED` is required ([ADR 0027](docs/adr/0027-strict-skip-locked-no-fallback.md)); unsupported DBs, outdated DB versions, or legacy `COUNTER` settings fail startup fast |
 | `inventory.reservation.probe` | `execute` | `execute` runs a rolled-back skip-locked query at startup; `metadata` checks version thresholds only |
 | `inventory.reservation.topup-enabled` | `false` | Turns on the scheduled job that tops up unit pools |
 | `inventory.reservation.max-concurrent` | `20` | Maximum reservations in flight; extra requests receive `429` |
@@ -559,7 +548,7 @@ Spring relaxed binding applies, so `inventory.reservation.max-concurrent` can be
 - **Load shedding.** When too many reservations are in flight, the reserve call returns `429 Too Many Requests` with `Retry-After: 1` instead of waiting on the connection pool. Clients should retry with jitter. Counter: `inventory.reservation.rejected_congested`.
 - **Isolation level.** Reserve, claim, release, expiry and refill run at `READ COMMITTED`, which avoids gap-lock deadlocks on MySQL and MariaDB.
 - **Refill.** The pool of unit rows is refilled from the master ledger when it runs short, one refiller per SKU. The scheduled top-up (`topup-enabled`) is off by default; enable it only after reading the limitation on it below.
-- **Strict skip-locked enforcement.** Fallback modes are disabled per [ADR 0027](docs/adr/0027-non-skip-locked-fast-path-decision.md); if the capability probe or database health degrades, readiness (`CapabilityReadinessHealthIndicator`) fails fast rather than silently downgrading locking behaviour.
+- **Strict skip-locked enforcement.** Fallback modes are disabled per [ADR 0027](docs/adr/0027-strict-skip-locked-no-fallback.md); if the capability probe or database health degrades, readiness (`CapabilityReadinessHealthIndicator`) fails fast rather than silently downgrading locking behaviour.
 - **Reaper.** Expired reservations are returned to the pool every 15 seconds under a ShedLock lock, so several replicas do not collide.
 - **Sizing the pool.** A pool should cover peak reservations per second multiplied by the refill latency, with a safety factor of two to three.
 
@@ -653,7 +642,7 @@ See [`docs/TESTING_AND_DEVOPS.md`](docs/TESTING_AND_DEVOPS.md). `-PdbMatrix` sel
 | Podman | Same script; see [`docs/PODMAN_MIGRATION.md`](docs/PODMAN_MIGRATION.md) |
 | Kubernetes | Helm chart in [`infra/helm/smart-inventory`](infra/helm/smart-inventory) with HPA, PodDisruptionBudget, NetworkPolicy, ingress, gRPC ports/probes, and startup/readiness/liveness probes. See [`docs/HELM_DEPLOYMENT.md`](docs/HELM_DEPLOYMENT.md) |
 
-The chart requires `security.jwtSecret` and `security.forecastingApiKey` at install time (`helm install ... --set security.jwtSecret=$(openssl rand -base64 48)`), and has no defaults for them.
+The chart requires `security.jwtSecret`, `security.forecastingApiKey`, and `security.webhookHmacSecret` at install time (`helm install ... --set security.jwtSecret=$(openssl rand -base64 48) --set security.webhookHmacSecret=$(openssl rand -base64 48)`), and has no defaults for them.
 
 **Before production**, work through this checklist:
 
@@ -679,7 +668,7 @@ The chart requires `security.jwtSecret` and `security.forecastingApiKey` at inst
 |-- scripts/                setup.sh, seed and load scripts, benchmark harness, AppCDS helpers
 |-- config/                 Migration seeder configuration
 |-- samples/                CSV import template
-|-- docs/                   Architecture, ADRs, runbooks, performance notes, plan and review, assets
+|-- docs/                   Architecture, ADRs, database support, runbooks, performance notes, progress log, assets
 |-- gradle/ gradlew         Gradle wrapper and version catalog
 `-- .env.example            Environment template (copy to .env)
 ```
@@ -693,7 +682,7 @@ Legend: ✅ **Implemented** (works as described) &middot; 🟡 **Partial** (work
 | Stock items, adjustments, append-only ledger | ✅ | Soft delete (`deleted_at`), `created_by`/`source` audit, 24h `Idempotency-Key`, pool-vs-master reconciliation |
 | Reservations on PostgreSQL: reserve, claim, release, expiry, idempotency | ✅ | Unit pool with skip-locked; short-result retry + refill; 50 units per reservation |
 | Reservations on other engines | 🟡 | Strict `UNIT_POOL_SKIP_LOCKED` with automatic SQL/Hibernate dialect selection & executable startup probe; see [Database support](#database-support) for minimum versions & CI matrix status |
-| Non-skip-locked fallback (`COUNTER` mode) | ⚪ | **Retired per [ADR 0027](docs/adr/0027-non-skip-locked-fast-path-decision.md)** — unsupported or outdated DB versions fail startup fast and require upgrading |
+| Non-skip-locked fallback (`COUNTER` mode) | ⚪ | **Retired per [ADR 0027](docs/adr/0027-strict-skip-locked-no-fallback.md)** — unsupported or outdated DB versions fail startup fast and require upgrading |
 | Admission control (`429`) | ✅ | Per-SKU semaphore isolation + optional `AdmissionGate` wired in `InventoryReservationController` |
 | Stock management UI (add, edit, adjust, import, delete, transfers) | ✅ | Role-gated; server-side search, filters, sort and paging; `+ New item` & empty state; catalog valuation |
 | Purchase orders and suppliers | ✅ | Create, approve, receive; React workspace |
@@ -742,7 +731,7 @@ flowchart TB
 | Block D: Security & correctness | `prod` fail-fast (`T4.1`), HttpOnly cookie session + CSRF (`R3-F` / `T4.2`), pool/master reconciliation (`T3.1`), delta CSV import (`T3.2`), actor + idempotency (`T3.3`), security headers (`T4.3`), parameterised SQL (`T4.4`), soft delete & transfers (`T3.5`, `T3.4`) |
 | Block D: Operability, API v1 & delivery | Coverage gates (`T7.1`), flash-sale k6 (`T7.2`), Resilience4j/OTel/DLQ replay/runbooks (`T5.1`–`T5.6`), Trivy/CodeQL/Cosign (`T4.6`, `T7.3`), `/api/v1` + RFC 7807 + HMAC webhooks + ADR 0028 + catalog valuation (`T6.x`), gRPC health/tests & Helm checks (`R3-D1`, `R3-D2`) |
 
-The full sequence is in [`docs/plan/ENTERPRISE_READINESS_PLAN.md`](docs/plan/ENTERPRISE_READINESS_PLAN.md) and [`docs/plan/ENTERPRISE_READINESS_PLAN_R3.md`](docs/plan/ENTERPRISE_READINESS_PLAN_R3.md); progress and exact verification results are tracked in [`docs/plan/PROGRESS.md`](docs/plan/PROGRESS.md).
+Task history and exact verification results are tracked in [`docs/plan/PROGRESS.md`](docs/plan/PROGRESS.md).
 
 ## Documentation
 
@@ -757,8 +746,8 @@ The full sequence is in [`docs/plan/ENTERPRISE_READINESS_PLAN.md`](docs/plan/ENT
 | [Testing and DevOps](docs/TESTING_AND_DEVOPS.md) | Test strategy and CI |
 | [Helm deployment](docs/HELM_DEPLOYMENT.md) | Kubernetes install guide |
 | [Podman migration](docs/PODMAN_MIGRATION.md) | Running without Docker |
-| [Architecture decision records](docs/adr/README.md) | Index of ADR 0001 onward ([ADR 0021](docs/adr/0021-portable-reservation-strategies.md) reservations, [ADR 0027](docs/adr/0027-non-skip-locked-fast-path-decision.md) strict `SKIP LOCKED` & DB matrix, [ADR 0028](docs/adr/0028-multi-tenancy-architecture-decision.md) multi-tenancy) |
-| [Enterprise-readiness plan](docs/plan/ENTERPRISE_READINESS_PLAN.md), [Round 3 plan](docs/plan/ENTERPRISE_READINESS_PLAN_R3.md), [progress](docs/plan/PROGRESS.md) | The work plans and verified progress |
+| [Architecture decision records](docs/adr/README.md) | Index of ADR 0001 onward ([ADR 0021](docs/adr/0021-portable-reservation-strategies.md) reservations, [ADR 0027](docs/adr/0027-strict-skip-locked-no-fallback.md) strict `SKIP LOCKED` & DB matrix, [ADR 0028](docs/adr/0028-multi-tenancy-architecture-decision.md) multi-tenancy) |
+| [Execution progress](docs/plan/PROGRESS.md) | Task history, audit evidence, and verified progress |
 | [Runbooks](docs/runbooks) and [performance notes](docs/perf) | Operational runbooks (`backup-and-restore`, `flyway-vendor-migration`, `outbox-relay-scaling`, `jwt-secret-rotation`, `hikari-pool-sizing`, `cold-start-snapshots`) |
 | [Brand guidelines](docs/BRAND_GUIDELINES.md) | Logos and palette |
 

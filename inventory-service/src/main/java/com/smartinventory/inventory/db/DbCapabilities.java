@@ -24,7 +24,8 @@ public record DbCapabilities(
         boolean supportsSkipLocked,
         SkipLockedSyntax skipLockedSyntax,
         DbMaturity maturity,
-        String probeResult
+        String probeResult,
+        String failureReason
 ) {
     public DbCapabilities {
         probeResult = (probeResult == null || probeResult.isBlank()) ? "metadata" : probeResult;
@@ -37,9 +38,22 @@ public record DbCapabilities(
             int minorVersion,
             boolean supportsSkipLocked,
             SkipLockedSyntax skipLockedSyntax,
+            DbMaturity maturity,
+            String probeResult
+    ) {
+        this(product, dialectType, majorVersion, minorVersion, supportsSkipLocked, skipLockedSyntax, maturity, probeResult, null);
+    }
+
+    public DbCapabilities(
+            String product,
+            DatabaseType dialectType,
+            int majorVersion,
+            int minorVersion,
+            boolean supportsSkipLocked,
+            SkipLockedSyntax skipLockedSyntax,
             DbMaturity maturity
     ) {
-        this(product, dialectType, majorVersion, minorVersion, supportsSkipLocked, skipLockedSyntax, maturity, "metadata");
+        this(product, dialectType, majorVersion, minorVersion, supportsSkipLocked, skipLockedSyntax, maturity, "metadata", null);
     }
 
     public DbCapabilities(
@@ -58,9 +72,11 @@ public record DbCapabilities(
                 supportsSkipLocked,
                 skipLockedSyntax,
                 maturity,
-                "metadata"
+                "metadata",
+                null
         );
     }
+
     public enum SkipLockedSyntax {
         FOR_UPDATE_SKIP_LOCKED,
         READPAST,

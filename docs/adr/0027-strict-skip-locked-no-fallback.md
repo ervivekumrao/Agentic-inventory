@@ -24,16 +24,16 @@ Maintaining a separate non-skip-locked allocation path introduced dual state-mac
    - `H2` (`>= 2.2.220`) is classified as `DbMaturity.TEST_ONLY` for local tests and CI only; `DbCapabilityInitializer` and `CapabilityReadinessHealthIndicator` refuse `TEST_ONLY` databases when the `prod` Spring profile is active.
 
 ## Minimum Supported Database Matrix & Conditions
-Minimum versions below satisfy the **intersection** of all platform requirements: non-blocking row locking (`SKIP LOCKED` / `READPAST` / `SKIP LOCKED DATA`), `OFFSET/FETCH` or dialect pagination, `MERGE`/`UPSERT` bulk writes, Hibernate ORM 6.6, and Flyway 10/11 migrations.
+See [`docs/DATABASE_SUPPORT.md`](../DATABASE_SUPPORT.md) and [`SupportedDatabase.java`](../../inventory-service/src/main/java/com/smartinventory/inventory/db/SupportedDatabase.java) for the authoritative matrix of CI-tested versions, minimum accepted (untested floor) versions, engine conditions (InnoDB, MySQL `@@binlog_format`, SQL Server/Db2 isolation levels, Db2 conditional claim check), tiers, and driver packaging.
 
 | Engine | Minimum Version | Tier | Skip-Locked Syntax | Required Conditions & Driver Notes |
 | :--- | :---: | :---: | :--- | :--- |
 | **PostgreSQL** | **12.0+** (14+ recommended) | `CERTIFIED` | `FOR UPDATE SKIP LOCKED` | Hibernate 6.6 & Flyway minimum is 12.0; versions `< 12.0` fail fast. Bundled driver (`org.postgresql:postgresql`). |
-| **MySQL** | **8.0+** (8.4 LTS tested) | `CERTIFIED` | `FOR UPDATE SKIP LOCKED` | Skip-locked added in 8.0.1 and required by Hibernate 6.6; MySQL 5.7 fails fast. Bundled driver (`mysql-connector-j`). |
-| **MariaDB** | **10.6+** (11 tested) | `CERTIFIED` | `FOR UPDATE SKIP LOCKED` | Skip-locked added in 10.6. Uses `MariaDBDialect` in Hibernate and `MySqlQueryDialect` for QueryDSL/DAO. `< 10.6` fails fast. |
-| **Microsoft SQL Server** | **2012 (11.0)+** (2016+/13.0+ recommended) | `SUPPORTED` | `WITH (UPDLOCK, READPAST, ROWLOCK)` | `OFFSET/FETCH` pagination and Hibernate 6.6 require 2012 (`11.0+`); Flyway recommends 2016+. `< 11.0` fails fast. Bundled driver (`mssql-jdbc`). |
+| **MySQL** | **8.0+** (8.4 LTS tested) | `CERTIFIED` | `FOR UPDATE SKIP LOCKED` | Skip-locked added in 8.0.1 and required by Hibernate 6.6; MySQL 5.7 fails fast; InnoDB required; `@@binlog_format` != `STATEMENT`. Bundled driver (`mysql-connector-j`). |
+| **MariaDB** | **10.6+** (11 tested) | `CERTIFIED` | `FOR UPDATE SKIP LOCKED` | Skip-locked added in 10.6; InnoDB required. Uses `MariaDBDialect` in Hibernate and `MySqlQueryDialect` for QueryDSL/DAO. `< 10.6` fails fast. |
+| **Microsoft SQL Server** | **2012 (11.0)+** (2016+/13.0+ recommended) | `SUPPORTED` | `WITH (UPDLOCK, READPAST, ROWLOCK)` | `OFFSET/FETCH` pagination and Hibernate 6.6 require 2012 (`11.0+`); isolation must be `READ_COMMITTED` or `REPEATABLE_READ`. `< 11.0` fails fast. Bundled driver (`mssql-jdbc`). |
 | **Oracle Database** | **19c (19.0)+** (23 Free tested) | `EXPERIMENTAL` | Subquery `WHERE id IN (... FETCH FIRST) ... FOR UPDATE SKIP LOCKED` | Hibernate 6.6 & Flyway minimum is 19c. Bring-your-own `ojdbc11` driver; `< 19.0` fails fast. |
-| **IBM Db2 LUW** | **11.5.4+** (`11.5` Mod Pack 4+) | `EXPERIMENTAL` | `WITH RS ... SKIP LOCKED DATA` | `SKIP LOCKED DATA` requires **11.5.4+ (Mod Pack 4)** and **row-organized tables** (BLU column-organized tables are unsupported). Enforced via executable probe because JDBC metadata reports `11.5`. Bring-your-own `jcc` driver. |
+| **IBM Db2 LUW** | **11.5.4+** (`11.5` Mod Pack 4+) | `EXPERIMENTAL` | `WITH RS ... SKIP LOCKED DATA` | `SKIP LOCKED DATA` requires **11.5.4+ (Mod Pack 4)**, **row-organized tables**, CS/RS isolation, and conditional `AVAILABLE` claim verification. Bring-your-own `jcc` driver. |
 | **H2** | **2.2.220+** (`2.3.232` bundled) | `TEST_ONLY` | `FOR UPDATE SKIP LOCKED` | Must run with `MODE=PostgreSQL` for tests. **Blocked in `prod` profile.** |
 
 ## Consequences

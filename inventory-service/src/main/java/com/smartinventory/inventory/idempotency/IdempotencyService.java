@@ -16,15 +16,21 @@
 
 package com.smartinventory.inventory.idempotency;
 
+import com.smartinventory.inventory.model.IdempotencyKeyId;
 import com.smartinventory.inventory.model.IdempotencyKeyRecord;
 import com.smartinventory.inventory.repository.IdempotencyKeyRepository;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -39,11 +45,30 @@ public class IdempotencyService {
 
     private static final Logger log = LoggerFactory.getLogger(IdempotencyService.class);
     public static final Duration DEFAULT_TTL = Duration.ofHours(24);
+    public static final int MAX_STORED_BODY_LENGTH = 8192;
+    private static final int MAX_ACTOR_LENGTH = 128;
 
     private final IdempotencyKeyRepository repository;
+    private final TransactionTemplate requiresNewTx;
 
-    public IdempotencyService(IdempotencyKeyRepository repository) {
+    @PersistenceContext
+    private EntityManager entityManager;
+
+    public IdempotencyService(
+            IdempotencyKeyRepository repository,
+            PlatformTransactionManager transactionManager) {
         this.repository = repository;
+        TransactionTemplate template = new TransactionTemplate(transactionManager);
+        template.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        this.requiresNewTx = template;
+    }
+
+    public String normalizeActor(String actor) {
+        if (actor == null || actor.isBlank()) {
+            return "anonymous";
+        }
+        String trimmed = actor.trim();
+        return trimmed.length() > MAX_ACTOR_LENGTH ? trimmed.substring(0, MAX_ACTOR_LENGTH) : trimmed;
     }
 
     public String computeRequestHash(String method, String path, byte[] body) {
@@ -59,45 +84,124 @@ public class IdempotencyService {
         }
     }
 
-    @Transactional
-    public LookupOutcome lookup(String key, String requestHash) {
-        Instant now = Instant.now();
-        Optional<IdempotencyKeyRecord> existingOpt = repository.findById(key);
-        if (existingOpt.isEmpty()) {
-            return LookupOutcome.miss();
-        }
+    /**
+     * Atomically reserves {@code (actor, key)} in {@code IN_PROGRESS} state before the request executes,
+     * or returns the existing state ({@code IN_PROGRESS}, {@code REPLAY}, or {@code CONFLICT}).
+     */
+    public LookupOutcome acquireOrLookup(String rawActor, String key, String endpoint, String requestHash) {
+        String actor = normalizeActor(rawActor);
+        for (int attempt = 0; attempt < 2; attempt++) {
+            if (tryInsertInProgress(actor, key, endpoint, requestHash)) {
+                return LookupOutcome.acquired();
+            }
 
-        IdempotencyKeyRecord existing = existingOpt.get();
-        if (!existing.getExpiresAt().isAfter(now)) {
-            repository.delete(existing);
-            repository.flush();
-            return LookupOutcome.miss();
-        }
+            LookupOutcome inspected = requiresNewTx.execute(status -> {
+                Instant now = Instant.now();
+                Optional<IdempotencyKeyRecord> existingOpt = repository.findById(new IdempotencyKeyId(actor, key));
+                if (existingOpt.isEmpty()) {
+                    return null; // Concurrent cleanup/5xx release happened; retry insert
+                }
 
-        if (!existing.getRequestHash().equals(requestHash)) {
-            return LookupOutcome.conflict();
-        }
+                IdempotencyKeyRecord existing = existingOpt.get();
+                if (!existing.getExpiresAt().isAfter(now)) {
+                    repository.delete(existing);
+                    repository.flush();
+                    return null; // Expired row purged; retry insert
+                }
 
-        return LookupOutcome.replay(existing);
+                if (IdempotencyKeyRecord.STATUS_IN_PROGRESS.equals(existing.getStatus())) {
+                    return LookupOutcome.inProgress();
+                }
+
+                if (!existing.getRequestHash().equals(requestHash)) {
+                    return LookupOutcome.conflict();
+                }
+
+                return LookupOutcome.replay(existing);
+            });
+
+            if (inspected != null) {
+                return inspected;
+            }
+        }
+        return LookupOutcome.inProgress();
     }
 
-    @Transactional
-    public void recordSuccess(String key, String endpoint, String requestHash, int status, String responseBody) {
-        Instant now = Instant.now();
-        IdempotencyKeyRecord record = new IdempotencyKeyRecord(
-                key,
-                endpoint,
-                requestHash,
-                status,
-                responseBody,
-                now,
-                now.plus(DEFAULT_TTL)
-        );
+    private boolean tryInsertInProgress(String actor, String key, String endpoint, String requestHash) {
         try {
-            repository.save(record);
-        } catch (DataIntegrityViolationException ex) {
-            log.debug("Concurrent idempotency key insert observed for key '{}'", key);
+            return Boolean.TRUE.equals(requiresNewTx.execute(status -> {
+                Instant now = Instant.now();
+                IdempotencyKeyRecord record = new IdempotencyKeyRecord(
+                        actor,
+                        key,
+                        IdempotencyKeyRecord.STATUS_IN_PROGRESS,
+                        endpoint,
+                        requestHash,
+                        0,
+                        "",
+                        now,
+                        now.plus(DEFAULT_TTL)
+                );
+                entityManager.persist(record);
+                entityManager.flush();
+                return Boolean.TRUE;
+            }));
+        } catch (RuntimeException ex) {
+            if (isUniqueConstraintViolation(ex)) {
+                log.debug("Concurrent idempotency reservation observed for actor='{}', key='{}'", actor, key);
+                return false;
+            }
+            throw ex;
         }
+    }
+
+    private static boolean isUniqueConstraintViolation(Throwable ex) {
+        Throwable curr = ex;
+        while (curr != null) {
+            if (curr instanceof DataIntegrityViolationException
+                    || curr instanceof jakarta.persistence.EntityExistsException
+                    || curr instanceof org.hibernate.exception.ConstraintViolationException
+                    || curr instanceof java.sql.SQLIntegrityConstraintViolationException) {
+                return true;
+            }
+            if (curr instanceof java.sql.SQLException sqlEx) {
+                String sqlState = sqlEx.getSQLState();
+                if (sqlState != null && sqlState.startsWith("23")) {
+                    return true;
+                }
+            }
+            curr = curr.getCause();
+        }
+        return false;
+    }
+
+    public void markCompleted(String rawActor, String key, int responseStatus, String responseBody) {
+        String actor = normalizeActor(rawActor);
+        String bodyToStore = capResponseBody(responseStatus, responseBody);
+        requiresNewTx.executeWithoutResult(tx ->
+                repository.findById(new IdempotencyKeyId(actor, key)).ifPresent(record -> {
+                    record.setStatus(IdempotencyKeyRecord.STATUS_COMPLETED);
+                    record.setResponseStatus(responseStatus);
+                    record.setResponseBody(bodyToStore);
+                    repository.saveAndFlush(record);
+                })
+        );
+    }
+
+    public void releaseInProgress(String rawActor, String key) {
+        String actor = normalizeActor(rawActor);
+        requiresNewTx.executeWithoutResult(tx -> repository.deleteInProgress(actor, key));
+    }
+
+    static String capResponseBody(int status, String responseBody) {
+        if (responseBody == null) {
+            return "";
+        }
+        if (responseBody.length() <= MAX_STORED_BODY_LENGTH) {
+            return responseBody;
+        }
+        return "{\"idempotentReplay\":true,\"status\":" + status
+                + ",\"message\":\"Response exceeded 8192 character cache limit; status replayed.\"}";
     }
 
     @Scheduled(fixedDelayString = "${inventory.idempotency.cleanup-interval-ms:3600000}")
@@ -111,14 +215,19 @@ public class IdempotencyService {
     }
 
     public enum Status {
-        MISS,
+        ACQUIRED,
+        IN_PROGRESS,
         REPLAY,
         CONFLICT
     }
 
     public record LookupOutcome(Status status, IdempotencyKeyRecord record) {
-        public static LookupOutcome miss() {
-            return new LookupOutcome(Status.MISS, null);
+        public static LookupOutcome acquired() {
+            return new LookupOutcome(Status.ACQUIRED, null);
+        }
+
+        public static LookupOutcome inProgress() {
+            return new LookupOutcome(Status.IN_PROGRESS, null);
         }
 
         public static LookupOutcome replay(IdempotencyKeyRecord record) {

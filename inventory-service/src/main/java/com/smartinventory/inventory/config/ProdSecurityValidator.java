@@ -17,6 +17,7 @@
 package com.smartinventory.inventory.config;
 
 import org.springframework.beans.factory.InitializingBean;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.env.Environment;
 import org.springframework.core.env.Profiles;
@@ -28,12 +29,14 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * T4.1: Fail-fast guard for the {@code prod} profile. Refuses startup when insecure
- * defaults (public seed passwords, blank/short JWT secret, or wildcard CORS) are present.
+ * T4.1 / R4-1: Fail-fast guard for the {@code prod} profile. Refuses startup when insecure
+ * defaults (public seed passwords, blank/short JWT secret, default/short webhook HMAC secret,
+ * or wildcard CORS) are present.
  */
 @Component
 public class ProdSecurityValidator implements InitializingBean {
 
+    public static final String DEV_WEBHOOK_SECRET = "dev-webhook-hmac-secret-change-in-prod";
     private static final Map<String, String> PUBLIC_DEFAULT_PASSWORDS = new LinkedHashMap<>();
 
     static {
@@ -47,16 +50,50 @@ public class ProdSecurityValidator implements InitializingBean {
     private final String jwtSecret;
     private final String appCorsOrigins;
     private final String managementCorsOrigins;
+    private final String webhookSecret;
+    private final boolean webhookEnabled;
 
+    public ProdSecurityValidator(
+            Environment environment,
+            String jwtSecret,
+            String appCorsOrigins,
+            String managementCorsOrigins) {
+        this(
+                environment,
+                jwtSecret,
+                appCorsOrigins,
+                managementCorsOrigins,
+                resolveWebhookSecretFromEnv(environment),
+                environment == null || environment.getProperty("inventory.webhook.enabled", Boolean.class, true)
+        );
+    }
+
+    @Autowired
     public ProdSecurityValidator(
             Environment environment,
             @Value("${app.jwt.secret:}") String jwtSecret,
             @Value("${ALLOWED_ORIGINS:${app.cors.allowed-origins:}}") String appCorsOrigins,
-            @Value("${management.endpoints.web.cors.allowed-origins:}") String managementCorsOrigins) {
+            @Value("${management.endpoints.web.cors.allowed-origins:}") String managementCorsOrigins,
+            @Value("${inventory.webhook.secret:${WEBHOOK_HMAC_SECRET:" + DEV_WEBHOOK_SECRET + "}}") String webhookSecret,
+            @Value("${inventory.webhook.enabled:true}") boolean webhookEnabled) {
         this.environment = environment;
         this.jwtSecret = jwtSecret;
         this.appCorsOrigins = appCorsOrigins;
         this.managementCorsOrigins = managementCorsOrigins;
+        this.webhookSecret = webhookSecret;
+        this.webhookEnabled = webhookEnabled;
+    }
+
+    private static String resolveWebhookSecretFromEnv(Environment environment) {
+        if (environment == null) {
+            return DEV_WEBHOOK_SECRET;
+        }
+        String prop = environment.getProperty("inventory.webhook.secret");
+        if (prop != null) {
+            return prop;
+        }
+        String envVar = environment.getProperty("WEBHOOK_HMAC_SECRET");
+        return envVar != null ? envVar : DEV_WEBHOOK_SECRET;
     }
 
     @Override
@@ -83,6 +120,13 @@ public class ProdSecurityValidator implements InitializingBean {
                 || jwtSecret.getBytes(StandardCharsets.UTF_8).length < 32) {
             throw new IllegalStateException("Refusing to start in 'prod' profile: APP_JWT_SECRET (app.jwt.secret) "
                     + "must be non-blank and at least 32 bytes.");
+        }
+
+        if (webhookEnabled && (webhookSecret == null || webhookSecret.isBlank()
+                || DEV_WEBHOOK_SECRET.equals(webhookSecret)
+                || webhookSecret.getBytes(StandardCharsets.UTF_8).length < 32)) {
+            throw new IllegalStateException("Refusing to start in 'prod' profile: inventory.webhook.secret "
+                    + "(WEBHOOK_HMAC_SECRET) must be non-blank, must not use the dev default, and must be at least 32 bytes.");
         }
 
         if (containsWildcardOrigin(appCorsOrigins) || containsWildcardOrigin(System.getenv("ALLOWED_ORIGINS"))) {

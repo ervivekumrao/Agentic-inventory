@@ -51,7 +51,7 @@ grep -n "csrf" inventory-service/src/main/java/com/smartinventory/inventory/conf
 | T1.6 | Dialect-backed parameterised DAO for SKIP LOCKED | COMPLETED | 57619ae | Created `ReservationUnitLockDao` using `JdbcTemplate`, updated all `QueryDialect` implementations with parameterised bind-parameter SQL for skip-locked queries, updated `UnitPoolSkipLockedAllocator`. |
 | T1.7 | Flash-sale hardening of unit-pool path | COMPLETED | 259d5c4 | Hardened unit pool with READ COMMITTED isolation, per-SKU single refiller lock, grouped status count query, scheduled top-up job, shortened master row lock at claim, and `FlashSaleHardeningConcurrencyTest` benchmark. |
 | T1.8 | Connection budget, bulkhead and admission control | COMPLETED | e042429 | Created `ReservationAdmissionFilter` with global (max 20) and per-SKU (max 10) semaphores, 200ms acquisition timeout, HTTP 429 Too Many Requests responses with Retry-After headers, and unit tests. |
-| T1.9 | CounterReservationAllocator basic mode | COMPLETED | a940733 | Implemented `CounterReservationAllocator` and verified strategy fallback. |
+| T1.9 | CounterReservationAllocator basic mode | COMPLETED (RETIRED) | a940733 | Retired per ADR 0027; `CounterReservationAllocator` removed in `6f11fe0`, `AllocatorSelector` rejects unknown/null strategies, `LegacyCounterReservationGuard` refuses non-terminal `COUNTER` rows at startup, and `StockReconciliationService` keeps the `COUNTER` branch strictly read-only/legacy. |
 | T1.10 | Portable outbox claim | COMPLETED | 90b8971 | Removed native SKIP LOCKED query from `OutboxEventRepository`, created `OutboxClaimDao` with parameterised dialect queries, updated `OutboxRelayService`. |
 | T1.11 | Portable bulk upsert | COMPLETED | 8c10d5e | Added `getBulkUpsertItemSql()` to `QueryDialect` interface and implementations for PostgreSQL, MySQL, SQL Server, Oracle, and DB2 using parameterised MERGE/ON CONFLICT/ON DUPLICATE KEY statements. |
 | T1.12 | Driver packaging and licence check | COMPLETED | 0e612ce | Audited JDBC driver licenses, documented Driver Packaging & Licensing Matrix in `README.md`, verified executable bootJar builds cleanly. |
@@ -142,7 +142,7 @@ Status: Clean (0 %%{init directives, 0 version/Enterprise badges in Navbar).
 
 ---
 
-## Round 3 Task Progress Log (`ENTERPRISE_READINESS_PLAN_R3.md`)
+## Round 3 Task Progress Log (`archive/ENTERPRISE_READINESS_PLAN_R3.md`)
 
 | Task ID | Description | Status | Commits | Notes / Open Questions |
 |---|---|---|---|---|
@@ -197,3 +197,67 @@ Passing GitHub Actions `workflow_dispatch` Run: [47527751591](https://github.com
 | `Supply Chain Scan & CycloneDX SBOM (T4.6)` | PASSED | `19b2d99`, `315df49` |
 | `CodeQL SAST (java-kotlin, javascript-typescript, python)` | PASSED | `19b2d99`, `315df49` |
 | `Helm Lint & Rendered Manifest Assertions` | PASSED | `19b2d99`, `315df49` |
+
+---
+
+## Round 4 Task Progress Log (`ENTERPRISE_READINESS_PLAN_R4.md`)
+
+| Task ID | Description | Status | Commits / Pending | Notes / Verification |
+|---|---|---|---|---|
+| R4-1 | Webhook secret fail-fast in `prod` + Helm + docs | IN PROGRESS | Working tree (uncommitted) | `ProdSecurityValidatorTest` + `WebhookControllerTest` passed locally (`10 passed`); Helm template assertions updated in `.github/workflows/ci.yml` (`helm template` CI check pending push). |
+| R4-2 | Actor-scoped, pre-reserved idempotency keys (`V13`) | IN PROGRESS | Working tree (uncommitted) | `V13__idempotency_actor_scope.sql` added in all 5 vendor folders; `IdempotencyAndActorSecurityTest` (`5 passed`) & `SchemaParityIT` (H2 `17 passed`) passed locally; multi-DB Docker matrix run pending WSL/CI. |
+| R4-3 | Split `/api/v1/system/about` and `/api/v1/admin/system/runtime` | IN PROGRESS | Working tree (uncommitted) | `SystemAboutControllerTest` & `ApiVersioningAndProblemDetailTest` passed (`8 passed`); `ProjectInfoModal.test.tsx`, `Navbar.test.tsx`, `endpoints.test.ts` passed in Vitest; Playwright E2E pending CI. |
+| R4-4 | Bump CI/release actions & run `workflow_dispatch` | IN PROGRESS | Working tree (uncommitted) | Audited workflow run [47563359691](https://github.com/ervivekumrao/Agentic-inventory/actions/runs/47563359691). Identified root causes for 2 job failures: (1) `k6` installation failed due to invalid version `K6_VERSION="v2.4.0"` (fixed with official `grafana/setup-k6-action@v1` pinned to `v0.54.0`); (2) `sqlserver` container startup in GitHub Actions required `.withEnv("MSSQL_PID", "Express")` for Testcontainers (fixed in `AbstractDatabaseIT.java`). Bumped `actions/checkout@v4` and `actions/setup-java@v4`. Pending push & workflow re-run. |
+| R4-5 | Remove `"Enterprise"` from login screens & title | COMPLETED (pending commit) | Working tree (uncommitted) | Updated `LoginScreen.tsx`, `LoginModal.tsx`, `index.html`, tests; Vitest (`testWebUi`) passed; `grep (?i)enterprise` clean in `web-ui/src` & `index.html`. |
+| R4-6 | Retire `COUNTER` safely (`AllocatorSelector` + startup guard + read-only reconciliation) | COMPLETED (pending commit) | Working tree (uncommitted) | `AllocatorSelector` throws `IllegalStateException("Unknown allocation strategy: ...")` for null/unknown; `LegacyCounterReservationGuard` refuses non-terminal `COUNTER` rows; `StockReconciliationService` retains `COUNTER` strictly **read-only** (labeled legacy); `AllocatorSelectorTest`, `LegacyCounterReservationGuardTest`, `StockReconciliationServiceTest` passed. |
+| R4-7 | Engine-condition checks in `DbCapabilityProbe` + Db2 conditional claim | COMPLETED (pending commit) | Working tree (uncommitted) | Added MySQL/MariaDB non-InnoDB check, MySQL `@@binlog_format` check, MSSQL/Db2 isolation check (`DbCapabilityProbeTest`), and Db2 `WHERE id = ? AND status = 'AVAILABLE'` claim check (`ReservationUnitLockDao` + `UnitPoolSkipLockedAllocatorTest`). |
+| R4-8 | Create `docs/DATABASE_SUPPORT.md` + `SupportedDatabase` enum + parity test | COMPLETED (pending commit) | Working tree (uncommitted) | `SupportedDatabase.java` wired to `DbCapabilityProbe`; `SupportedDatabaseDocParityTest` verified against `docs/DATABASE_SUPPORT.md`; kept existing minimums labeled `(untested floor)` per default; shrank `README.md` table. |
+| R4-9 | Exact MariaDB JDBC URL & driver packaging | COMPLETED (pending commit) | Working tree (uncommitted) | Inspected `AbstractDatabaseIT` (`MariaDBContainer`, `jdbc:mariadb://...`, `mariadb-java-client` in `integration-tests` only); documented BYO `mariadb-java-client` vs bundled `mysql-connector-j` in `docs/DATABASE_SUPPORT.md` and `docs/ADDING_JDBC_DRIVER.md`. |
+| R4-10 | Rename ADR 0027 (`0027-strict-skip-locked-no-fallback.md`) & fix links | IN PROGRESS | Working tree (uncommitted) | Created `0027-strict-skip-locked-no-fallback.md` and updated all links (`0027-non-skip-locked` grep returns 0 doc/code references); run `git rm docs/adr/0027-non-skip-locked-fast-path-decision.md` before committing. |
+| R4-11 | Evidence pass over unreviewed claims | COMPLETED (pending commit) | Working tree (uncommitted) | Appended audit evidence table below with `UNVERIFIED` markers and follow-up test cards `R4-11a`–`R4-11c`. |
+| R4-12 | Archive superseded Round 3 plans to `docs/plan/archive/` | IN PROGRESS | Working tree (uncommitted) | Archived `ENTERPRISE_READINESS_PLAN_R3.md` & `GEMINI_3_6_FLASH_PENDING_WORK_GUIDE.md` with "Superseded by R4" notes and updated links; run `git rm` on old paths before committing. |
+
+---
+
+## Round 4 Local Verification Outputs (2026-12-06)
+
+```text
+Task: :inventory-service:jacocoTestCoverageVerification -PskipWebUi
+Results: :inventory-service:test -> 353 passed, 0 skipped, 0 failed; JaCoCo >= 70% line coverage gate PASSED.
+
+Task: :integration-tests:test -PskipWebUi (H2 mode)
+Results: 17 passed, 0 skipped, 0 failed.
+
+Task: :catalog-service:check
+Results: :catalog-service:test -> 74 passed, 0 skipped, 0 failed; :verifyProtoParity & JaCoCo >= 70% gate PASSED.
+
+Task: :inventory-service:testWebUi
+Results: npx tsc --noEmit && npx vitest run --coverage PASSED.
+
+Task: :inventory-service:buildWebUi
+Results: npm ci && npm run build PASSED.
+```
+
+R4-7 Db2 conditional claim read-back check (`grep` in `ReservationUnitLockDao.java` & `UnitPoolSkipLockedAllocator.java`):
+
+```text
+ReservationUnitLockDao.java:46: + "WHERE id = ? AND status = 'AVAILABLE'";
+ReservationUnitLockDao.java:84: * every locked/modified row). Verifies WHERE id = ? AND status = 'AVAILABLE' updated 1 row.
+UnitPoolSkipLockedAllocator.java:197: if (!lockDao.claimUnitIfAvailable(candidate.getId(), reservationId, claimTimestamp, expiresAt)) {
+```
+
+---
+
+## R4-11 Evidence Pass Over Unreviewed Claims
+
+| Claimed Card / Area | Proving File or Automated Test | CI Job Running It | Audit Status |
+|---|---|---|---|
+| Resilience & circuit breakers (`T5.1`) | `inventory-service/src/main/java/com/smartinventory/inventory/config/DownstreamResilienceConfig.java`, `DownstreamResilienceTest.java`, `ChaosResilienceTest.java` | `build-and-test` (`./gradlew check assemble -PskipWebUi --stacktrace`) | VERIFIED |
+| Kafka consumer deduplication & DLQ replay (`T5.3`, `T5.4`) | `OutboxAdminController.java`, `InventoryEventConsumer.java`, `OutboxDlqAndConsumerIdempotencyTest.java`, `OutboxAdminControllerTest.java`, `OutboxClaimTest.java`, `OutboxRelayServiceTest.java` | `build-and-test` (`./gradlew check assemble -PskipWebUi --stacktrace`) | VERIFIED |
+| `/api/v1` mapping, OpenAPI parity & deprecation filter (`T6.1`) | `ApiDeprecationFilter.java`, `ApiVersioningAndProblemDetailTest.java`, `inventory-service/src/test/resources/openapi-v1-contract.txt` | `build-and-test` (`./gradlew check assemble -PskipWebUi --stacktrace`) | VERIFIED |
+| Inbound HMAC webhooks (`T6.3`, `R4-1`) | `WebhookController.java`, `WebhookControllerTest.java`, `ProdSecurityValidatorTest.java` | `build-and-test` (`./gradlew check assemble -PskipWebUi --stacktrace`) | VERIFIED |
+| Coverage gates (`T7.1`, 70% floor) | `inventory-service/build.gradle.kts` (`jacocoTestCoverageVerification`), `catalog-service/build.gradle.kts`, `forecasting-service/pyproject.toml`, `web-ui/vite.config.ts` | `build-and-test` (`./gradlew check`, `pytest --cov-fail-under=70`, `npx vitest run --coverage`) | VERIFIED |
+| OpenTelemetry (`infra/otel` collector & Tempo, `T5.2`) | App header propagation tested in `DownstreamResilienceTest.java` & `forecasting-service/app/test_main.py::test_traceparent_and_correlation_id_propagation`; `infra/otel/otel-collector-config.yaml` & `infra/otel/tempo.yaml` exist, **but no CI job validates the collector/Tempo configs** | None for `infra/otel/*` | UNVERIFIED (Test Card `R4-11a`: add `docker compose --profile otel config -q` + OTel collector `--validate` check in CI `build-and-test`) |
+| Operational runbooks (`T5.5`, `docs/runbooks/*`) | 6 Markdown runbooks exist (`backup-and-restore.md`, `cold-start-snapshots.md`, `flyway-vendor-migration.md`, `hikari-pool-sizing.md`, `jwt-secret-rotation.md`, `outbox-relay-scaling.md`), **but no automated check verifies commands/links** | None | UNVERIFIED (Test Card `R4-11b`: add link/command validation check for `docs/runbooks/*` in CI) |
+| Signed release workflow (`T7.3`, `.github/workflows/release.yml`) | `.github/workflows/release.yml` (`sigstore/cosign-installer@v3`, `cosign sign`, `cosign sign-blob`, Trivy CycloneDX SBOM), triggered only on `v*` tags; **no tag release run executed yet** | `Release Pipeline` (`push` tag `v*`, not yet executed) | UNVERIFIED (Test Card `R4-11c`: run a pre-release `v*` tag build and record the passing `Release Pipeline` run URL) |
+

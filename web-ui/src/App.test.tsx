@@ -72,12 +72,16 @@ function mockApiResponses() {
           commit: 'abc1234',
           buildTime: '2026-12-05T00:00:00Z',
           license: 'Apache-2.0',
+        },
+      });
+    }
+    if (url.includes('/api/v1/admin/system/runtime')) {
+      return Promise.resolve({
+        data: {
           javaVersion: '21.0.5',
-          jvmName: 'OpenJDK 64-Bit Server VM',
-          jvmVendor: 'Eclipse Adoptium',
-          springBootVersion: '3.4.3',
+          javaVendor: 'Eclipse Adoptium',
+          springBootVersion: '3.4.7',
           osName: 'Linux',
-          osVersion: '6.8',
           osArch: 'amd64',
           availableProcessors: 8,
           maxMemoryMb: 1024,
@@ -86,9 +90,9 @@ function mockApiResponses() {
           databaseProduct: 'PostgreSQL',
           databaseVersion: '17.2',
           databaseDialect: 'POSTGRESQL',
-          databaseTier: 'TIER_1',
-          skipLockedSyntax: 'FOR UPDATE SKIP LOCKED',
-          reservationStrategy: 'SKIP_LOCKED',
+          databaseTier: 'CERTIFIED',
+          skipLockedSyntax: 'FOR_UPDATE_SKIP_LOCKED',
+          reservationStrategy: 'UNIT_POOL_SKIP_LOCKED',
         },
       });
     }
@@ -115,7 +119,8 @@ describe('App', () => {
     expect(screen.getByText('Restoring session...')).toBeInTheDocument();
 
     await waitFor(() => {
-      expect(screen.getByText('Smart Inventory Enterprise')).toBeInTheDocument();
+      expect(screen.getByText('Smart Inventory')).toBeInTheDocument();
+      expect(screen.queryByText(/Enterprise/i)).not.toBeInTheDocument();
     });
   });
 

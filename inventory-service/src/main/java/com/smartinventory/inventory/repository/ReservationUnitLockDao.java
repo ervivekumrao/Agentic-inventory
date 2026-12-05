@@ -31,6 +31,8 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Timestamp;
+import java.time.Instant;
 import java.util.Collections;
 import java.util.List;
 
@@ -38,6 +40,10 @@ import java.util.List;
 public class ReservationUnitLockDao {
 
     public static final String PROBE_SKU = "__capability_probe__";
+    static final String CONDITIONAL_CLAIM_SQL =
+            "UPDATE inventory_reservation_units "
+                    + "SET status = 'RESERVED', reservation_id = ?, reserved_at = ?, expires_at = ?, version = version + 1 "
+                    + "WHERE id = ? AND status = 'AVAILABLE'";
 
     private static final Logger log = LoggerFactory.getLogger(ReservationUnitLockDao.class);
 
@@ -71,6 +77,24 @@ public class ReservationUnitLockDao {
         QueryDialect dialect = dialectFactory.getDialect(dbType);
         String sql = dialect.getReservationLockQuery(sku, limit);
         return jdbcTemplate.query(sql, ROW_MAPPER, resolveLockArgs(sku, limit, dbType));
+    }
+
+    /**
+     * R4-7: Conditional claim confirmation for Db2 (IBM notes SKIP LOCKED DATA may not exclude
+     * every locked/modified row). Verifies WHERE id = ? AND status = 'AVAILABLE' updated 1 row.
+     */
+    public boolean claimUnitIfAvailable(Long unitId, String reservationId, Instant reservedAt, Instant expiresAt) {
+        if (jdbcTemplate == null || unitId == null) {
+            return false;
+        }
+        int updated = jdbcTemplate.update(
+                CONDITIONAL_CLAIM_SQL,
+                reservationId,
+                Timestamp.from(reservedAt),
+                Timestamp.from(expiresAt),
+                unitId
+        );
+        return updated == 1;
     }
 
     /**

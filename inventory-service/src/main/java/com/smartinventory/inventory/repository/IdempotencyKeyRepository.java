@@ -16,6 +16,7 @@
 
 package com.smartinventory.inventory.repository;
 
+import com.smartinventory.inventory.model.IdempotencyKeyId;
 import com.smartinventory.inventory.model.IdempotencyKeyRecord;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
@@ -26,9 +27,13 @@ import org.springframework.stereotype.Repository;
 import java.time.Instant;
 
 @Repository
-public interface IdempotencyKeyRepository extends JpaRepository<IdempotencyKeyRecord, String> {
+public interface IdempotencyKeyRepository extends JpaRepository<IdempotencyKeyRecord, IdempotencyKeyId> {
 
     @Modifying
     @Query("DELETE FROM IdempotencyKeyRecord r WHERE r.expiresAt <= :now")
     int deleteExpired(@Param("now") Instant now);
+
+    @Modifying
+    @Query("DELETE FROM IdempotencyKeyRecord r WHERE r.actor = :actor AND r.idempotencyKey = :key AND r.status = 'IN_PROGRESS'")
+    int deleteInProgress(@Param("actor") String actor, @Param("key") String key);
 }

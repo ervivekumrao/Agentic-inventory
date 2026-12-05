@@ -68,13 +68,9 @@ public class AllocatorSelector {
     }
 
     public ReservationAllocator getAllocator(String strategyName) {
-        if (strategyName != null && allocators.containsKey(strategyName)) {
-            return allocators.get(strategyName);
+        if (strategyName == null || !allocators.containsKey(strategyName)) {
+            throw new IllegalStateException("Unknown allocation strategy: " + strategyName);
         }
-        ReservationAllocator defaultAlloc = allocators.get(UnitPoolSkipLockedAllocator.STRATEGY_NAME);
-        if (defaultAlloc != null) {
-            return defaultAlloc;
-        }
-        throw new IllegalStateException("No ReservationAllocator registered for strategy: " + strategyName);
+        return allocators.get(strategyName);
     }
 }

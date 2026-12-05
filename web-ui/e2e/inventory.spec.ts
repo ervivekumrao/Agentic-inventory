@@ -40,6 +40,29 @@ test.describe('Inventory Management E2E Flow', () => {
     const importButton = page.getByRole('button', { name: /import csv/i }).first();
     await expect(importButton).toBeDisabled();
     await expect(importButton).toHaveAttribute('title', /Requires Manager or Admin/i);
+
+    // R4-3: Viewer opens About dialog and sees version/build only (no Runtime section)
+    await page.getByRole('button', { name: /Project Information/i }).click();
+    await expect(page.getByText(/About Smart Inventory/i)).toBeVisible();
+    await expect(page.getByText(/Application & Build/i)).toBeVisible();
+    await expect(page.getByText(/Runtime & JVM/i)).toHaveCount(0);
+    await page.getByRole('button', { name: /^Close$/i }).click();
+  });
+
+  test('admin opens About dialog and sees Runtime and Database sections', async ({ page }) => {
+    await page.goto('/');
+
+    await page.getByLabel(/username/i).fill('admin');
+    await page.getByLabel(/password/i).fill('admin123');
+    await page.getByRole('button', { name: /sign in/i }).click();
+
+    await expect(page.getByText(/Operations Telemetry/i)).toBeVisible();
+
+    await page.getByRole('button', { name: /Project Information/i }).click();
+    await expect(page.getByText(/About Smart Inventory/i)).toBeVisible();
+    await expect(page.getByText(/Runtime & JVM/i)).toBeVisible();
+    await expect(page.getByText(/Database & Reservation Engine/i)).toBeVisible();
+    await page.getByRole('button', { name: /^Close$/i }).click();
   });
 
   test('operator can login via HttpOnly cookie, survive reload, add item, adjust stock, and view history', async ({ page }) => {

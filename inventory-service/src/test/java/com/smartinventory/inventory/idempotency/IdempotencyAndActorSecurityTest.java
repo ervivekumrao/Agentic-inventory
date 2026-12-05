@@ -18,21 +18,36 @@ package com.smartinventory.inventory.idempotency;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.smartinventory.inventory.model.IdempotencyKeyId;
+import com.smartinventory.inventory.model.IdempotencyKeyRecord;
+import com.smartinventory.inventory.model.InventoryItem;
 import com.smartinventory.inventory.model.StockTransaction;
 import com.smartinventory.inventory.repository.IdempotencyKeyRepository;
 import com.smartinventory.inventory.repository.InventoryRepository;
 import com.smartinventory.inventory.repository.PurchaseOrderRepository;
 import com.smartinventory.inventory.repository.StockTransactionRepository;
+import jakarta.servlet.FilterChain;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -65,7 +80,11 @@ class IdempotencyAndActorSecurityTest {
     @Autowired
     private IdempotencyKeyRepository idempotencyKeyRepository;
 
+    @Autowired
+    private IdempotencyService idempotencyService;
+
     private String managerBearerToken;
+    private String operatorBearerToken;
 
     @BeforeEach
     void setUp() throws Exception {
@@ -74,13 +93,18 @@ class IdempotencyAndActorSecurityTest {
         purchaseOrderRepository.deleteAll();
         inventoryRepository.deleteAll();
 
+        managerBearerToken = login("manager", "manager123");
+        operatorBearerToken = login("operator", "operator123");
+    }
+
+    private String login(String username, String password) throws Exception {
         MvcResult loginRes = mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"username\":\"manager\",\"password\":\"manager123\"}"))
+                        .content("{\"username\":\"" + username + "\",\"password\":\"" + password + "\"}"))
                 .andExpect(status().isOk())
                 .andReturn();
         JsonNode loginJson = objectMapper.readTree(loginRes.getResponse().getContentAsString());
-        managerBearerToken = loginJson.get("accessToken").asText();
+        return loginJson.get("accessToken").asText();
     }
 
     @Test
@@ -159,6 +183,142 @@ class IdempotencyAndActorSecurityTest {
         assertThat(txs.get(1).getQuantityChange()).isEqualTo(5);
         assertThat(txs.get(1).getCreatedBy()).isEqualTo("manager");
         assertThat(txs.get(1).getSource()).isEqualTo("API");
+    }
+
+    @Test
+    void differentUsersUsingSameIdempotencyKey_areIsolatedAndDoNotLeakResponses() throws Exception {
+        String managerBody = """
+                {"sku":"SCOPE-SKU-A","quantity":10,"reorderThreshold":2,"warehouseLocation":"WH-A"}
+                """;
+        String operatorBody = """
+                {"sku":"SCOPE-SKU-B","quantity":30,"reorderThreshold":4,"warehouseLocation":"WH-B"}
+                """;
+
+        mockMvc.perform(post("/api/v1/inventory")
+                        .header("Authorization", "Bearer " + managerBearerToken)
+                        .header("Idempotency-Key", "order-1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(managerBody))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.sku").value("SCOPE-SKU-A"));
+
+        // Operator using the exact same key 'order-1' must execute independently, not get manager's response or 422
+        mockMvc.perform(post("/api/v1/inventory")
+                        .header("Authorization", "Bearer " + operatorBearerToken)
+                        .header("Idempotency-Key", "order-1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(operatorBody))
+                .andExpect(status().isCreated())
+                .andExpect(header().doesNotExist("Idempotency-Replayed"))
+                .andExpect(jsonPath("$.sku").value("SCOPE-SKU-B"));
+
+        assertThat(idempotencyKeyRepository.findById(new IdempotencyKeyId("manager", "order-1"))).isPresent();
+        assertThat(idempotencyKeyRepository.findById(new IdempotencyKeyId("operator", "order-1"))).isPresent();
+    }
+
+    @Test
+    void twentySimultaneousIdenticalRequests_changeStockExactlyOnce() throws Exception {
+        inventoryRepository.save(new InventoryItem("CONCURRENT-SKU-1", 100, 10, "WH-CONC"));
+
+        String adjustBody = """
+                {"quantityChange":5,"transactionType":"ADJUSTMENT","referenceId":"BURST-1"}
+                """;
+
+        int threads = 20;
+        CountDownLatch ready = new CountDownLatch(threads);
+        CountDownLatch start = new CountDownLatch(1);
+        ExecutorService pool = Executors.newFixedThreadPool(threads);
+        List<Future<Integer>> futures = new ArrayList<>();
+
+        for (int i = 0; i < threads; i++) {
+            Callable<Integer> task = () -> {
+                ready.countDown();
+                start.await();
+                MvcResult res = mockMvc.perform(post("/api/v1/inventory/CONCURRENT-SKU-1/adjust")
+                                .header("Authorization", "Bearer " + managerBearerToken)
+                                .header("Idempotency-Key", "concurrent-burst-key")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(adjustBody))
+                        .andReturn();
+                int st = res.getResponse().getStatus();
+                if (st == 409) {
+                    assertThat(res.getResponse().getHeader("Retry-After")).isEqualTo("1");
+                }
+                return st;
+            };
+            futures.add(pool.submit(task));
+        }
+
+        ready.await();
+        start.countDown();
+
+        List<Integer> statuses = new ArrayList<>();
+        for (Future<Integer> f : futures) {
+            statuses.add(f.get());
+        }
+        pool.shutdown();
+
+        assertThat(statuses).allSatisfy(s -> assertThat(s).isIn(200, 409));
+        assertThat(statuses).contains(200);
+
+        InventoryItem updated = inventoryRepository.findBySku("CONCURRENT-SKU-1").orElseThrow();
+        assertThat(updated.getQuantity()).isEqualTo(105);
+        assertThat(transactionRepository.findBySku("CONCURRENT-SKU-1")).hasSize(1);
+    }
+
+    @Test
+    void failed5xxRequest_releasesInProgressKeySoClientCanRetry_andOversizedBodyIsCapped() throws Exception {
+        IdempotencyFilter filter = new IdempotencyFilter(idempotencyService);
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken("manager", "n/a", List.of()));
+        try {
+            // 1. Failing 500 request must delete IN_PROGRESS row
+            MockHttpServletRequest req500 = new MockHttpServletRequest("POST", "/api/v1/inventory/SKU-500/adjust");
+            req500.addHeader("Idempotency-Key", "retry-after-500");
+            req500.setContent("{\"quantityChange\":1}".getBytes(StandardCharsets.UTF_8));
+            MockHttpServletResponse res500 = new MockHttpServletResponse();
+
+            FilterChain failingChain = (req, res) -> ((jakarta.servlet.http.HttpServletResponse) res).setStatus(500);
+            filter.doFilter(req500, res500, failingChain);
+
+            assertThat(res500.getStatus()).isEqualTo(500);
+            assertThat(idempotencyKeyRepository.findById(new IdempotencyKeyId("manager", "retry-after-500"))).isEmpty();
+
+            // 2. Retry succeeds with oversized > 8192 body -> capped at <= 8192 and replays cleanly
+            String hugeBody = "{\"data\":\"" + "x".repeat(9000) + "\"}";
+            MockHttpServletRequest reqOk = new MockHttpServletRequest("POST", "/api/v1/inventory/SKU-500/adjust");
+            reqOk.addHeader("Idempotency-Key", "retry-after-500");
+            reqOk.setContent("{\"quantityChange\":1}".getBytes(StandardCharsets.UTF_8));
+            MockHttpServletResponse resOk = new MockHttpServletResponse();
+
+            FilterChain okChain = (req, res) -> {
+                jakarta.servlet.http.HttpServletResponse httpRes = (jakarta.servlet.http.HttpServletResponse) res;
+                httpRes.setStatus(200);
+                httpRes.setContentType(MediaType.APPLICATION_JSON_VALUE);
+                httpRes.getWriter().write(hugeBody);
+            };
+            filter.doFilter(reqOk, resOk, okChain);
+            assertThat(resOk.getStatus()).isEqualTo(200);
+
+            IdempotencyKeyRecord saved = idempotencyKeyRepository
+                    .findById(new IdempotencyKeyId("manager", "retry-after-500"))
+                    .orElseThrow();
+            assertThat(saved.getStatus()).isEqualTo(IdempotencyKeyRecord.STATUS_COMPLETED);
+            assertThat(saved.getResponseBody().length()).isLessThanOrEqualTo(IdempotencyService.MAX_STORED_BODY_LENGTH);
+            assertThat(saved.getResponseBody()).contains("idempotentReplay");
+
+            MockHttpServletRequest reqReplay = new MockHttpServletRequest("POST", "/api/v1/inventory/SKU-500/adjust");
+            reqReplay.addHeader("Idempotency-Key", "retry-after-500");
+            reqReplay.setContent("{\"quantityChange\":1}".getBytes(StandardCharsets.UTF_8));
+            MockHttpServletResponse resReplay = new MockHttpServletResponse();
+            filter.doFilter(reqReplay, resReplay, okChain);
+
+            assertThat(resReplay.getStatus()).isEqualTo(200);
+            assertThat(resReplay.getHeader("Idempotency-Replayed")).isEqualTo("true");
+            assertThat(resReplay.getContentAsString()).contains("idempotentReplay");
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
     }
 
     @Test

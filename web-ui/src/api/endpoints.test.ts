@@ -37,7 +37,7 @@ import {
   receivePurchaseOrder,
 } from './purchaseOrders';
 import { getSuppliers, createSupplier } from './suppliers';
-import { getSystemAbout } from './system';
+import { getSystemAbout, getAdminSystemRuntime } from './system';
 import {
   getUsers,
   createUser,
@@ -185,6 +185,9 @@ describe('API Endpoint Wrappers', () => {
 
     await getSystemAbout();
     expect(apiClient.get).toHaveBeenCalledWith('/api/v1/system/about');
+
+    await getAdminSystemRuntime();
+    expect(apiClient.get).toHaveBeenCalledWith('/api/v1/admin/system/runtime');
   });
 
   it('calls user management and profile API endpoints', async () => {

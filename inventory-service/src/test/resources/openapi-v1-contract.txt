@@ -5,6 +5,7 @@ GET /api/v1/admin/outbox/dead-letters
 GET /api/v1/admin/reconciliation
 GET /api/v1/admin/roles
 GET /api/v1/admin/system/capabilities
+GET /api/v1/admin/system/runtime
 GET /api/v1/admin/users
 GET /api/v1/ai/copilot/dead-stock-advisor
 GET /api/v1/ai/feedback

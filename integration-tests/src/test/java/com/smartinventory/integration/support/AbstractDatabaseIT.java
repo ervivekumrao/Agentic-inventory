@@ -99,6 +99,7 @@ public abstract class AbstractDatabaseIT {
                 log.info("Starting Testcontainers SQL Server 2022 container...");
                 yield new MSSQLServerContainer<>("mcr.microsoft.com/mssql/server:2022-latest")
                         .acceptLicense()
+                        .withEnv("MSSQL_PID", "Express")
                         .withPassword("Password123!");
             }
             case "oracle" -> {

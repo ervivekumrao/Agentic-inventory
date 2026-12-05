@@ -73,6 +73,9 @@ inventory:
   flash-sale:
     gate:
       enabled: ${FLASH_SALE_GATE_ENABLED:false}
+  webhook:
+    enabled: ${INVENTORY_WEBHOOK_ENABLED:true}
+    secret: ${WEBHOOK_HMAC_SECRET:dev-webhook-hmac-secret-change-in-prod}
 
 management:
   tracing:

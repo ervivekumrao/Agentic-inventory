@@ -27,6 +27,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class ProdSecurityValidatorTest {
 
     private static final String VALID_JWT = "ProdSecretKeyThatIsAtLeastThirtyTwoBytesLong!";
+    private static final String VALID_WEBHOOK = "ProdWebhookHmacSecretThatIsAtLeast32Bytes!";
 
     private MockEnvironment validProdEnv() {
         MockEnvironment env = new MockEnvironment();
@@ -35,6 +36,7 @@ class ProdSecurityValidatorTest {
         env.setProperty("app.security.default-manager-password", "StrongMgr#99");
         env.setProperty("app.security.default-operator-password", "StrongOps#99");
         env.setProperty("app.security.default-viewer-password", "StrongView#99");
+        env.setProperty("inventory.webhook.secret", VALID_WEBHOOK);
         return env;
     }
 
@@ -44,18 +46,21 @@ class ProdSecurityValidatorTest {
         MockEnvironment env = new MockEnvironment();
         env.setActiveProfiles("dev");
 
-        ProdSecurityValidator validator = new ProdSecurityValidator(env, "", "*", "*");
+        ProdSecurityValidator validator = new ProdSecurityValidator(
+                env, "", "*", "*", ProdSecurityValidator.DEV_WEBHOOK_SECRET, true);
         assertDoesNotThrow(validator::validate);
     }
 
     @Test
-    @DisplayName("Prod profile succeeds when passwords, JWT secret, and CORS are hardened")
+    @DisplayName("Prod profile succeeds when passwords, JWT secret, webhook secret, and CORS are hardened")
     void prodProfile_succeedsWithHardenedConfig() {
         ProdSecurityValidator validator = new ProdSecurityValidator(
                 validProdEnv(),
                 VALID_JWT,
                 "https://inventory.example.com",
-                "https://inventory.example.com"
+                "https://inventory.example.com",
+                VALID_WEBHOOK,
+                true
         );
         assertDoesNotThrow(validator::validate);
     }
@@ -83,6 +88,37 @@ class ProdSecurityValidatorTest {
         ProdSecurityValidator shortSecret = new ProdSecurityValidator(
                 validProdEnv(), "too-short", "https://inventory.example.com", "https://inventory.example.com");
         assertThrows(IllegalStateException.class, shortSecret::validate);
+    }
+
+    @Test
+    @DisplayName("Prod profile refuses default, blank, or short webhook HMAC secret when webhooks enabled")
+    void prodProfile_refusesDefaultBlankOrShortWebhookSecret() {
+        ProdSecurityValidator defaultWebhook = new ProdSecurityValidator(
+                validProdEnv(), VALID_JWT, "https://inventory.example.com", "https://inventory.example.com",
+                ProdSecurityValidator.DEV_WEBHOOK_SECRET, true);
+        IllegalStateException defaultEx = assertThrows(IllegalStateException.class, defaultWebhook::validate);
+        assertTrue(defaultEx.getMessage().contains("inventory.webhook.secret"));
+
+        ProdSecurityValidator blankWebhook = new ProdSecurityValidator(
+                validProdEnv(), VALID_JWT, "https://inventory.example.com", "https://inventory.example.com",
+                "   ", true);
+        IllegalStateException blankEx = assertThrows(IllegalStateException.class, blankWebhook::validate);
+        assertTrue(blankEx.getMessage().contains("inventory.webhook.secret"));
+
+        ProdSecurityValidator shortWebhook = new ProdSecurityValidator(
+                validProdEnv(), VALID_JWT, "https://inventory.example.com", "https://inventory.example.com",
+                "too-short-secret", true);
+        IllegalStateException shortEx = assertThrows(IllegalStateException.class, shortWebhook::validate);
+        assertTrue(shortEx.getMessage().contains("inventory.webhook.secret"));
+    }
+
+    @Test
+    @DisplayName("Prod profile skips webhook secret check when webhooks are disabled")
+    void prodProfile_skipsWebhookSecretCheckWhenDisabled() {
+        ProdSecurityValidator disabledWebhook = new ProdSecurityValidator(
+                validProdEnv(), VALID_JWT, "https://inventory.example.com", "https://inventory.example.com",
+                ProdSecurityValidator.DEV_WEBHOOK_SECRET, false);
+        assertDoesNotThrow(disabledWebhook::validate);
     }
 
     @Test

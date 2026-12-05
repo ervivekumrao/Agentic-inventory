@@ -238,4 +238,152 @@ class DbCapabilityProbeTest {
         IllegalStateException ex = assertThrows(IllegalStateException.class, initializer::run);
         assertTrue(ex.getMessage().contains("Refusing to start in 'prod' profile on test-only database"));
     }
+
+    @Test
+    @DisplayName("MySQL and MariaDB fail capability gate when a non-InnoDB table exists")
+    void testMysqlAndMariaDbRejectNonInnoDbTables() throws Exception {
+        for (String product : new String[]{"MySQL", "MariaDB"}) {
+            DataSource ds = mock(DataSource.class);
+            Connection conn = mock(Connection.class);
+            DatabaseMetaData meta = mock(DatabaseMetaData.class);
+            PreparedStatement probePs = mock(PreparedStatement.class);
+            ResultSet probeRs = mock(ResultSet.class);
+            PreparedStatement enginePs = mock(PreparedStatement.class);
+            ResultSet engineRs = mock(ResultSet.class);
+
+            when(ds.getConnection()).thenReturn(conn);
+            when(conn.getMetaData()).thenReturn(meta);
+            when(meta.getDatabaseProductName()).thenReturn(product);
+            when(meta.getDatabaseMajorVersion()).thenReturn(11);
+            when(meta.getDatabaseMinorVersion()).thenReturn(2);
+            when(conn.getAutoCommit()).thenReturn(true);
+
+            when(conn.prepareStatement(contains("inventory_reservation_units"))).thenReturn(probePs);
+            when(probePs.executeQuery()).thenReturn(probeRs);
+            when(probeRs.next()).thenReturn(false);
+
+            when(conn.prepareStatement(contains("information_schema.tables"))).thenReturn(enginePs);
+            when(enginePs.executeQuery()).thenReturn(engineRs);
+            when(engineRs.next()).thenReturn(true, false);
+            when(engineRs.getString(1)).thenReturn("inventory_reservation_units");
+            when(engineRs.getString(2)).thenReturn("MyISAM");
+
+            ReservationProperties props = new ReservationProperties();
+            DbCapabilityProbe probe = new DbCapabilityProbe(ds, new ReservationUnitLockDao(null, new QueryDialectFactory()), props);
+
+            DbCapabilities caps = probe.probeCapabilities();
+            assertFalse(caps.supportsSkipLocked());
+            assertEquals("failed", caps.probeResult());
+            IllegalStateException ex = assertThrows(IllegalStateException.class, () -> props.resolveEffectiveStrategy(caps));
+            assertTrue(ex.getMessage().contains("InnoDB engine check"));
+            assertTrue(ex.getMessage().contains("inventory_reservation_units"));
+            assertTrue(ex.getMessage().contains("docs/DATABASE_SUPPORT.md"));
+        }
+    }
+
+    @Test
+    @DisplayName("MySQL fails capability gate when @@binlog_format is STATEMENT and passes with ROW")
+    void testMysqlBinlogFormatCheck() throws Exception {
+        for (String format : new String[]{"STATEMENT", "ROW"}) {
+            DataSource ds = mock(DataSource.class);
+            Connection conn = mock(Connection.class);
+            DatabaseMetaData meta = mock(DatabaseMetaData.class);
+            PreparedStatement probePs = mock(PreparedStatement.class);
+            ResultSet probeRs = mock(ResultSet.class);
+            PreparedStatement enginePs = mock(PreparedStatement.class);
+            ResultSet engineRs = mock(ResultSet.class);
+            PreparedStatement binlogPs = mock(PreparedStatement.class);
+            ResultSet binlogRs = mock(ResultSet.class);
+
+            when(ds.getConnection()).thenReturn(conn);
+            when(conn.getMetaData()).thenReturn(meta);
+            when(meta.getDatabaseProductName()).thenReturn("MySQL");
+            when(meta.getDatabaseMajorVersion()).thenReturn(8);
+            when(meta.getDatabaseMinorVersion()).thenReturn(4);
+            when(conn.getAutoCommit()).thenReturn(true);
+
+            when(conn.prepareStatement(contains("inventory_reservation_units"))).thenReturn(probePs);
+            when(probePs.executeQuery()).thenReturn(probeRs);
+            when(probeRs.next()).thenReturn(false);
+
+            when(conn.prepareStatement(contains("information_schema.tables"))).thenReturn(enginePs);
+            when(enginePs.executeQuery()).thenReturn(engineRs);
+            when(engineRs.next()).thenReturn(false);
+
+            when(conn.prepareStatement(contains("@@binlog_format"))).thenReturn(binlogPs);
+            when(binlogPs.executeQuery()).thenReturn(binlogRs);
+            when(binlogRs.next()).thenReturn(true);
+            when(binlogRs.getString(1)).thenReturn(format);
+
+            ReservationProperties props = new ReservationProperties();
+            DbCapabilityProbe probe = new DbCapabilityProbe(ds, new ReservationUnitLockDao(null, new QueryDialectFactory()), props);
+            DbCapabilities caps = probe.probeCapabilities();
+
+            if ("STATEMENT".equals(format)) {
+                assertFalse(caps.supportsSkipLocked());
+                assertEquals("failed", caps.probeResult());
+                IllegalStateException ex = assertThrows(IllegalStateException.class, () -> props.resolveEffectiveStrategy(caps));
+                assertTrue(ex.getMessage().contains("binlog_format"));
+                assertTrue(ex.getMessage().contains("STATEMENT"));
+                assertTrue(ex.getMessage().contains("docs/DATABASE_SUPPORT.md"));
+            } else {
+                assertTrue(caps.supportsSkipLocked());
+                assertEquals("executed", caps.probeResult());
+                assertEquals("UNIT_POOL_SKIP_LOCKED", props.resolveEffectiveStrategy(caps));
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("SQL Server and IBM Db2 fail capability gate on unsupported isolation levels and pass on allowed levels")
+    void testMssqlAndDb2IsolationLevelChecks() throws Exception {
+        assertIsolationCheck("Microsoft SQL Server", 16, 0, Connection.TRANSACTION_SERIALIZABLE, false, "isolation level");
+        assertIsolationCheck("Microsoft SQL Server", 16, 0, Connection.TRANSACTION_READ_UNCOMMITTED, false, "isolation level");
+        assertIsolationCheck("Microsoft SQL Server", 16, 0, Connection.TRANSACTION_READ_COMMITTED, true, null);
+
+        assertIsolationCheck("IBM DB2", 11, 5, Connection.TRANSACTION_SERIALIZABLE, false, "isolation level");
+        assertIsolationCheck("IBM DB2", 11, 5, Connection.TRANSACTION_READ_UNCOMMITTED, false, "isolation level");
+        assertIsolationCheck("IBM DB2", 11, 5, Connection.TRANSACTION_REPEATABLE_READ, true, null);
+    }
+
+    private void assertIsolationCheck(
+            String productName,
+            int major,
+            int minor,
+            int isolationLevel,
+            boolean expectedPass,
+            String expectedFailureSnippet
+    ) throws Exception {
+        DataSource ds = mock(DataSource.class);
+        Connection conn = mock(Connection.class);
+        DatabaseMetaData meta = mock(DatabaseMetaData.class);
+        PreparedStatement probePs = mock(PreparedStatement.class);
+        ResultSet probeRs = mock(ResultSet.class);
+
+        when(ds.getConnection()).thenReturn(conn);
+        when(conn.getMetaData()).thenReturn(meta);
+        when(meta.getDatabaseProductName()).thenReturn(productName);
+        when(meta.getDatabaseMajorVersion()).thenReturn(major);
+        when(meta.getDatabaseMinorVersion()).thenReturn(minor);
+        when(conn.getAutoCommit()).thenReturn(true);
+        when(conn.getTransactionIsolation()).thenReturn(isolationLevel);
+        when(conn.prepareStatement(anyString())).thenReturn(probePs);
+        when(probePs.executeQuery()).thenReturn(probeRs);
+        when(probeRs.next()).thenReturn(false);
+
+        ReservationProperties props = new ReservationProperties();
+        DbCapabilityProbe probe = new DbCapabilityProbe(ds, new ReservationUnitLockDao(null, new QueryDialectFactory()), props);
+        DbCapabilities caps = probe.probeCapabilities();
+
+        if (expectedPass) {
+            assertTrue(caps.supportsSkipLocked(), "Expected pass for " + productName + " isolation " + isolationLevel);
+            assertEquals("executed", caps.probeResult());
+        } else {
+            assertFalse(caps.supportsSkipLocked(), "Expected fail for " + productName + " isolation " + isolationLevel);
+            assertEquals("failed", caps.probeResult());
+            IllegalStateException ex = assertThrows(IllegalStateException.class, () -> props.resolveEffectiveStrategy(caps));
+            assertTrue(ex.getMessage().contains(expectedFailureSnippet));
+            assertTrue(ex.getMessage().contains("docs/DATABASE_SUPPORT.md"));
+        }
+    }
 }

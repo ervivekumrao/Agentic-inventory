@@ -359,16 +359,10 @@ jobs:
           cat /tmp/inventory-k6.log
           exit 1
 
-      - name: Install Native k6 Binary
-        run: |
-          K6_VERSION="v2.4.0"
-          K6_TAR="k6-${K6_VERSION}-linux-amd64.tar.gz"
-          K6_SHA256="5a5ecf23529ccf93135bc7e5b0c1cd5126ecf5f2672e22eed1556a0ab74abb87"
-          curl -fsSL -o "/tmp/${K6_TAR}" "https://github.com/grafana/k6/releases/download/${K6_VERSION}/${K6_TAR}"
-          echo "${K6_SHA256}  /tmp/${K6_TAR}" | sha256sum -c -
-          tar -xzf "/tmp/${K6_TAR}" -C /tmp
-          sudo install -m 0755 "/tmp/k6-${K6_VERSION}-linux-amd64/k6" /usr/local/bin/k6
-          k6 version
+      - name: Setup k6
+        uses: grafana/setup-k6-action@v1
+        with:
+          k6-version: 'v0.54.0'
 
       - name: Run k6 Flash-Sale Burst (2,000 VUs) & Reconcile
         env:
@@ -532,18 +526,31 @@ jobs:
       - name: Install PyYAML for Manifest Assertions
         run: python -m pip install pyyaml
 
-      - name: Lint & Assert Rendered Helm Chart (E1, E2, E4, E5, E6, E7)
+      - name: Lint & Assert Rendered Helm Chart (E1, E2, E4, E5, E6, E7, R4-1)
         run: |
-          helm lint infra/helm/smart-inventory
+          helm lint infra/helm/smart-inventory \
+            --set security.webhookHmacSecret=ci-validation-webhook-hmac-secret-32b
+          if helm template smart-inventory infra/helm/smart-inventory \
+            --set security.jwtSecret=ci-validation-jwt-secret-min-32-chars \
+            --set security.forecastingApiKey=ci-validation-forecasting-key > /dev/null 2>&1; then
+            echo "ERROR: Helm template should fail when security.webhookHmacSecret is unset"
+            exit 1
+          fi
           helm template smart-inventory infra/helm/smart-inventory \
             --set security.jwtSecret=ci-validation-jwt-secret-min-32-chars \
-            --set security.forecastingApiKey=ci-validation-forecasting-key > /tmp/rendered-helm.yaml
+            --set security.forecastingApiKey=ci-validation-forecasting-key \
+            --set security.webhookHmacSecret=ci-validation-webhook-hmac-secret-32b > /tmp/rendered-helm.yaml
 
           python - << 'EOF'
           import pathlib, yaml
 
           docs = [d for d in yaml.safe_load_all(pathlib.Path('/tmp/rendered-helm.yaml').read_text()) if d]
           kinds = {d['kind']: d for d in docs}
+
+          # R4-1: Secret must include WEBHOOK_HMAC_SECRET
+          secret = next((d for d in docs if d['kind'] == 'Secret'), None)
+          assert secret is not None, 'Missing Secret manifest'
+          assert 'WEBHOOK_HMAC_SECRET' in secret.get('stringData', {}), 'WEBHOOK_HMAC_SECRET missing from Secret'
 
           # E5: NetworkPolicy restricts Ingress and Egress by podSelector
           netpol = next((d for d in docs if d['kind'] == 'NetworkPolicy'), None)
@@ -552,7 +559,7 @@ jobs:
           assert {'podSelector': {}} in netpol['spec']['ingress'][0]['from']
           assert {'podSelector': {}} in netpol['spec']['egress'][0]['to']
 
-          # E2, E4, E6, E7: Deployments enforce securityContext, resources, INVENTORY_DB_TYPE, and gRPC ports
+          # E2, E4, E6, E7, R4-1: Deployments enforce securityContext, resources, INVENTORY_DB_TYPE, WEBHOOK_HMAC_SECRET, and gRPC ports
           deployments = {d['metadata']['name']: d for d in docs if d['kind'] == 'Deployment'}
           assert len(deployments) == 3, f'Expected 3 deployments, got {list(deployments)}'
           for name, dep in deployments.items():
@@ -566,6 +573,7 @@ jobs:
                   assert c_sec.get('readOnlyRootFilesystem') is True
                   env_names = {e['name'] for e in container['env']}
                   assert 'INVENTORY_DB_TYPE' in env_names, 'INVENTORY_DB_TYPE missing'
+                  assert 'WEBHOOK_HMAC_SECRET' in env_names, 'WEBHOOK_HMAC_SECRET missing'
               if 'catalog-service' in name:
                   assert any(p['containerPort'] == 9082 for p in container['ports'])
               if 'forecasting-service' in name:

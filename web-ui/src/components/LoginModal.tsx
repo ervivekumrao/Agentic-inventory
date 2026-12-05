@@ -50,7 +50,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose }) => {
             <Lock className="w-5 h-5" />
           </div>
           <div>
-            <h2 className="text-lg font-bold text-slate-100">Enterprise Sign In</h2>
+            <h2 className="text-lg font-bold text-slate-100">Sign in</h2>
             <p className="text-xs text-slate-400">HttpOnly Cookie Session Authentication</p>
           </div>
         </div>

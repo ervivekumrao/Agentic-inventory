@@ -90,6 +90,11 @@ spec:
                 secretKeyRef:
                   name: {{ include "smart-inventory.fullname" . }}-secrets
                   key: GRPC_INTERNAL_AUTH_TOKEN
+            - name: WEBHOOK_HMAC_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "smart-inventory.fullname" . }}-secrets
+                  key: WEBHOOK_HMAC_SECRET
           resources:
             {{- toYaml .Values.inventoryService.resources | nindent 12 }}
           startupProbe:

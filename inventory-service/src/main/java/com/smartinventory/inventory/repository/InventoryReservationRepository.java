@@ -23,6 +23,7 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 
 @Repository
@@ -31,6 +32,12 @@ public interface InventoryReservationRepository extends JpaRepository<InventoryR
     List<InventoryReservation> findTop500ByStatusAndExpiresAtBefore(String status, Instant threshold);
     List<InventoryReservation> findByStatus(String status);
     long countBySkuAndStatus(String sku, String status);
+
+    @Query("SELECT COUNT(r) FROM InventoryReservation r WHERE r.allocationStrategy = :strategy AND r.status NOT IN :terminalStatuses")
+    long countNonTerminalByAllocationStrategy(
+            @Param("strategy") String strategy,
+            @Param("terminalStatuses") Collection<String> terminalStatuses
+    );
 
     @Query("SELECT r.sku, COALESCE(r.allocationStrategy, 'UNIT_POOL_SKIP_LOCKED'), COALESCE(SUM(r.quantity), 0) " +
            "FROM InventoryReservation r WHERE r.status = :status GROUP BY r.sku, COALESCE(r.allocationStrategy, 'UNIT_POOL_SKIP_LOCKED')")

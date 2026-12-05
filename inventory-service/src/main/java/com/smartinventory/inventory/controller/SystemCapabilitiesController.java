@@ -97,6 +97,9 @@ public class SystemCapabilitiesController {
 
     private String buildExplanation(DbCapabilities caps, String effectiveStrategy) {
         if ("UNSUPPORTED".equals(effectiveStrategy)) {
+            if (caps.failureReason() != null && !caps.failureReason().isBlank()) {
+                return caps.failureReason();
+            }
             if ("failed".equalsIgnoreCase(caps.probeResult())) {
                 return "Executable skip-locked probe failed; upgrade to a supported DB version ("
                         + DbCapabilityProbe.SUPPORTED_ENGINES_SUMMARY + ").";

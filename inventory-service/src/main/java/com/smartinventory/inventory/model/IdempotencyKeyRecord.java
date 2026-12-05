@@ -19,20 +19,32 @@ package com.smartinventory.inventory.model;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
+import jakarta.persistence.IdClass;
 import jakarta.persistence.Index;
 import jakarta.persistence.Table;
 
 import java.time.Instant;
 
 @Entity
+@IdClass(IdempotencyKeyId.class)
 @Table(name = "idempotency_keys", indexes = {
     @Index(name = "idx_idemp_exp", columnList = "expiresAt")
 })
 public class IdempotencyKeyRecord {
 
+    public static final String STATUS_IN_PROGRESS = "IN_PROGRESS";
+    public static final String STATUS_COMPLETED = "COMPLETED";
+
+    @Id
+    @Column(name = "actor", nullable = false, length = 128)
+    private String actor;
+
     @Id
     @Column(name = "idempotency_key", nullable = false, length = 128)
     private String idempotencyKey;
+
+    @Column(name = "status", nullable = false, length = 16)
+    private String status;
 
     @Column(name = "endpoint", nullable = false, length = 255)
     private String endpoint;
@@ -55,14 +67,18 @@ public class IdempotencyKeyRecord {
     public IdempotencyKeyRecord() {}
 
     public IdempotencyKeyRecord(
+            String actor,
             String idempotencyKey,
+            String status,
             String endpoint,
             String requestHash,
             int responseStatus,
             String responseBody,
             Instant createdAt,
             Instant expiresAt) {
+        this.actor = actor;
         this.idempotencyKey = idempotencyKey;
+        this.status = status;
         this.endpoint = endpoint;
         this.requestHash = requestHash;
         this.responseStatus = responseStatus;
@@ -71,8 +87,14 @@ public class IdempotencyKeyRecord {
         this.expiresAt = expiresAt;
     }
 
+    public String getActor() { return actor; }
+    public void setActor(String actor) { this.actor = actor; }
+
     public String getIdempotencyKey() { return idempotencyKey; }
     public void setIdempotencyKey(String idempotencyKey) { this.idempotencyKey = idempotencyKey; }
+
+    public String getStatus() { return status; }
+    public void setStatus(String status) { this.status = status; }
 
     public String getEndpoint() { return endpoint; }
     public void setEndpoint(String endpoint) { this.endpoint = endpoint; }

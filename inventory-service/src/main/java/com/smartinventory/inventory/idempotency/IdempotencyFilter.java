@@ -19,6 +19,7 @@ package com.smartinventory.inventory.idempotency;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.smartinventory.inventory.idempotency.IdempotencyService.LookupOutcome;
 import com.smartinventory.inventory.model.IdempotencyKeyRecord;
+import com.smartinventory.inventory.security.ActorContext;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ReadListener;
 import jakarta.servlet.ServletException;
@@ -43,8 +44,8 @@ import java.util.Map;
 import java.util.regex.Pattern;
 
 /**
- * Enforces 24-hour request-body-hashed idempotency for mutating inventory/PO endpoints
- * when an {@code Idempotency-Key} header is supplied (T3.3).
+ * Enforces actor-scoped, concurrency-safe 24-hour request-body-hashed idempotency for mutating
+ * inventory/PO endpoints when an {@code Idempotency-Key} header is supplied (T3.3 / R4-2).
  */
 public class IdempotencyFilter extends OncePerRequestFilter {
 
@@ -86,10 +87,21 @@ public class IdempotencyFilter extends OncePerRequestFilter {
             return;
         }
 
+        String actor = ActorContext.currentActorOr("anonymous");
         byte[] bodyBytes = request.getInputStream().readAllBytes();
         String requestHash = idempotencyService.computeRequestHash(request.getMethod(), path, bodyBytes);
 
-        LookupOutcome outcome = idempotencyService.lookup(key, requestHash);
+        LookupOutcome outcome = idempotencyService.acquireOrLookup(actor, key, path, requestHash);
+        if (outcome.status() == IdempotencyService.Status.IN_PROGRESS) {
+            response.setHeader("Retry-After", "1");
+            writeJsonError(
+                    response,
+                    HttpStatus.CONFLICT,
+                    "A request with Idempotency-Key '" + key + "' is currently in progress. Please retry shortly."
+            );
+            return;
+        }
+
         if (outcome.status() == IdempotencyService.Status.CONFLICT) {
             writeJsonError(
                     response,
@@ -113,15 +125,23 @@ public class IdempotencyFilter extends OncePerRequestFilter {
         CachedBodyHttpServletRequest wrappedRequest = new CachedBodyHttpServletRequest(request, bodyBytes);
         ContentCachingResponseWrapper wrappedResponse = new ContentCachingResponseWrapper(response);
 
+        boolean completedNormally = false;
         try {
             filterChain.doFilter(wrappedRequest, wrappedResponse);
+            completedNormally = true;
         } finally {
-            int status = wrappedResponse.getStatus();
-            if (status >= 200 && status < 300) {
-                String responseBody = new String(wrappedResponse.getContentAsByteArray(), StandardCharsets.UTF_8);
-                idempotencyService.recordSuccess(key, path, requestHash, status, responseBody);
+            if (!completedNormally) {
+                idempotencyService.releaseInProgress(actor, key);
+            } else {
+                int status = wrappedResponse.getStatus();
+                if (status >= 200 && status < 300) {
+                    String responseBody = new String(wrappedResponse.getContentAsByteArray(), StandardCharsets.UTF_8);
+                    idempotencyService.markCompleted(actor, key, status, responseBody);
+                } else {
+                    idempotencyService.releaseInProgress(actor, key);
+                }
+                wrappedResponse.copyBodyToResponse();
             }
-            wrappedResponse.copyBodyToResponse();
         }
     }
 

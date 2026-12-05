@@ -62,6 +62,9 @@ describe('LoginModal', () => {
       </AuthProvider>
     );
 
+    expect(screen.getByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
+    expect(screen.queryByText(/Enterprise/i)).not.toBeInTheDocument();
+
     fireEvent.change(screen.getByLabelText(/Username/i), { target: { value: 'manager' } });
     fireEvent.change(screen.getByLabelText(/Password/i), { target: { value: 'secret123' } });
     fireEvent.click(screen.getByRole('button', { name: /Sign In/i }));

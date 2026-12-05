@@ -141,4 +141,28 @@ class StockReconciliationServiceTest {
         assertEquals("HEALTHY", report.status());
         assertEquals(0, report.driftedSkus());
     }
+
+    @Test
+    void reconcileAll_detectsLegacyCounterDriftReadOnlyWithoutMutatingState() {
+        InventoryItem counterItem = new InventoryItem("SKU-LEGACY-CTR", 8, 2, "WH-B");
+        counterItem.setReservedQuantity(5);
+
+        when(inventoryRepository.findAll()).thenReturn(List.of(counterItem));
+        when(transactionRepository.summarizeLedgerBySku()).thenReturn(List.<Object[]>of(
+                new Object[]{"SKU-LEGACY-CTR", 13L, 1L}
+        ));
+        when(reservationRepository.sumQuantityBySkuAndStrategyForStatus(InventoryReservation.STATUS_PENDING_PAYMENT))
+                .thenReturn(List.<Object[]>of(
+                        new Object[]{"SKU-LEGACY-CTR", "COUNTER", 2L}
+                ));
+        when(unitRepository.countAllUnitsBySkuAndStatus()).thenReturn(List.of());
+
+        ReconciliationReport report = reconciliationService.reconcileAll();
+
+        assertEquals("DRIFT_DETECTED", report.status());
+        assertEquals(1, report.driftedSkus());
+        assertEquals(3L, report.totalDriftUnits());
+        assertTrue(report.drifts().get(0).issues().get(0).contains("active COUNTER header total"));
+        org.mockito.Mockito.verifyNoMoreInteractions(inventoryRepository);
+    }
 }

@@ -15,9 +15,9 @@
  */
 
 import React, { useEffect, useState } from 'react';
-import { Copy, Check, Cpu, Database, Info, Layers, RefreshCw } from 'lucide-react';
+import { Copy, Check, Cpu, Database, ExternalLink, Info, Layers, RefreshCw } from 'lucide-react';
 import { Modal } from './ui/Modal';
-import { getSystemAbout, SystemAboutInfo } from '../api/system';
+import { getAdminSystemRuntime, getSystemAbout, SystemAboutInfo, SystemRuntimeInfo } from '../api/system';
 import { useAuth } from '../context/AuthContext';
 
 interface ProjectInfoModalProps {
@@ -40,8 +40,13 @@ function formatUptime(seconds: number): string {
 }
 
 export const ProjectInfoModal: React.FC<ProjectInfoModalProps> = ({ isOpen, onClose }) => {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user } = useAuth();
+  const isAdmin = Boolean(
+    user?.roles?.some((r) => String(r).toUpperCase().replace(/^ROLE_/, '') === 'ADMIN')
+  );
+
   const [about, setAbout] = useState<SystemAboutInfo | null>(null);
+  const [runtime, setRuntime] = useState<SystemRuntimeInfo | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -51,10 +56,20 @@ export const ProjectInfoModal: React.FC<ProjectInfoModalProps> = ({ isOpen, onCl
     setLoading(true);
     setError(null);
     try {
-      const data = await getSystemAbout();
-      setAbout(data);
+      const aboutData = await getSystemAbout();
+      setAbout(aboutData);
+      if (isAdmin) {
+        try {
+          const runtimeData = await getAdminSystemRuntime();
+          setRuntime(runtimeData);
+        } catch {
+          setRuntime(null);
+        }
+      } else {
+        setRuntime(null);
+      }
     } catch {
-      setError('Unable to load runtime diagnostics from inventory-service.');
+      setError('Unable to load project information from inventory-service.');
     } finally {
       setLoading(false);
     }
@@ -67,22 +82,27 @@ export const ProjectInfoModal: React.FC<ProjectInfoModalProps> = ({ isOpen, onCl
     if (!isOpen) {
       setCopied(false);
     }
-  }, [isOpen, isAuthenticated]);
+  }, [isOpen, isAuthenticated, isAdmin]);
 
   const handleCopy = async () => {
     if (!about || !navigator?.clipboard?.writeText) return;
-    const summary = [
+    const lines = [
       `${about.name} (${about.version}, build #${about.buildNumber}, commit ${about.commit})`,
       `Build Time: ${about.buildTime ?? 'N/A'}`,
-      `Spring Boot: ${about.springBootVersion} | Profiles: ${about.activeProfiles.join(', ')}`,
-      `JVM: Java ${about.javaVersion} (${about.jvmName}, ${about.jvmVendor})`,
-      `OS: ${about.osName} ${about.osVersion} (${about.osArch}) | CPUs: ${about.availableProcessors} | Max Heap: ${about.maxMemoryMb} MB`,
-      `Database: ${about.databaseProduct} ${about.databaseVersion} (${about.databaseDialect}, tier=${about.databaseTier})`,
-      `Reservation Locking: ${about.reservationStrategy} (${about.skipLockedSyntax})`,
-    ].join('\n');
+      `License: ${about.license}`,
+    ];
+    if (isAdmin && runtime) {
+      lines.push(
+        `Spring Boot: ${runtime.springBootVersion} | Profiles: ${runtime.activeProfiles.join(', ')}`,
+        `JVM: Java ${runtime.javaVersion} (${runtime.javaVendor})`,
+        `OS: ${runtime.osName} (${runtime.osArch}) | CPUs: ${runtime.availableProcessors} | Max Heap: ${runtime.maxMemoryMb} MB`,
+        `Database: ${runtime.databaseProduct} ${runtime.databaseVersion} (${runtime.databaseDialect}, tier=${runtime.databaseTier})`,
+        `Reservation Locking: ${runtime.reservationStrategy} (${runtime.skipLockedSyntax})`
+      );
+    }
 
     try {
-      await navigator.clipboard.writeText(summary);
+      await navigator.clipboard.writeText(lines.join('\n'));
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
@@ -125,7 +145,7 @@ export const ProjectInfoModal: React.FC<ProjectInfoModalProps> = ({ isOpen, onCl
 
         {loading && !about && (
           <div className="py-8 text-center text-xs text-slate-400">
-            Loading build, JVM, and database diagnostics...
+            Loading project details...
           </div>
         )}
 
@@ -160,77 +180,103 @@ export const ProjectInfoModal: React.FC<ProjectInfoModalProps> = ({ isOpen, onCl
                     {about.buildTime ?? 'Local dev build'}
                   </div>
                 </div>
-                <div className="p-3 rounded-xl bg-slate-950 border border-slate-800">
-                  <div className="text-slate-500">Spring Boot &amp; Profiles</div>
-                  <div className="font-mono font-semibold text-slate-200 mt-0.5 truncate">
-                    {about.springBootVersion} [{about.activeProfiles.join(', ')}]
+                {about.links && (
+                  <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 flex items-center gap-3 flex-wrap">
+                    <a
+                      href={about.links.documentation}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 text-sky-400 hover:text-sky-300 font-semibold"
+                    >
+                      Docs <ExternalLink className="w-3 h-3" />
+                    </a>
+                    <a
+                      href={about.links.source}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 text-sky-400 hover:text-sky-300 font-semibold"
+                    >
+                      Source <ExternalLink className="w-3 h-3" />
+                    </a>
+                    <a
+                      href={about.links.issues}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 text-sky-400 hover:text-sky-300 font-semibold"
+                    >
+                      Issues <ExternalLink className="w-3 h-3" />
+                    </a>
                   </div>
-                </div>
+                )}
               </div>
             </section>
 
-            {/* Runtime & JVM */}
-            <section className="space-y-2">
-              <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
-                <Cpu className="w-3.5 h-3.5 text-indigo-400" />
-                Runtime &amp; JVM
-              </h4>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
-                <div className="p-3 rounded-xl bg-slate-950 border border-slate-800">
-                  <div className="text-slate-500">Java Runtime</div>
-                  <div className="font-mono font-semibold text-slate-100 mt-0.5">
-                    Java {about.javaVersion}
+            {/* Runtime & JVM (ADMIN only) */}
+            {isAdmin && runtime && (
+              <>
+                <section className="space-y-2">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                    <Cpu className="w-3.5 h-3.5 text-indigo-400" />
+                    Runtime &amp; JVM
+                  </h4>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                    <div className="p-3 rounded-xl bg-slate-950 border border-slate-800">
+                      <div className="text-slate-500">Java Runtime</div>
+                      <div className="font-mono font-semibold text-slate-100 mt-0.5">
+                        Java {runtime.javaVersion} ({runtime.javaVendor})
+                      </div>
+                    </div>
+                    <div className="p-3 rounded-xl bg-slate-950 border border-slate-800">
+                      <div className="text-slate-500">Spring Boot &amp; Profiles</div>
+                      <div className="font-mono font-semibold text-slate-200 mt-0.5 truncate">
+                        {runtime.springBootVersion} [{runtime.activeProfiles.join(', ')}]
+                      </div>
+                    </div>
+                    <div className="p-3 rounded-xl bg-slate-950 border border-slate-800">
+                      <div className="text-slate-500">Operating System &amp; Arch</div>
+                      <div className="font-mono font-semibold text-slate-200 mt-0.5 truncate">
+                        {runtime.osName} ({runtime.osArch})
+                      </div>
+                    </div>
+                    <div className="p-3 rounded-xl bg-slate-950 border border-slate-800">
+                      <div className="text-slate-500">Compute, Heap &amp; Uptime</div>
+                      <div className="font-mono font-semibold text-slate-200 mt-0.5">
+                        {runtime.availableProcessors} vCPU · {runtime.maxMemoryMb} MB heap · {formatUptime(runtime.uptimeSeconds)}
+                      </div>
+                    </div>
                   </div>
-                </div>
-                <div className="p-3 rounded-xl bg-slate-950 border border-slate-800">
-                  <div className="text-slate-500">JVM Engine &amp; Vendor</div>
-                  <div className="font-semibold text-slate-200 mt-0.5 truncate" title={`${about.jvmName} — ${about.jvmVendor}`}>
-                    {about.jvmName} ({about.jvmVendor})
-                  </div>
-                </div>
-                <div className="p-3 rounded-xl bg-slate-950 border border-slate-800">
-                  <div className="text-slate-500">Operating System &amp; Arch</div>
-                  <div className="font-mono font-semibold text-slate-200 mt-0.5 truncate">
-                    {about.osName} {about.osVersion} ({about.osArch})
-                  </div>
-                </div>
-                <div className="p-3 rounded-xl bg-slate-950 border border-slate-800">
-                  <div className="text-slate-500">Compute, Heap &amp; Uptime</div>
-                  <div className="font-mono font-semibold text-slate-200 mt-0.5">
-                    {about.availableProcessors} vCPU · {about.maxMemoryMb} MB heap · {formatUptime(about.uptimeSeconds)}
-                  </div>
-                </div>
-              </div>
-            </section>
+                </section>
 
-            {/* Database & Locking */}
-            <section className="space-y-2">
-              <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
-                <Database className="w-3.5 h-3.5 text-emerald-400" />
-                Database &amp; Reservation Engine
-              </h4>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
-                <div className="p-3 rounded-xl bg-slate-950 border border-slate-800">
-                  <div className="text-slate-500">Database Engine</div>
-                  <div className="font-semibold text-slate-100 mt-0.5">
-                    {about.databaseProduct} {about.databaseVersion} ({about.databaseDialect})
+                {/* Database & Locking (ADMIN only) */}
+                <section className="space-y-2">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                    <Database className="w-3.5 h-3.5 text-emerald-400" />
+                    Database &amp; Reservation Engine
+                  </h4>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                    <div className="p-3 rounded-xl bg-slate-950 border border-slate-800">
+                      <div className="text-slate-500">Database Engine</div>
+                      <div className="font-semibold text-slate-100 mt-0.5">
+                        {runtime.databaseProduct} {runtime.databaseVersion} ({runtime.databaseDialect})
+                      </div>
+                    </div>
+                    <div className="p-3 rounded-xl bg-slate-950 border border-slate-800">
+                      <div className="text-slate-500">Locking Strategy &amp; Tier</div>
+                      <div className="font-mono font-semibold text-emerald-300 mt-0.5 truncate">
+                        {runtime.reservationStrategy} · {runtime.databaseTier}
+                      </div>
+                    </div>
                   </div>
-                </div>
-                <div className="p-3 rounded-xl bg-slate-950 border border-slate-800">
-                  <div className="text-slate-500">Locking Strategy &amp; Tier</div>
-                  <div className="font-mono font-semibold text-emerald-300 mt-0.5 truncate">
-                    {about.reservationStrategy} · {about.databaseTier}
-                  </div>
-                </div>
-              </div>
-            </section>
+                </section>
+              </>
+            )}
           </>
         )}
 
         {!isAuthenticated && (
           <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-400 flex items-center gap-2">
             <Info className="w-4 h-4 text-sky-400 shrink-0" />
-            Sign in to view live backend build, JVM, and database runtime diagnostics.
+            Sign in to view live build and version information.
           </div>
         )}
 
@@ -243,7 +289,7 @@ export const ProjectInfoModal: React.FC<ProjectInfoModalProps> = ({ isOpen, onCl
               className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold transition-colors"
             >
               {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-              {copied ? 'Copied' : 'Copy Info'}
+              {copied ? 'Copied' : 'Copy details'}
             </button>
           )}
           <button

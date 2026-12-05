@@ -117,3 +117,5 @@ security:
   jwtSecret: "change-me-super-secret-jwt-key-min-32-chars-long!"
   forecastingApiKey: "change-me-forecasting-key"
   grpcInternalAuthToken: "change-me-grpc-internal-token"
+  # Required at install/template time (min 32 bytes; no default)
+  webhookHmacSecret: ""

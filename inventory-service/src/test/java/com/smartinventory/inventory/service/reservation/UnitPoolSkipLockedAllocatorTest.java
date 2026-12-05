@@ -162,4 +162,39 @@ class UnitPoolSkipLockedAllocatorTest {
         verify(lockDao, times(4)).lockAvailableUnits(SKU, 3, DatabaseType.ORACLE);
         verify(unitRepository, never()).saveAll(any());
     }
+
+    @Test
+    @DisplayName("DB2 path confirms each claimed unit with conditional AVAILABLE update and skips stale rows")
+    void allocate_db2_confirmsAvailableRowCountAndSkipsStaleRows() {
+        DbCapabilities db2Caps = new DbCapabilities(
+                "IBM DB2",
+                DatabaseType.DB2,
+                11,
+                5,
+                true,
+                DbCapabilities.SkipLockedSyntax.DB2_SKIP_LOCKED_DATA,
+                DbCapabilities.DbMaturity.EXPERIMENTAL,
+                "executed"
+        );
+        when(capabilityProbe.probeCapabilities()).thenReturn(db2Caps);
+
+        InventoryReservationUnit u1 = unitWithId(101L);
+        InventoryReservationUnit u2 = unitWithId(102L);
+        InventoryReservationUnit u3 = unitWithId(103L);
+
+        when(lockDao.lockAvailableUnits(SKU, 2, DatabaseType.DB2))
+                .thenReturn(List.of(u1, u2))
+                .thenReturn(List.of(u3));
+        when(lockDao.claimUnitIfAvailable(eq(101L), eq("RES-DB2"), any(), any())).thenReturn(false);
+        when(lockDao.claimUnitIfAvailable(eq(102L), eq("RES-DB2"), any(), any())).thenReturn(true);
+        when(lockDao.claimUnitIfAvailable(eq(103L), eq("RES-DB2"), any(), any())).thenReturn(true);
+
+        ReservationResult result = allocator.allocate(SKU, 2, "RES-DB2", Instant.now().plusSeconds(300), "buyer");
+
+        assertEquals(2, result.quantityReserved());
+        verify(lockDao).claimUnitIfAvailable(eq(101L), eq("RES-DB2"), any(), any());
+        verify(lockDao).claimUnitIfAvailable(eq(102L), eq("RES-DB2"), any(), any());
+        verify(lockDao).claimUnitIfAvailable(eq(103L), eq("RES-DB2"), any(), any());
+        verify(unitRepository, never()).saveAll(any());
+    }
 }

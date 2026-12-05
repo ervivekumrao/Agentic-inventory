@@ -68,6 +68,7 @@ public class WebhookController {
     private final ObjectMapper objectMapper;
     private final Validator validator;
     private final String webhookSecret;
+    private final boolean webhookEnabled;
 
     @Autowired
     public WebhookController(
@@ -75,12 +76,14 @@ public class WebhookController {
             ConsumedEventRepository consumedEventRepository,
             ObjectMapper objectMapper,
             @Autowired(required = false) Validator validator,
-            @Value("${inventory.webhook.secret:${WEBHOOK_HMAC_SECRET:dev-webhook-hmac-secret-change-in-prod}}") String webhookSecret) {
+            @Value("${inventory.webhook.secret:${WEBHOOK_HMAC_SECRET:dev-webhook-hmac-secret-change-in-prod}}") String webhookSecret,
+            @Value("${inventory.webhook.enabled:true}") boolean webhookEnabled) {
         this.inventoryService = inventoryService;
         this.consumedEventRepository = consumedEventRepository;
         this.objectMapper = objectMapper;
         this.validator = validator;
         this.webhookSecret = webhookSecret;
+        this.webhookEnabled = webhookEnabled;
     }
 
     @PostMapping(value = "/{source}", consumes = MediaType.APPLICATION_JSON_VALUE)
@@ -92,6 +95,10 @@ public class WebhookController {
             @RequestHeader(value = "X-Webhook-Timestamp", required = false) String timestampHeader,
             @RequestHeader(value = "X-Webhook-Event-Id", required = false) String eventIdHeader,
             @RequestBody String rawPayload) {
+
+        if (!webhookEnabled) {
+            return problemError(HttpStatus.NOT_FOUND, "Inbound webhooks are disabled.");
+        }
 
         if (!SOURCE_PATTERN.matcher(source).matches()) {
             return problemError(HttpStatus.BAD_REQUEST, "Invalid webhook source identifier.");

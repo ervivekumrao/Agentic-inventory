@@ -20,10 +20,11 @@ import React from 'react';
 import { Navbar } from './Navbar';
 import { AuthProvider } from '../context/AuthContext';
 import { ThemeProvider } from '../context/ThemeContext';
-import { getSystemAbout } from '../api/system';
+import { getSystemAbout, getAdminSystemRuntime } from '../api/system';
 
 vi.mock('../api/system', () => ({
   getSystemAbout: vi.fn(),
+  getAdminSystemRuntime: vi.fn(),
 }));
 
 describe('Navbar Component', () => {
@@ -33,15 +34,15 @@ describe('Navbar Component', () => {
       name: 'Smart Inventory',
       version: '0.0.1-alpha',
       buildNumber: '42',
-      commit: 'abc12345',
+      commit: 'abc1234',
       buildTime: '2026-12-05T00:00:00Z',
       license: 'Apache-2.0',
+    });
+    (getAdminSystemRuntime as any).mockResolvedValue({
       javaVersion: '21.0.5',
-      jvmName: 'OpenJDK 64-Bit Server VM',
-      jvmVendor: 'Eclipse Adoptium',
+      javaVendor: 'Eclipse Adoptium',
       springBootVersion: '3.4.7',
       osName: 'Linux',
-      osVersion: '6.8',
       osArch: 'amd64',
       availableProcessors: 8,
       maxMemoryMb: 2048,
@@ -83,7 +84,7 @@ describe('Navbar Component', () => {
     expect(onNewItem).not.toHaveBeenCalled();
   });
 
-  it('opens closable Project Information modal with build, JVM, and DB details when Project icon is clicked', async () => {
+  it('opens closable Project Information modal with build basics only for viewer (no runtime/DB details)', async () => {
     render(
       <ThemeProvider>
         <AuthProvider initialUser={{ username: 'viewer', roles: ['ROLE_USER'], permissions: ['inventory:read'] }}>
@@ -103,15 +104,41 @@ describe('Navbar Component', () => {
       expect(screen.getByRole('dialog')).toBeInTheDocument();
       expect(screen.getByText('About Smart Inventory')).toBeInTheDocument();
       expect(screen.getByText('0.0.1-alpha')).toBeInTheDocument();
-      expect(screen.getByText(/#42 \(abc12345\)/)).toBeInTheDocument();
-      expect(screen.getByText(/Java 21\.0\.5/)).toBeInTheDocument();
-      expect(screen.getByText(/PostgreSQL 16\.4 \(POSTGRESQL\)/)).toBeInTheDocument();
+      expect(screen.getByText(/#42 \(abc1234\)/)).toBeInTheDocument();
     });
+
+    expect(getAdminSystemRuntime).not.toHaveBeenCalled();
+    expect(screen.queryByText(/Java 21\.0\.5/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/PostgreSQL 16\.4/)).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /^Close$/i }));
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
+  });
+
+  it('opens Project Information modal with JVM and DB runtime details for ADMIN', async () => {
+    render(
+      <ThemeProvider>
+        <AuthProvider initialUser={{ username: 'admin', roles: ['ROLE_ADMIN'], permissions: ['inventory:read'] }}>
+          <Navbar
+            activeTab="dashboard"
+            setActiveTab={vi.fn()}
+            onOpenLogin={vi.fn()}
+          />
+        </AuthProvider>
+      </ThemeProvider>
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /Project Information/i }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('dialog')).toBeInTheDocument();
+      expect(screen.getByText(/Java 21\.0\.5/)).toBeInTheDocument();
+      expect(screen.getByText(/PostgreSQL 16\.4 \(POSTGRESQL\)/)).toBeInTheDocument();
+    });
+
+    expect(getAdminSystemRuntime).toHaveBeenCalledTimes(1);
   });
 
   it('enables + New item for operator and shows role & permissions in avatar menu', () => {

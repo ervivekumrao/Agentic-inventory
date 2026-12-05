@@ -1,19 +1,22 @@
-# Adding a JDBC Driver (Oracle & IBM DB2)
+# Adding a JDBC Driver (MariaDB, Oracle & IBM DB2)
 
-`inventory-service` bundles JDBC drivers for **PostgreSQL**, **MySQL** (also used for MariaDB), **Microsoft SQL Server**, and **H2** (test/dev).
+`inventory-service` bundles JDBC drivers for **PostgreSQL**, **MySQL**, **Microsoft SQL Server**, and **H2** (test/dev).
 
-Drivers with non-OSS or restricted redistribution licences—**Oracle (`ojdbc11`)** and **IBM DB2 (`jcc`)**—are declared as `compileOnly` in [`inventory-service/build.gradle.kts`](../inventory-service/build.gradle.kts) and are **not** packaged inside the distributed JAR or Docker image.
+Drivers with restricted redistribution licences or separate test-only packaging—**MariaDB (`mariadb-java-client`, LGPL v2.1)**, **Oracle (`ojdbc11`)**, and **IBM DB2 (`jcc`)**—are **not** packaged inside the distributed `inventory-service` JAR or Docker image.
 
 ## Packaging Matrix
 
-| Engine | Gradle scope | Driver artifact | Licence |
+| Engine | Gradle scope (`inventory-service`) | Driver artifact | Licence |
 | :--- | :--- | :--- | :--- |
 | PostgreSQL | `implementation` (bundled) | `org.postgresql:postgresql` | BSD-2-Clause |
-| MySQL / MariaDB | `implementation` (bundled) | `com.mysql:mysql-connector-j` | GPL v2 with FOSS exception |
+| MySQL | `implementation` (bundled) | `com.mysql:mysql-connector-j` | GPL v2 with FOSS exception |
+| MariaDB | Not bundled (`integration-tests` Testcontainers only) | `org.mariadb.jdbc:mariadb-java-client` | LGPL v2.1 |
 | SQL Server | `implementation` (bundled) | `com.microsoft.sqlserver:mssql-jdbc` | MIT |
 | H2 (dev/test only) | `runtimeOnly` | `com.h2database:h2` | MPL 2.0 / EPL 1.0 |
 | Oracle | `compileOnly` (BYO) | `com.oracle.database.jdbc:ojdbc11` | Oracle Free Use Terms |
 | IBM DB2 | `compileOnly` (BYO) | `com.ibm.db2:jcc` | IBM licence agreement |
+
+> **MariaDB connection note:** To match the CI `Certified Database (mariadb)` suite, mount `mariadb-java-client-*.jar` into `/app/drivers` and use `jdbc:mariadb://<host>:3306/<database>`. Alternatively, you can connect with the bundled `mysql-connector-j` using `jdbc:mysql://<host>:3306/<database>` (leave `INVENTORY_DB_TYPE=AUTO` in either case). See [`DATABASE_SUPPORT.md`](DATABASE_SUPPORT.md#connecting-with-mariadb).
 
 ## Option 1: Mount the Driver JAR into the Docker Container (Recommended)
 

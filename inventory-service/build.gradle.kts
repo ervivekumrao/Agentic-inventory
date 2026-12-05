@@ -201,9 +201,9 @@ tasks.register("testWebUi") {
             standardOutput = output
             errorOutput = output
             if (org.gradle.internal.os.OperatingSystem.current().isWindows) {
-                commandLine("cmd", "/c", "npx tsc --noEmit && npx vitest run --coverage")
+                commandLine("cmd", "/c", "npm ci && npm run type-check && npx vitest run --coverage")
             } else {
-                commandLine("sh", "-c", "npx tsc --noEmit && npx vitest run --coverage")
+                commandLine("sh", "-c", "npm ci && npm run type-check && npx vitest run --coverage")
             }
         }
         val text = output.toString(Charsets.UTF_8)

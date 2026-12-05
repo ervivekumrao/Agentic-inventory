@@ -115,11 +115,14 @@ public class ReservationProperties {
                 || capabilities.maturity() == DbCapabilities.DbMaturity.UNSUPPORTED
                 || "failed".equalsIgnoreCase(capabilities.probeResult())
                 || "unsupported".equalsIgnoreCase(capabilities.probeResult()))) {
+            String reasonDetail = (capabilities.failureReason() != null && !capabilities.failureReason().isBlank())
+                    ? " Reason: " + capabilities.failureReason()
+                    : " Upgrade to a supported database version (see docs/DATABASE_SUPPORT.md): "
+                            + com.smartinventory.inventory.db.DbCapabilityProbe.SUPPORTED_ENGINES_SUMMARY + ".";
             throw new IllegalStateException(
                     "Database (" + capabilities.product() + " " + capabilities.majorVersion() + "." + capabilities.minorVersion()
-                    + ", probe=" + capabilities.probeResult() + ") does not support strict SKIP LOCKED reservations. "
-                    + "Upgrade to a supported database version: "
-                    + com.smartinventory.inventory.db.DbCapabilityProbe.SUPPORTED_ENGINES_SUMMARY + ".");
+                    + ", probe=" + capabilities.probeResult() + ") does not support strict SKIP LOCKED reservations."
+                    + reasonDetail);
         }
 
         return "UNIT_POOL_SKIP_LOCKED";

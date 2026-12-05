@@ -76,6 +76,9 @@ infra/helm/smart-inventory/
 | `catalogService.mongodb.host` | `mongodb-service` | MongoDB hostname |
 | `catalogService.mongodb.port` | `27017` | MongoDB port |
 | `forecastingService.replicaCount` | `1` | Number of forecasting-service pods |
+| `security.jwtSecret` | *(required)* | JWT signing key (min 32 bytes; no default) |
+| `security.forecastingApiKey` | *(required)* | Shared secret for forecasting-service (`FORECASTING_API_KEY`; no default) |
+| `security.webhookHmacSecret` | *(required)* | HMAC-SHA256 secret for inbound webhooks (`WEBHOOK_HMAC_SECRET`, min 32 bytes; no default) |
 | `ingress.enabled` | `false` | Enable Kubernetes Ingress controller |
 | `ingress.host` | `inventory.local` | Ingress hostname |
 
@@ -85,19 +88,28 @@ infra/helm/smart-inventory/
 
 ### 1. Validate & Lint Helm Chart
 ```bash
-helm lint infra/helm/smart-inventory
+helm lint infra/helm/smart-inventory \
+  --set security.jwtSecret=dev-jwt-secret-at-least-32-bytes-long \
+  --set security.forecastingApiKey=dev-forecasting-key \
+  --set security.webhookHmacSecret=dev-webhook-hmac-secret-at-least-32-bytes
 ```
 
 ### 2. Dry-Run Installation (Template Rendering Test)
 ```bash
-helm install smart-inventory infra/helm/smart-inventory --dry-run --debug
+helm install smart-inventory infra/helm/smart-inventory --dry-run --debug \
+  --set security.jwtSecret="$(openssl rand -base64 48)" \
+  --set security.forecastingApiKey="$(openssl rand -base64 32)" \
+  --set security.webhookHmacSecret="$(openssl rand -base64 48)"
 ```
 
 ### 3. Deploy to Kubernetes Cluster
 ```bash
 helm install smart-inventory infra/helm/smart-inventory \
   --namespace inventory \
-  --create-namespace
+  --create-namespace \
+  --set security.jwtSecret="$(openssl rand -base64 48)" \
+  --set security.forecastingApiKey="$(openssl rand -base64 32)" \
+  --set security.webhookHmacSecret="$(openssl rand -base64 48)"
 ```
 
 ### 4. Deploy with Custom Database Host & Port (e.g., MySQL)

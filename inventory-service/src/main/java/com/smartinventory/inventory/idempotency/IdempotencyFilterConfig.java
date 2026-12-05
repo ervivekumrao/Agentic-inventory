@@ -30,7 +30,7 @@ public class IdempotencyFilterConfig {
     public FilterRegistrationBean<IdempotencyFilter> idempotencyFilterRegistration(IdempotencyService idempotencyService) {
         FilterRegistrationBean<IdempotencyFilter> registration = new FilterRegistrationBean<>(new IdempotencyFilter(idempotencyService));
         registration.setOrder(Ordered.LOWEST_PRECEDENCE - 10);
-        registration.addUrlPatterns("/api/inventory/*");
+        registration.addUrlPatterns("/api/inventory/*", "/api/v1/inventory/*");
         return registration;
     }
 }
