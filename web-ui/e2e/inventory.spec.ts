@@ -45,14 +45,28 @@ test.describe('Inventory Management E2E Flow', () => {
   test('operator can login via HttpOnly cookie, survive reload, add item, adjust stock, and view history', async ({ page }) => {
     const pageErrors: string[] = [];
     const apiErrors: string[] = [];
+    let sessionEstablished = false;
+
     page.on('pageerror', (err) => pageErrors.push(err.message));
     page.on('console', (msg) => {
       if (msg.type() === 'error') {
-        pageErrors.push(msg.text());
+        const text = msg.text();
+        // Before login, AuthProvider probes /api/v1/auth/me and /refresh which return expected 401s
+        if (!sessionEstablished && text.includes('status of 401')) {
+          return;
+        }
+        pageErrors.push(text);
       }
     });
     page.on('response', async (res) => {
       if (res.url().includes('/api/') && res.status() >= 400) {
+        const isPreLoginSessionProbe =
+          !sessionEstablished &&
+          res.status() === 401 &&
+          (/\/api\/v1\/auth\/me(?:\?|$)/.test(res.url()) || /\/api\/v1\/auth\/refresh(?:\?|$)/.test(res.url()));
+        if (isPreLoginSessionProbe) {
+          return;
+        }
         let body = '';
         try {
           body = await res.text();
@@ -72,6 +86,7 @@ test.describe('Inventory Management E2E Flow', () => {
 
     // Verify authenticated & navigated to dashboard with zero tokens in localStorage
     await expect(page.getByText(/Operations Telemetry/i)).toBeVisible();
+    sessionEstablished = true;
     const tokenInStorage = await page.evaluate(() => localStorage.getItem('smart_inventory_jwt'));
     expect(tokenInStorage).toBeNull();
 

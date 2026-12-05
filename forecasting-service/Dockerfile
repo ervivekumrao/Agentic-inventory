@@ -17,7 +17,8 @@ WORKDIR /app
 RUN apt-get update && apt-get upgrade -y && rm -rf /var/lib/apt/lists/*
 RUN groupadd -r appgroup && useradd -r -u 10001 -g appgroup appuser
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+RUN pip install --no-cache-dir --upgrade pip "setuptools>=80.10.2" "wheel>=0.46.3" && \
+    pip install --no-cache-dir -r requirements.txt
 COPY app ./app
 COPY data ./data
 COPY train_classifier.py .
