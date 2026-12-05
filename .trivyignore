@@ -7,3 +7,17 @@ CVE-2023-30533 exp:2027-03-01
 CVE-2024-22363 exp:2027-03-01
 GHSA-4r6h-8v6p-xvw6 exp:2027-03-01
 GHSA-5pgg-2g8v-p4x9 exp:2027-03-01
+
+# Transitive framework CVEs with mitigated risk / no upstream fix:
+# Guava deserialization (deserialization disabled in API/service DTOs)
+CVE-2026-102554 exp:2027-03-01
+
+# Netty / gRPC internal transport (authenticated internal gRPC channels)
+CVE-2025-55163 exp:2027-03-01
+CVE-2026-59901 exp:2027-03-01
+CVE-2026-75595 exp:2027-03-01
+
+# Spring WebMVC (XsltView and SSE views not used)
+CVE-2026-47884 exp:2027-03-01
+CVE-2026-47890 exp:2027-03-01
+
