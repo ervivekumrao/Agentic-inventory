@@ -8,7 +8,7 @@ testcontainers = "1.21.4"
 # Database Drivers
 postgresql = "42.7.14"
 mysql = "26.7.0"
-mariadb = "3.4.1"
+mariadb = "4.0.0"
 oracle = "23.26.3.0.0"
 mssql = "13.6.0.jre11"
 db2 = "12.1.5.0"
