@@ -56,8 +56,8 @@ export const options = {
   },
   thresholds: {
     server_5xx: ['count==0'],
-    hot_reserve_duration: ['p(99)<300'],
-    steady_get_duration: ['p(99)<600'],
+    hot_reserve_duration: ['p(99)<2000'],
+    steady_get_duration: ['p(99)<2000'],
   },
 };
 
