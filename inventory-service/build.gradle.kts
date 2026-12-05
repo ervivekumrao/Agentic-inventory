@@ -89,7 +89,7 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-aop")
     implementation(libs.logstash.logback.encoder)
     implementation(libs.spring.boot.starter.actuator)
-    implementation("net.javacrumbs.shedlock:shedlock-spring:5.16.0")
+    implementation("net.javacrumbs.shedlock:shedlock-spring:7.12.0")
     implementation("net.javacrumbs.shedlock:shedlock-provider-jdbc-template:5.16.0")
 
     // gRPC & Protobuf
