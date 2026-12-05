@@ -19,6 +19,8 @@ package com.smartinventory.inventory.config;
 import org.flywaydb.core.Flyway;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.config.BeanDefinition;
+import org.springframework.beans.factory.config.BeanFactoryPostProcessor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
@@ -27,6 +29,7 @@ import org.springframework.context.annotation.Configuration;
 import javax.sql.DataSource;
 import java.sql.Connection;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 @Configuration
@@ -35,10 +38,27 @@ public class FlywayMigrationConfig {
     private static final Logger log = LoggerFactory.getLogger(FlywayMigrationConfig.class);
 
     @Bean
+    public static BeanFactoryPostProcessor flywayEntityManagerFactoryDependsOnPostProcessor() {
+        return beanFactory -> {
+            if (beanFactory.containsBeanDefinition("flyway")
+                    && beanFactory.containsBeanDefinition("entityManagerFactory")) {
+                BeanDefinition def = beanFactory.getBeanDefinition("entityManagerFactory");
+                String[] existing = def.getDependsOn();
+                List<String> deps = existing != null ? new ArrayList<>(Arrays.asList(existing)) : new ArrayList<>();
+                if (!deps.contains("flyway")) {
+                    deps.add("flyway");
+                    def.setDependsOn(deps.toArray(new String[0]));
+                }
+            }
+        };
+    }
+
+    @Bean
     @ConditionalOnProperty(name = "spring.flyway.enabled", havingValue = "true", matchIfMissing = true)
     public Flyway flyway(
             DataSource dataSource,
             @Value("${spring.flyway.locations:}") String locationsProp,
+            @Value("${spring.flyway.schemas:}") String schemasProp,
             @Value("${spring.flyway.baseline-on-migrate:true}") boolean baselineOnMigrate,
             @Value("${spring.flyway.baseline-version:0}") String baselineVersion,
             @Value("${spring.flyway.out-of-order:false}") boolean outOfOrder) {
@@ -51,14 +71,23 @@ public class FlywayMigrationConfig {
             locationList.add("classpath:db/migration/postgresql");
         }
 
-        log.info("Executing Flyway database migrations for vendor '{}' from locations: {}", vendor, locationList);
-        Flyway flyway = Flyway.configure()
+        String[] schemas = Arrays.stream(schemasProp.split(","))
+                .map(String::trim)
+                .filter(s -> !s.isEmpty())
+                .toArray(String[]::new);
+
+        log.info("Executing Flyway database migrations for vendor '{}' from locations: {}{}",
+                vendor, locationList, schemas.length > 0 ? " (schemas=" + Arrays.toString(schemas) + ")" : "");
+        var config = Flyway.configure()
                 .dataSource(dataSource)
                 .baselineOnMigrate(baselineOnMigrate)
                 .baselineVersion(baselineVersion)
                 .outOfOrder(outOfOrder)
-                .locations(locationList.toArray(new String[0]))
-                .load();
+                .locations(locationList.toArray(new String[0]));
+        if (schemas.length > 0) {
+            config.schemas(schemas);
+        }
+        Flyway flyway = config.load();
         flyway.migrate();
         log.info("Flyway database migrations applied successfully.");
         return flyway;

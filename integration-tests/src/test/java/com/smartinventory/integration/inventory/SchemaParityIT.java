@@ -23,18 +23,24 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 
 import javax.sql.DataSource;
 import java.sql.Connection;
 import java.sql.DatabaseMetaData;
+import java.sql.DriverManager;
 import java.sql.ResultSet;
+import java.sql.Statement;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * R3-C4: Verifies that Flyway migrations for the active database matrix vendor
- * match JPA entity mappings under Hibernate {@code ddl-auto=validate}.
+ * match JPA entity mappings under Hibernate {@code ddl-auto=validate}, using an
+ * isolated database/schema so {@code ddl-auto=create-drop} integration tests never collide.
  */
 @SpringBootTest(
         classes = InventoryApplication.class,
@@ -44,6 +50,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
                 "spring.jpa.defer-datasource-initialization=false"
         }
 )
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class SchemaParityIT extends AbstractDatabaseIT {
 
     @Autowired
@@ -51,6 +58,77 @@ class SchemaParityIT extends AbstractDatabaseIT {
 
     @Autowired
     private EntityManagerFactory entityManagerFactory;
+
+    @DynamicPropertySource
+    static void configureIsolatedParitySchema(DynamicPropertyRegistry registry) {
+        if (databaseContainer != null && databaseContainer.isRunning()) {
+            String baseUrl = databaseContainer.getJdbcUrl();
+            switch (targetDb) {
+                case "postgresql" -> {
+                    registry.add("spring.flyway.schemas", () -> "schema_parity");
+                    registry.add("spring.jpa.properties.hibernate.default_schema", () -> "schema_parity");
+                }
+                case "mysql", "mariadb" -> {
+                    prepareMysqlParityDatabase(baseUrl, databaseContainer.getUsername(), databaseContainer.getPassword());
+                    String parityUrl = replaceMysqlDatabase(baseUrl, "integrationdb_parity");
+                    registry.add("spring.datasource.url", () -> parityUrl);
+                }
+                case "sqlserver" -> {
+                    prepareSqlServerParityDatabase(baseUrl, databaseContainer.getUsername(), databaseContainer.getPassword());
+                    String parityUrl = replaceSqlServerDatabase(baseUrl, "schema_parity_db");
+                    registry.add("spring.datasource.url", () -> parityUrl);
+                }
+                case "db2" -> {
+                    registry.add("spring.flyway.schemas", () -> "SCHEMA_PARITY");
+                    registry.add("spring.jpa.properties.hibernate.default_schema", () -> "SCHEMA_PARITY");
+                }
+                default -> {
+                    // Oracle uses the container's default schema; clean/run Flyway directly
+                }
+            }
+        } else {
+            registry.add("spring.datasource.url", () -> "jdbc:h2:mem:schema_parity_db;DB_CLOSE_DELAY=-1;MODE=PostgreSQL");
+            registry.add("spring.datasource.driver-class-name", () -> "org.h2.Driver");
+            registry.add("spring.datasource.username", () -> "sa");
+            registry.add("spring.datasource.password", () -> "password");
+            registry.add("spring.jpa.database-platform", () -> "org.hibernate.dialect.H2Dialect");
+        }
+    }
+
+    private static void prepareMysqlParityDatabase(String baseUrl, String appUser, String password) {
+        try (Connection conn = DriverManager.getConnection(baseUrl, "root", password);
+             Statement stmt = conn.createStatement()) {
+            stmt.execute("CREATE DATABASE IF NOT EXISTS integrationdb_parity");
+            stmt.execute("GRANT ALL PRIVILEGES ON integrationdb_parity.* TO '" + appUser + "'@'%'");
+            stmt.execute("FLUSH PRIVILEGES");
+        } catch (Exception e) {
+            throw new IllegalStateException("Failed to initialize isolated MySQL/MariaDB parity database", e);
+        }
+    }
+
+    private static void prepareSqlServerParityDatabase(String baseUrl, String user, String password) {
+        try (Connection conn = DriverManager.getConnection(baseUrl, user, password);
+             Statement stmt = conn.createStatement()) {
+            stmt.execute("IF DB_ID('schema_parity_db') IS NULL CREATE DATABASE schema_parity_db");
+        } catch (Exception e) {
+            throw new IllegalStateException("Failed to initialize isolated SQL Server parity database", e);
+        }
+    }
+
+    private static String replaceMysqlDatabase(String baseUrl, String targetDbName) {
+        int qIdx = baseUrl.indexOf('?');
+        String prefix = qIdx >= 0 ? baseUrl.substring(0, qIdx) : baseUrl;
+        String suffix = qIdx >= 0 ? baseUrl.substring(qIdx) : "";
+        int lastSlash = prefix.lastIndexOf('/');
+        return prefix.substring(0, lastSlash + 1) + targetDbName + suffix;
+    }
+
+    private static String replaceSqlServerDatabase(String baseUrl, String targetDbName) {
+        if (baseUrl.contains("databaseName=")) {
+            return baseUrl.replaceFirst("databaseName=[^;]+", "databaseName=" + targetDbName);
+        }
+        return baseUrl + (baseUrl.endsWith(";") ? "" : ";") + "databaseName=" + targetDbName;
+    }
 
     @Test
     @DisplayName("Flyway migrations satisfy Hibernate ddl-auto=validate")

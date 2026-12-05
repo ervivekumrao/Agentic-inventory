@@ -34,6 +34,12 @@ updates:
         versions: [">= 3.10.0"]
       - dependency-name: "com.google.protobuf:*"
         versions: [">= 4.0.0"]
+      - dependency-name: "net.javacrumbs.shedlock:*"
+        versions: [">= 6.0.0"]
+      - dependency-name: "net.logstash.logback:logstash-logback-encoder"
+        versions: [">= 9.0"]
+      - dependency-name: "org.mariadb.jdbc:mariadb-java-client"
+        versions: [">= 4.0.0"]
 
   - package-ecosystem: "npm"
     directory: "/web-ui"
@@ -51,6 +57,10 @@ updates:
         versions: [">= 5.0.0"]
       - dependency-name: "recharts"
         versions: [">= 3.0.0"]
+      - dependency-name: "lucide-react"
+        versions: [">= 1.0.0"]
+      - dependency-name: "marked"
+        versions: [">= 16.0.0"]
 
   - package-ecosystem: "pip"
     directory: "/forecasting-service"
@@ -64,6 +74,14 @@ updates:
     ignore:
       - dependency-name: "numpy"
         versions: [">= 2.0.0"]
+      - dependency-name: "pandas"
+        versions: [">= 3.0.0"]
+      - dependency-name: "statsforecast"
+        versions: [">= 2.0.0"]
+      - dependency-name: "pytest"
+        versions: [">= 9.0.0"]
+      - dependency-name: "grpcio*"
+        versions: [">= 1.64.0"]
 
   - package-ecosystem: "docker"
     directory: "/inventory-service"

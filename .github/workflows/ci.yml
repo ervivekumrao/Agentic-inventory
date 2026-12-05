@@ -17,11 +17,25 @@ name: Smart Inventory CI Pipeline
 on:
   workflow_dispatch:
   push:
-    branches: [ main, master, "feature/**", "bugfix/**" ]
+    branches: [ main, master ]
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
+      - '.gitignore'
+      - 'LICENSE'
   pull_request:
     branches: [ main, master ]
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
+      - '.gitignore'
+      - 'LICENSE'
   schedule:
     - cron: '0 2 * * *'
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build-and-test:
@@ -48,7 +62,7 @@ jobs:
         run: chmod +x gradlew
 
       - name: Build & Test Java Microservices (Gradle + JaCoCo 70% Gate)
-        run: ./gradlew check assemble --stacktrace
+        run: ./gradlew check assemble -PskipWebUi --stacktrace
 
       - name: Upload OpenAPI v1 Spec Artifact
         uses: actions/upload-artifact@v4
@@ -103,11 +117,6 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-
       - name: Set up JDK 21
         uses: actions/setup-java@v4
         with:
@@ -132,7 +141,7 @@ jobs:
       - name: Run Certified Database Integration Test
         env:
           TESTCONTAINERS_RYUK_DISABLED: "true"
-        run: ./gradlew :integration-tests:test -PdbMatrix=${{ matrix.db }} -DrequireDocker=true --stacktrace
+        run: ./gradlew :integration-tests:test -PdbMatrix=${{ matrix.db }} -PskipWebUi -DrequireDocker=true --stacktrace
 
   test-supported-databases:
     name: Supported/Experimental Database (${{ matrix.db }})
@@ -147,11 +156,6 @@ jobs:
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: '22'
 
       - name: Set up JDK 21
         uses: actions/setup-java@v4
@@ -179,7 +183,7 @@ jobs:
         env:
           TESTCONTAINERS_RYUK_DISABLED: "true"
         continue-on-error: ${{ matrix.db == 'oracle' || matrix.db == 'db2' }}
-        run: ./gradlew :integration-tests:test -PdbMatrix=${{ matrix.db }} -DrequireDocker=true --stacktrace
+        run: ./gradlew :integration-tests:test -PdbMatrix=${{ matrix.db }} -PskipWebUi -DrequireDocker=true --stacktrace
 
       - name: Write & Upload Database Support Status Artifact
         if: always()
