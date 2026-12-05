@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   useReactTable,
   getCoreRowModel,
@@ -72,6 +72,7 @@ export const InventoryTable: React.FC = () => {
   });
   const [locations, setLocations] = useState<LocationEntity[]>([]);
   const [loading, setLoading] = useState(true);
+  const fetchRequestIdRef = useRef(0);
 
   // Drawer, Import & Add Item & Toast state
   const [selectedItemForDrawer, setSelectedItemForDrawer] = useState<InventoryItem | null>(null);
@@ -147,6 +148,7 @@ export const InventoryTable: React.FC = () => {
   }, [debouncedQuery, warehouseFilter, lowStockOnly, sortParam, page, pageSize]);
 
   const fetchInventory = async () => {
+    const requestId = ++fetchRequestIdRef.current;
     setLoading(true);
     try {
       const response = await getInventory({
@@ -157,11 +159,15 @@ export const InventoryTable: React.FC = () => {
         page,
         size: pageSize,
       });
-      setPagedData(response);
+      if (requestId === fetchRequestIdRef.current) {
+        setPagedData(response);
+      }
     } catch (err) {
       console.error('Failed to load inventory', err);
     } finally {
-      setLoading(false);
+      if (requestId === fetchRequestIdRef.current) {
+        setLoading(false);
+      }
     }
   };
 

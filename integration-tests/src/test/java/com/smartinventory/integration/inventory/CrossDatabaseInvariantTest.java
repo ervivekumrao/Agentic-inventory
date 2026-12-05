@@ -38,9 +38,11 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -92,6 +94,7 @@ class CrossDatabaseInvariantTest extends AbstractDatabaseIT {
 
         AtomicInteger successes = new AtomicInteger(0);
         AtomicInteger failures = new AtomicInteger(0);
+        ConcurrentLinkedQueue<Throwable> unexpectedErrors = new ConcurrentLinkedQueue<>();
 
         for (int i = 0; i < totalRequests; i++) {
             executor.submit(() -> {
@@ -101,8 +104,8 @@ class CrossDatabaseInvariantTest extends AbstractDatabaseIT {
                     successes.incrementAndGet();
                 } catch (IllegalArgumentException e) {
                     failures.incrementAndGet();
-                } catch (Exception e) {
-                    fail("Unexpected exception: " + e.getMessage());
+                } catch (Throwable t) {
+                    unexpectedErrors.add(t);
                 } finally {
                     doneLatch.countDown();
                 }
@@ -110,9 +113,10 @@ class CrossDatabaseInvariantTest extends AbstractDatabaseIT {
         }
 
         startLatch.countDown();
-        doneLatch.await();
+        assertTrue(doneLatch.await(60, TimeUnit.SECONDS), "Timed out waiting for concurrent invariant threads");
         executor.shutdown();
 
+        assertTrue(unexpectedErrors.isEmpty(), () -> "Unexpected exception(s): " + unexpectedErrors);
         assertEquals(10, successes.get(), "Exactly 10 reservations must succeed");
         assertEquals(20, failures.get(), "Exactly 20 requests must fail due to stock limit");
     }

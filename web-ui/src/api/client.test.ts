@@ -102,4 +102,35 @@ describe('apiClient error normalization & cookie/CSRF configuration', () => {
       apiClient.defaults.adapter = originalAdapter;
     }
   });
+
+  it('does not emit auth:unauthorized on 401 from /api/v1/auth/me or /refresh, but emits on protected endpoints', async () => {
+    let unauthorizedEvents = 0;
+    const listener = () => {
+      unauthorizedEvents += 1;
+    };
+    window.addEventListener('auth:unauthorized', listener);
+
+    const originalAdapter = apiClient.defaults.adapter;
+    apiClient.defaults.adapter = (async (config: any) => {
+      throw new AxiosError(
+        'Unauthorized',
+        'ERR_BAD_REQUEST',
+        config,
+        {},
+        { status: 401, statusText: 'Unauthorized', headers: {}, config, data: {} }
+      );
+    }) as any;
+
+    try {
+      await expect(apiClient.get('/api/v1/auth/me')).rejects.toBeDefined();
+      await expect(apiClient.post('/api/v1/auth/refresh')).rejects.toBeDefined();
+      expect(unauthorizedEvents).toBe(0);
+
+      await expect(apiClient.get('/api/v1/inventory')).rejects.toBeDefined();
+      expect(unauthorizedEvents).toBe(1);
+    } finally {
+      apiClient.defaults.adapter = originalAdapter;
+      window.removeEventListener('auth:unauthorized', listener);
+    }
+  });
 });

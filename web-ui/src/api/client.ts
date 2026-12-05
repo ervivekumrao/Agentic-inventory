@@ -48,10 +48,16 @@ apiClient.interceptors.request.use(
   (error) => Promise.reject(error)
 );
 
+export function isAuthLifecycleEndpoint(url?: string): boolean {
+  if (!url) return false;
+  return /\/api(?:\/v\d+)?\/auth\/(?:me|refresh|login|logout|csrf)(?:\?|$)/.test(url);
+}
+
 apiClient.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response && error.response.status === 401) {
+    const requestUrl: string | undefined = error.config?.url;
+    if (error.response && error.response.status === 401 && !isAuthLifecycleEndpoint(requestUrl)) {
       window.dispatchEvent(new Event('auth:unauthorized'));
     }
     return Promise.reject(error);

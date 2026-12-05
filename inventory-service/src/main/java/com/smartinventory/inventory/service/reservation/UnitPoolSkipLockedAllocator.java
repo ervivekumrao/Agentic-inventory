@@ -51,6 +51,7 @@ public class UnitPoolSkipLockedAllocator implements ReservationAllocator {
     private static final Logger log = LoggerFactory.getLogger(UnitPoolSkipLockedAllocator.class);
     public static final String STRATEGY_NAME = "UNIT_POOL_SKIP_LOCKED";
     private static final int MAX_LOCK_ATTEMPTS = 3;
+    private static final int MAX_CONTENTION_RETRIES = 25;
     private static final int BACKOFF_MIN_MS = 5;
     private static final int BACKOFF_MAX_MS = 20;
 
@@ -119,6 +120,17 @@ public class UnitPoolSkipLockedAllocator implements ReservationAllocator {
             replenishPoolFromMasterLedger(sku, quantity - lockedUnits.size());
             List<InventoryReservationUnit> refillBatch = fetchAvailableUnits(sku, quantity);
             mergeUnique(lockedUnits, refillBatch, quantity);
+        }
+
+        if (lockedUnits.size() < quantity) {
+            int extraAttempts = 0;
+            while (lockedUnits.size() < quantity && extraAttempts < MAX_CONTENTION_RETRIES
+                    && unitRepository.countBySkuAndStatus(sku, InventoryReservationUnit.STATUS_AVAILABLE) > 0) {
+                extraAttempts++;
+                sleepJitteredBackoff();
+                List<InventoryReservationUnit> retryBatch = fetchAvailableUnits(sku, quantity - lockedUnits.size());
+                mergeUnique(lockedUnits, retryBatch, quantity);
+            }
         }
 
         if (lockedUnits.size() < quantity) {

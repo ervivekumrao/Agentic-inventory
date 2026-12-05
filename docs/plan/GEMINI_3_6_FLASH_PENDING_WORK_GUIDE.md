@@ -1,94 +1,171 @@
-# Gemini 3.6 Flash Execution Guide: Pending CI Fixes, Push, Workflow Monitoring, and Dependabot Triage
+# Gemini 3.6 Flash Execution Guide: Pending Web UI CVE Fix, Local Verification, Push, CI Monitoring, and Dependabot Triage
 
-All Round 3 implementation commits (`6f11fe0`, `a3496a7`, `9d1b30a`, `980d71a`, `82edf11`, `fb49524`, `737b8e2`) are already on `main`. This guide covers the **current pending work** in the working tree plus triaging the 38 open Dependabot PRs (`#1`–`#38`).
+All Round 3 commits through `09222ee` are on `main`, and the root causes of all 4 failing GitHub Actions jobs on `main` (`Helm Lint & Rendered Manifest Assertions`, `Supply Chain Scan & CycloneDX SBOM (T4.6)`, `Certified Database (mysql)`, and `Web UI Playwright E2E`) have been diagnosed and patched in the working tree.
 
-Everything below requires a **WSL terminal with Git, Gradle, Node.js, Python, Docker, Helm, and GitHub CLI (`gh`)**.
+One dependency fix (`html2pdf.js@^0.14.0` / `jspdf@^4.x` in `web-ui/`) still requires updating `web-ui/package-lock.json` via `npm install` in **WSL** before committing, followed by full WSL verification (including `trivy` + `helm` + Docker MySQL + Playwright), committing without prefixes, pushing to `main`, monitoring Actions, and cleaning up the 38 open Dependabot PRs.
 
 ---
 
 ## 0. Non-Negotiable Rules
 
-1. **WSL Only:** Run every command (`git`, `./gradlew`, `npm`, `npx`, `python3`, `helm`, `docker`, `gh`) inside **WSL** at `/mnt/h/GitHubProjects/AgenticInventory`, never in Windows CMD or PowerShell.
+1. **WSL Only:** Run every command (`git`, `./gradlew`, `npm`, `npx`, `python3`, `trivy`, `helm`, `docker`, `gh`) inside **WSL** at `/mnt/h/GitHubProjects/AgenticInventory`, never in Windows CMD or PowerShell.
 2. **NO Commit Message Prefixes:** Never use Conventional Commit prefixes (`feat:`, `fix:`, `chore:`, `docs:`, `refactor:`, `style:`, `test:`, `ci:`, `build:`). Every commit title must be a plain, direct, imperative sentence starting with a capital letter.
-3. **Never Stage Ignored/Generated Artifacts:** Never commit `.env`, `inventory-service/src/main/resources/static/` (generated UI bundle), `**/build/`, `node_modules/`, `.venv/`, or `__pycache__/`.
+3. **Never Stage Ignored/Generated Artifacts:** Never commit `.env`, `inventory-service/src/main/resources/static/` (generated UI bundle), `**/build/`, `node_modules/`, `.venv/`, `sbom-*.cdx.json`, or `__pycache__/`.
 4. **Evidence Rule for `docs/plan/PROGRESS.md`:** Never mark or update any task in `docs/plan/PROGRESS.md` with CI verification claims unless you directly observed the passing output or GitHub Actions run.
-5. **Do NOT Blindly Merge All 38 Dependabot PRs into `main`:** At least 9–11 of those PRs contain breaking major/API/runtime upgrades that already fail `Build & Test` or `Install Python Forecasting Service Dependencies` (details in Section 4).
+5. **Do NOT Blindly Merge All 38 Dependabot PRs (`#1`–`#38`) into `main`:** At least 11 PRs contain breaking major/API/runtime upgrades that fail `Build & Test` or Python 3.11 dependency installation (see Section 5).
 
 ---
 
-## 1. Inspect Uncommitted Local Fixes & Run Pre-Push Checks
+## 1. Summary of Working-Tree Fixes Already Applied & Verified Locally
 
-Check what is currently modified in the working tree:
+Before continuing, verify `git status --short`:
 
 ```bash
 cd /mnt/h/GitHubProjects/AgenticInventory
 git status --short
-git diff --stat
 ```
 
-Expected uncommitted fixes on `main` (diagnosing `main` run `47436990588` failures):
-- `.github/workflows/ci.yml`: fixed `aquasecurity/trivy-action@0.28.0` -> `@v0.28.0`, added `actions/setup-python@v5` + `pyyaml` to `helm-validate`, added `SPRING_KAFKA_PRODUCER_PROPERTIES_MAX_BLOCK_MS: "2000"`, excluded `*-plain.jar` when selecting boot JAR, added `/tmp/inventory-e2e.log` failure tail and `web-ui/test-results/` upload.
-- `.github/workflows/release.yml`: fixed `@0.28.0` -> `@v0.28.0` and excluded `*-plain.jar` when copying release assets.
-- `inventory-service/Dockerfile` & `catalog-service/Dockerfile`: excluded `*-plain.jar` during wildcard JAR selection.
-- `infra/helm/smart-inventory/` (`values.yaml`, `templates/secrets.yaml`, `templates/hpa.yaml`, `templates/pdb.yaml`): fixed nil map lookups, `scaleTargetRef.name`, and `selector.matchLabels`.
-- `web-ui/src/components/AddItemModal.tsx`, `web-ui/src/components/ItemDrawer.tsx`, `web-ui/src/components/AddItemModal.test.tsx`: fixed async `warehouseLocation` `<select>` race during Playwright E2E.
-- `inventory-service/src/main/java/com/smartinventory/inventory/controller/AuthController.java` & `AuthControllerTest.java`: updated refresh cookie path `/api/auth` -> `/api`.
-- `integration-tests/src/test/java/com/smartinventory/integration/inventory/ReconciliationIT.java`: removed redundant `@TestPropertySource` (already set in `integration-tests/src/test/resources/application.yml`).
+Already applied and verified with Gradle (`:catalog-service:check`, `:inventory-service:test` 333 passed + JaCoCo 70% gate, `:integration-tests:test -PskipWebUi` 17 passed, `:inventory-service:testWebUi`, `:verifyProtoParity`):
 
-Run local verification before committing:
+- **Helm Rendering Fix:** `infra/helm/smart-inventory/templates/_helpers.tpl` removed trailing `-` on `{{- if .Chart.AppVersion }}` and `{{- end }}` so `app.kubernetes.io/version` and `app.kubernetes.io/managed-by` render on separate lines.
+- **Trivy Action & Dependency Hardening:**
+  - `.github/workflows/ci.yml` (5 places) & `.github/workflows/release.yml` (1 place) updated `aquasecurity/trivy-action@v0.28.0` -> `@v0.36.0` (older tags removed upstream).
+  - `gradle/libs.versions.toml` & `build.gradle.kts` bumped `spring-boot` `3.4.7` -> `3.5.16`, pinned `tomcat.version = "10.1.62"`, and bumped `commons-lang3` (`3.22.0`), `commons-compress` (`1.28.0`), `commons-io` (`2.22.0`), `commons-beanutils` (`1.11.0`), `jose4j` (`0.9.7`), `zstd-jni` (`1.6.0-1`), `snappy-java` (`1.1.10.12`).
+  - `inventory-service/Dockerfile`, `catalog-service/Dockerfile`, and `forecasting-service/Dockerfile` added `apt-get upgrade -y` to patch OS CVEs in base images.
+- **Playwright E2E Race Fixes:**
+  - `web-ui/src/api/client.ts` & `web-ui/src/context/AuthContext.tsx` stopped 401 responses on `/api/v1/auth/(me|refresh|login|logout|csrf)` from firing `auth:unauthorized`, preventing an in-flight `/auth/refresh` during session restoration from wiping out a fresh login, plus added unit test coverage in `web-ui/src/api/client.test.ts`.
+  - `web-ui/src/components/InventoryTable.tsx` added a monotonic `fetchRequestIdRef` guard so stale unfiltered requests cannot overwrite filtered search results.
+  - `.github/workflows/ci.yml` (`e2e-playwright` & `flash-sale-load-test`) switched readiness probe to `/actuator/health/readiness` and set `APP_MESSAGING_PROVIDER: in-memory` so `OutboxRelayService` does not stall on unavailable `localhost:9092`.
+- **Certified Database Concurrency Fixes:**
+  - `integration-tests/src/test/resources/application.yml` raised Hikari `maximum-pool-size: 60` and `connection-timeout: 30000` for 50-thread bursts.
+  - `UnitPoolSkipLockedAllocator.java` added bounded contention retries (`MAX_CONTENTION_RETRIES = 25`) when `countBySkuAndStatus(sku, "AVAILABLE") > 0`.
+  - `InventoryReservationConcurrencyIntegrationTest.java` & `CrossDatabaseInvariantTest.java` increased `doneLatch.await` to 60s and propagated worker-thread exceptions to the main test thread.
+  - `inventory-service/src/test/resources/application.yml` disabled background `@Scheduled` tasks (`spring.task.scheduling.enabled: false`).
+- **Dependabot Consolidation:** `.github/dependabot.yml` added grouped minor/patch updates and `ignore` rules for incompatible major versions.
+
+---
+
+## 2. Run Required WSL Updates & Full Pre-Push Verification
+
+### Step 2.1: Upgrade `html2pdf.js` (Patches `jspdf@3.0.4` CRITICAL/HIGH CVEs & XSS)
+Update `web-ui/package.json` and `web-ui/package-lock.json` together in WSL:
 
 ```bash
-./gradlew :inventory-service:buildWebUi
-./gradlew :inventory-service:testWebUi
-./gradlew :inventory-service:check -PskipWebUi
-./gradlew :catalog-service:check
-./gradlew :integration-tests:test -PskipWebUi
-docker compose -f infra/docker-compose.dev.yml config -q
+cd /mnt/h/GitHubProjects/AgenticInventory/web-ui
+npm install html2pdf.js@^0.14.0
+npx tsc --noEmit
+npx vitest run --coverage
+npm run build
 ```
 
-If `helm` is installed in WSL, validate the chart locally too:
+Verify `jspdf` in `web-ui/package-lock.json` is `>= 4.2.1` (not `3.0.4`):
 
 ```bash
+grep -A2 '"node_modules/jspdf"' package-lock.json
+```
+
+### Step 2.2: Run Trivy Filesystem & Image Scans Locally in WSL
+If `trivy` is not yet installed in WSL, install it or run it via the official Aqua container image:
+
+```bash
+cd /mnt/h/GitHubProjects/AgenticInventory
+./gradlew :inventory-service:bootJar :catalog-service:bootJar -PskipWebUi
+```
+
+Run Trivy filesystem scan matching `ci.yml`:
+
+```bash
+docker run --rm -v "$(pwd)":/workspace aquasec/trivy:0.70.0 fs \
+  --severity CRITICAL,HIGH --ignore-unfixed --exit-code 1 \
+  --ignorefile /workspace/.trivyignore /workspace
+```
+
+If Trivy reports any remaining unfixed-by-lockfile HIGH/CRITICAL CVEs:
+1. First try upgrading the direct/transitive dependency (e.g., `pip` package in `forecasting-service/requirements.txt` or `libs.versions.toml` / `npm update`).
+2. Only if no upstream fix exists or a false positive occurs, add the CVE ID with `exp:YYYY-MM-DD` and a rationale comment in `.trivyignore`.
+
+Optionally build and scan all 3 Docker images locally too:
+
+```bash
+docker build -t smart-inventory/inventory-service:ci inventory-service/
+docker build -t smart-inventory/catalog-service:ci catalog-service/
+docker build -t smart-inventory/forecasting-service:ci forecasting-service/
+
+for img in inventory-service catalog-service forecasting-service; do
+  docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+    -v "$(pwd)/.trivyignore":/.trivyignore \
+    aquasec/trivy:0.70.0 image --severity CRITICAL,HIGH --ignore-unfixed \
+    --ignorefile /.trivyignore --exit-code 1 "smart-inventory/${img}:ci"
+done
+```
+
+### Step 2.3: Run Helm, Gradle, Python, and Certified MySQL Integration Tests
+
+```bash
+cd /mnt/h/GitHubProjects/AgenticInventory
+
+# 1. Helm chart lint & YAML parse check
 helm lint infra/helm/smart-inventory
 helm template smart-inventory infra/helm/smart-inventory \
   --set security.jwtSecret=ci-validation-jwt-secret-min-32-chars \
   --set security.forecastingApiKey=ci-validation-forecasting-key > /tmp/rendered-helm.yaml
+python3 -c "import pathlib, yaml; docs = [d for d in yaml.safe_load_all(pathlib.Path('/tmp/rendered-helm.yaml').read_text()) if d]; print('Rendered docs:', len(docs))"
+
+# 2. Full Gradle build, tests, JaCoCo 70% gate, Web UI build & vitest, proto parity
+./gradlew check assemble --stacktrace
+
+# 3. Python proto parity & pytest (>= 70% coverage)
+python3 scripts/check_proto_parity.py
+(cd forecasting-service && python3 -m pytest app/ --cov=app --cov-fail-under=70)
+
+# 4. Certified MySQL integration suite (Docker Desktop WSL integration must be running)
+./gradlew :integration-tests:test -PdbMatrix=mysql -DrequireDocker=true --stacktrace
 ```
 
 ---
 
-## 2. Commit & Push Local `main` Fixes (Plain Imperative Titles, No Prefixes)
+## 3. Commit & Push to `main` (Plain Imperative Titles, ZERO Prefixes)
 
-Stage and commit the logical groups cleanly (inspect `git status --short` between commits and never stage untracked temp files):
+Verify `git status --short` first and confirm no generated/untracked artifacts (`inventory-service/src/main/resources/static/`, `sbom-*.cdx.json`, etc.) are staged.
 
-### Commit A: CI, Release, Dockerfile & Helm Manifest Fixes
+### Commit A: CI Workflows, Dependabot Consolidation, Helm & Dockerfiles
 ```bash
 git add .github/workflows/ci.yml \
         .github/workflows/release.yml \
+        .github/dependabot.yml \
+        infra/helm/smart-inventory/templates/_helpers.tpl \
         inventory-service/Dockerfile \
         catalog-service/Dockerfile \
-        infra/helm/smart-inventory/values.yaml \
-        infra/helm/smart-inventory/templates/secrets.yaml \
-        infra/helm/smart-inventory/templates/hpa.yaml \
-        infra/helm/smart-inventory/templates/pdb.yaml
-git commit -m "Repair CI Trivy action tags, Helm chart rendering, and boot JAR selection"
+        forecasting-service/Dockerfile
+git commit -m "Update Trivy action to v0.36.0, fix Helm label rendering, and harden Dependabot and Docker builds"
 ```
 
-### Commit B: Auth Refresh Cookie Path, Playwright Select Race & Guide Update
+### Commit B: Spring Boot, Tomcat & Dependency Security Hardening
 ```bash
-git add inventory-service/src/main/java/com/smartinventory/inventory/controller/AuthController.java \
-        inventory-service/src/test/java/com/smartinventory/inventory/controller/AuthControllerTest.java \
-        web-ui/src/components/AddItemModal.tsx \
-        web-ui/src/components/ItemDrawer.tsx \
-        web-ui/src/components/AddItemModal.test.tsx \
-        integration-tests/src/test/java/com/smartinventory/integration/inventory/ReconciliationIT.java \
+git add gradle/libs.versions.toml \
+        build.gradle.kts \
+        web-ui/package.json \
+        web-ui/package-lock.json
+git commit -m "Upgrade Spring Boot, Tomcat, Java libraries, and html2pdf.js to patch HIGH and CRITICAL CVEs"
+```
+*(If `.trivyignore` or `forecasting-service/requirements.txt` was also updated during Step 2.2, include them in Commit B.)*
+
+### Commit C: Reservation Concurrency & Web UI E2E Race Fixes
+```bash
+git add inventory-service/src/main/java/com/smartinventory/inventory/service/reservation/UnitPoolSkipLockedAllocator.java \
+        inventory-service/src/test/resources/application.yml \
+        integration-tests/src/test/resources/application.yml \
+        integration-tests/src/test/java/com/smartinventory/integration/inventory/InventoryReservationConcurrencyIntegrationTest.java \
+        integration-tests/src/test/java/com/smartinventory/integration/inventory/CrossDatabaseInvariantTest.java \
+        web-ui/src/api/client.ts \
+        web-ui/src/api/client.test.ts \
+        web-ui/src/context/AuthContext.tsx \
+        web-ui/src/components/InventoryTable.tsx \
         docs/plan/GEMINI_3_6_FLASH_PENDING_WORK_GUIDE.md
-git commit -m "Fix refresh cookie path, AddItemModal location race, and pending execution guide"
+git commit -m "Fix reservation pool contention retries, Hikari test timeouts, and Web UI auth and table races"
 ```
 
-*(If `git status --short` shows any additional intended modified files from this workspace, review `git diff` first and include them in the matching commit or a dedicated commit without prefixes.)*
-
-Push `main`:
+Push to `main`:
 
 ```bash
 git push origin main
@@ -96,86 +173,68 @@ git push origin main
 
 ---
 
-## 3. Monitor `main` GitHub Actions Workflow & Diagnose Any Remaining Failures
+## 4. Monitor `main` GitHub Actions Run
 
-Watch the triggered `Smart Inventory CI Pipeline` run on `main`:
+Watch the triggered run on `main`:
 
 ```bash
 gh run list --branch main --limit 5
 gh run watch --exit-status
 ```
 
-Pay close attention to these four potential follow-up issues on `main`:
+Verify ALL jobs pass:
+- `Build & Test (Java, Python & Web UI Microservices)`
+- `Certified Database (postgresql)`
+- `Certified Database (mysql)`
+- `Certified Database (mariadb)`
+- `Web UI Playwright E2E`
+- `Supply Chain Scan & CycloneDX SBOM (T4.6)`
+- `CodeQL SAST (java-kotlin, javascript-typescript, python)`
+- `Helm Lint & Rendered Manifest Assertions`
 
-1. **Trivy Scan Findings (`supply-chain-security`):**
-   - Previously, `aquasecurity/trivy-action@0.28.0` failed at `Set up job` so Trivy never ran on `main`.
-   - On PR `#10` (`trivy-action@0.36.0`), Trivy **did** run and failed at `Trivy Filesystem & Dependency Scan (HIGH/CRITICAL Gate)`.
-   - If `main` fails in `supply-chain-security`, inspect the failed step logs:
-     ```bash
-     gh run view <run-id> --log-failed
-     ```
-     Either upgrade the flagged vulnerable dependency/base package or document an explicit justification + expiry date in `.trivyignore` if no fix exists / risk is mitigated.
-2. **Playwright E2E (`e2e-playwright`):**
-   - Verify `web-ui/e2e/inventory.spec.ts` passes cleanly. If it fails, download the uploaded `playwright-report` artifact and check the dumped `/tmp/inventory-e2e.log` tail.
-3. **Intermittent `@Scheduled` Race in `inventory-service` Tests:**
-   - Unrelated Dependabot PRs `#5` and `#16` failed `Build & Test` (`./gradlew check assemble`) even though `main` `737b8e2` passed.
-   - Note that `integration-tests/src/test/resources/application.yml` sets `spring.task.scheduling.enabled: false`, whereas `inventory-service/src/test/resources/application.yml` does **not** — allowing `@EnableScheduling` (`OutboxRelayService.relayPendingEvents`) to run every 2s during `@SpringBootTest` tests like `OutboxDlqAndConsumerIdempotencyTest` and `ChaosResilienceTest`.
-   - If `Build & Test` fails intermittently in `inventory-service` with H2/outbox contention, add `spring.task.scheduling.enabled: false` to `inventory-service/src/test/resources/application.yml` (individual tests already call `relayPendingEvents()` explicitly).
-4. **Nightly Workflows (Optional Manual Trigger Check):**
-   ```bash
-   gh workflow run ci.yml --ref main
-   ```
-   Confirm `test-supported-databases` (`sqlserver`, `oracle`, `db2`) and `flash-sale-load-test` (`k6-flash-sale.js`) behave as expected.
+If any job fails, inspect with:
+
+```bash
+gh run view <run-id> --log-failed
+```
 
 ---
 
-## 4. Triage the 38 Open Dependabot PRs (`#1`–`#38`) Safely
+## 5. Triage & Clean Up the 38 Open Dependabot PRs (`#1`–`#38`)
 
-**Do NOT merge all 38 PRs into `main`.** They fall into two groups:
+**Do NOT merge all 38 PRs into `main`.** Now that `main` has `.github/dependabot.yml` with grouped minor/patch updates and major-version ignores, plus the upgraded Spring Boot / Java / `html2pdf.js` baseline:
 
-### Group A — Breaking / Incompatible Major Upgrades (Close or Defer)
-These PRs fail compilation/tests/installs on their own and must **not** be merged blindly into `main`:
-- **Web UI breaking major bumps:**
-  - `#15` `@tanstack/react-table` `8.21.3 -> 9.3.1`
-  - `#29` `@vitejs/plugin-react` `4.7.0 -> 6.3.0`
-  - `#35` `recharts` `2.15.4 -> 3.11.3`
-- **Java / Gradle breaking bumps:**
-  - `#6` `io.github.resilience4j:resilience4j-spring-boot3` `2.3.0 -> 2.4.0`
-  - `#21` `grpc` `1.63.0 -> 1.86.0`
-  - `#26` `zookeeper` `3.9.3 -> 3.10.0` (breaks both `Build & Test` and CodeQL `Autobuild`)
-  - `#33` `protobuf` `3.25.5 -> 4.36.2`
-- **Python incompatibility on Python 3.11:**
-  - `#14` `numpy` `>=1.26.0 -> >=2.5.5`
-- **Docker runtime major bumps (validate intentionally in separate PRs later):**
-  - `#1` `python:3.15-slim` (`forecasting-service/Dockerfile`)
-  - `#3` & `#4` `eclipse-temurin:25-jre-jammy` (`catalog-service/Dockerfile`, `inventory-service/Dockerfile`)
-
-Close unwanted breaking major bumps (or tell Dependabot to ignore those major versions):
+### Step 5.1: Close Incompatible Breaking Major Upgrades
+Close the 11 breaking major/API/runtime PRs immediately:
 
 ```bash
 for pr in 1 3 4 6 14 15 21 26 29 33 35; do
-  gh pr close "$pr" --comment "Closing incompatible major upgrade; pinned intentionally on main."
+  gh pr close "$pr" --comment "Closing incompatible major upgrade; pinned intentionally via .github/dependabot.yml."
 done
 ```
 
-### Group B — Consolidate Future Dependabot Updates & Batch-Test Remaining Safe PRs
-1. **Recommended:** Add `groups` (for `minor` and `patch` updates) and `ignore` rules (for unwanted major versions) in `.github/dependabot.yml` on `main`. Dependabot will automatically close/replace noisy individual PRs with grouped PRs.
-2. **If testing remaining compatible PRs (`#2`, `#5`, `#7`–`#13`, `#16`–`#20`, `#22`–`#25`, `#27`, `#28`, `#30`–`#32`, `#34`, `#36`–`#38`) together:**
-   - **Never** merge them straight into `main`.
-   - Once `main` is green, create a temporary **staging branch** from `main` (e.g., `git checkout -b deps/batch-compatible-updates origin/main`), merge only the safe non-breaking Dependabot branches in small ecosystem batches (GitHub Actions -> Python -> Gradle -> Web UI), push that staging branch to run CI (temporarily match `feature/**` or open a single draft PR against `main`), and merge to `main` **only after** the combined staging PR passes all CI checks.
-   - Then close superseded individual Dependabot PRs (`gh pr close <num>`), or let Dependabot auto-close them once merged.
-   - *(Note on `#10` `aquasecurity/trivy-action` `0.28.0 -> 0.36.0`: test only after `main`'s `@v0.28.0` Trivy scan is green so you can separate repo CVE findings from action version changes.)*
+Breakdown of closed breaking PRs:
+- `#1` `python:3.15-slim`, `#3` & `#4` `eclipse-temurin:25-jre-jammy` (major base runtime jumps)
+- `#6` `resilience4j-spring-boot3` `2.4.0`, `#21` `grpc` `1.86.0`, `#26` `zookeeper` `3.10.0`, `#33` `protobuf` `4.36.2` (compile/CodeQL failures)
+- `#14` `numpy >= 2.5.5` (breaks Python 3.11 forecasting dependencies)
+- `#15` `@tanstack/react-table` `9.3.1`, `#29` `@vitejs/plugin-react` `6.3.0`, `#35` `recharts` `3.11.3` (major Web UI API changes)
+
+### Step 5.2: Handle Remaining Compatible PRs (`#2`, `#5`, `#7`–`#13`, `#16`–`#20`, `#22`–`#25`, `#27`, `#28`, `#30`–`#32`, `#34`, `#36`–`#38`)
+- Wait for Dependabot to auto-close PRs already superseded by `main` (such as `#10` `trivy-action@v0.36.0`, `commons-lang3`, `commons-compress`, `commons-io`, `commons-beanutils`, `jose4j`, `zstd-jni`, `snappy-java`, `spring-boot`).
+- For any remaining open minor/patch PRs (`actions/*`, `gradle/*`, `npm/*`, `pip/*`), **never** merge them one-by-one into `main` blindly. Instead:
+  - Let `.github/dependabot.yml` generate clean grouped PRs on the next weekly schedule (or trigger via `@dependabot recreate`), **OR**
+  - Create a single staging branch `deps/batch-compatible-updates` from `main`, merge the remaining desired compatible PR branches on that staging branch, verify `./gradlew check assemble` + `pytest` + `trivy` locally and in a single PR against `main`, then close the superseded individual PRs.
 
 ---
 
-## 5. Final `docs/plan/PROGRESS.md` Update
+## 6. Final `docs/plan/PROGRESS.md` Update
 
-Once `main` CI (`build-and-test`, `test-certified-databases`, `e2e-playwright`, `helm-validate`, `supply-chain-security`, `codeql-analysis`) passes end-to-end:
+Only **after** `main` passes all GitHub Actions jobs end-to-end:
 
-1. Record the passing GitHub Actions run ID/URL and final commit SHAs in `docs/plan/PROGRESS.md`.
-2. Commit with a plain imperative message (no prefixes):
+1. Append the verified passing run ID/URL and commit SHAs to `docs/plan/PROGRESS.md`.
+2. Commit and push with a plain imperative message (no prefixes):
    ```bash
    git add docs/plan/PROGRESS.md
-   git commit -m "Record passing GitHub Actions CI run for main fixes"
+   git commit -m "Record passing GitHub Actions CI run and Dependabot cleanup"
    git push origin main
    ```

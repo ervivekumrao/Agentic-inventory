@@ -16,7 +16,7 @@
 
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import axios from 'axios';
-import { apiClient, ensureCsrfCookie, readCookie } from '../api/client';
+import { apiClient, ensureCsrfCookie, isAuthLifecycleEndpoint, readCookie } from '../api/client';
 
 export interface User {
   username: string;
@@ -58,7 +58,8 @@ axios.interceptors.request.use(
 axios.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response && error.response.status === 401) {
+    const requestUrl: string | undefined = error.config?.url;
+    if (error.response && error.response.status === 401 && !isAuthLifecycleEndpoint(requestUrl)) {
       if (onUnauthorizedHandler) {
         onUnauthorizedHandler();
       } else {

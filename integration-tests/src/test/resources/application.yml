@@ -21,6 +21,9 @@ spring:
     driver-class-name: org.h2.Driver
     username: sa
     password: password
+    hikari:
+      maximum-pool-size: 60
+      connection-timeout: 30000
   flyway:
     enabled: false
   sql:

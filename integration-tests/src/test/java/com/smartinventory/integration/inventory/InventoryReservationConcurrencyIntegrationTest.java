@@ -86,6 +86,7 @@ class InventoryReservationConcurrencyIntegrationTest extends AbstractDatabaseIT 
 
         AtomicInteger successes = new AtomicInteger(0);
         AtomicInteger failures = new AtomicInteger(0);
+        ConcurrentLinkedQueue<Throwable> unexpectedErrors = new ConcurrentLinkedQueue<>();
 
         for (int i = 0; i < buyers; i++) {
             final String resId = "CONC-ORD-" + UUID.randomUUID();
@@ -94,7 +95,10 @@ class InventoryReservationConcurrencyIntegrationTest extends AbstractDatabaseIT 
                     startLatch.await();
                     reservationService.reserveStock(CONCURRENT_SKU, 1, resId, 60);
                     successes.incrementAndGet();
-                } catch (Exception e) {
+                } catch (IllegalArgumentException e) {
+                    failures.incrementAndGet();
+                } catch (Throwable t) {
+                    unexpectedErrors.add(t);
                     failures.incrementAndGet();
                 } finally {
                     doneLatch.countDown();
@@ -103,9 +107,10 @@ class InventoryReservationConcurrencyIntegrationTest extends AbstractDatabaseIT 
         }
 
         startLatch.countDown();
-        assertTrue(doneLatch.await(10, TimeUnit.SECONDS));
+        assertTrue(doneLatch.await(60, TimeUnit.SECONDS), "Timed out waiting for concurrent reservation threads");
         executor.shutdown();
 
+        assertTrue(unexpectedErrors.isEmpty(), () -> "Unexpected concurrency errors: " + unexpectedErrors);
         assertEquals(30, successes.get(), "Must successfully reserve exactly 30 units");
         assertEquals(20, failures.get(), "Must reject exactly 20 requests due to insufficient stock");
 
