@@ -37,6 +37,7 @@ subprojects {
 
     extra["commons-lang3.version"] = libs.versions.commons.lang3.get()
     extra["assertj.version"] = libs.versions.assertj.get()
+    extra["tomcat.version"] = "10.1.62"
 
     dependencies {
         constraints {
