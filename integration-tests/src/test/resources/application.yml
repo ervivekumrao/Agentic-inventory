@@ -22,7 +22,8 @@ spring:
     username: sa
     password: password
     hikari:
-      maximum-pool-size: 60
+      maximum-pool-size: 30
+      minimum-idle: 2
       connection-timeout: 30000
   flyway:
     enabled: false

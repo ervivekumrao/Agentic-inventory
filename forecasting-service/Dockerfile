@@ -21,7 +21,7 @@ RUN grep -vE '^pytest' requirements.txt > /tmp/requirements-prod.txt && \
     pip install --no-cache-dir --upgrade pip "wheel>=0.46.3" && \
     pip install --no-cache-dir -r /tmp/requirements-prod.txt && \
     pip install --no-cache-dir --upgrade "setuptools>=80.10.2" && \
-    rm -f /tmp/requirements-prod.txt
+    rm -rf /tmp/requirements-prod.txt /usr/local/lib/python*/ensurepip /usr/lib/python*/ensurepip /root/.cache
 COPY app ./app
 COPY data ./data
 COPY train_classifier.py .

@@ -123,13 +123,18 @@ public abstract class AbstractDatabaseIT {
                 yield new PostgreSQLContainer<>("postgres:16-alpine")
                         .withDatabaseName("integrationdb")
                         .withUsername("testuser")
-                        .withPassword("testpass");
+                        .withPassword("testpass")
+                        .withCommand("postgres", "-c", "fsync=off", "-c", "max_connections=300");
             }
         };
     }
 
     @BeforeAll
     static void checkDockerRequirement() {
+        verifyDockerRequirement();
+    }
+
+    public static void verifyDockerRequirement() {
         if (!"h2".equals(targetDb) && databaseContainer == null) {
             boolean failFast = "true".equalsIgnoreCase(System.getenv("CI"))
                     || Boolean.getBoolean("requireDocker");
@@ -139,6 +144,14 @@ public abstract class AbstractDatabaseIT {
             }
             log.warn("{} Integration test suite executing against embedded H2 database in fallback mode.", message);
         }
+    }
+
+    public static JdbcDatabaseContainer<?> getDatabaseContainer() {
+        return databaseContainer;
+    }
+
+    public static String getTargetDb() {
+        return targetDb;
     }
 
     public static boolean isDockerAvailable() {
