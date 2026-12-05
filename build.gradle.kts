@@ -17,7 +17,7 @@
 plugins {
     id("java")
     id("jacoco")
-    id("com.google.protobuf") version "0.9.4" apply false
+    id("com.google.protobuf") version "0.10.1" apply false
 }
 
 allprojects {
