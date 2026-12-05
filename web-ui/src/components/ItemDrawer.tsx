@@ -127,15 +127,16 @@ export const ItemDrawer: React.FC<ItemDrawerProps> = ({ isOpen, item, onClose, o
   }, [isOpen, currentItem, activeTab]);
 
   const fetchLocations = async () => {
+    const fallback: LocationEntity[] = [
+      { code: 'Warehouse-North', name: 'Warehouse North' },
+      { code: 'Warehouse-South', name: 'Warehouse South' },
+      { code: 'Central-Hub', name: 'Central Hub' },
+    ];
     try {
       const locs = await getLocations();
-      setLocations(locs);
+      setLocations(locs.length > 0 ? locs : fallback);
     } catch {
-      setLocations([
-        { code: 'Warehouse-North', name: 'Warehouse North' },
-        { code: 'Warehouse-South', name: 'Warehouse South' },
-        { code: 'Central-Hub', name: 'Central Hub' },
-      ]);
+      setLocations(fallback);
     }
   };
 

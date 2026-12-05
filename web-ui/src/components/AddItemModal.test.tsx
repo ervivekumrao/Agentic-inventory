@@ -132,4 +132,37 @@ describe('AddItemModal Component', () => {
       expect(screen.getByText('Inventory item for SKU TEST-SKU-100 already exists.')).toBeInTheDocument();
     });
   });
+
+  it('submits immediately with fallback Warehouse-North even when locations API returns empty', async () => {
+    vi.mocked(locationsApi.getLocations).mockResolvedValue([]);
+    vi.mocked(inventoryApi.createInventoryItem).mockResolvedValue({
+      id: 2,
+      sku: 'FAST-E2E-SKU',
+      quantity: 10,
+      reorderThreshold: 5,
+      warehouseLocation: 'Warehouse-North',
+    });
+
+    const handleSuccess = vi.fn();
+    render(
+      <AuthProvider initialUser={managerUser}>
+        <AddItemModal isOpen={true} onClose={vi.fn()} onSuccess={handleSuccess} />
+      </AuthProvider>
+    );
+
+    fireEvent.change(screen.getByLabelText(/SKU Code/i), { target: { value: 'FAST-E2E-SKU' } });
+    fireEvent.change(screen.getByLabelText(/Initial Quantity/i), { target: { value: '10' } });
+    fireEvent.change(screen.getByLabelText(/Reorder Threshold/i), { target: { value: '5' } });
+    fireEvent.click(screen.getByRole('button', { name: /Create Item/i }));
+
+    await waitFor(() => {
+      expect(inventoryApi.createInventoryItem).toHaveBeenCalledWith({
+        sku: 'FAST-E2E-SKU',
+        quantity: 10,
+        reorderThreshold: 5,
+        warehouseLocation: 'Warehouse-North',
+      });
+      expect(handleSuccess).toHaveBeenCalled();
+    });
+  });
 });

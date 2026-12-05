@@ -29,12 +29,18 @@ interface AddItemModalProps {
   onSuccess: () => void;
 }
 
+const DEFAULT_LOCATIONS: LocationEntity[] = [
+  { code: 'Warehouse-North', name: 'Warehouse North' },
+  { code: 'Warehouse-South', name: 'Warehouse South' },
+  { code: 'Central-Hub', name: 'Central Hub' },
+];
+
 export const AddItemModal: React.FC<AddItemModalProps> = ({ isOpen, onClose, onSuccess }) => {
   const [sku, setSku] = useState('');
   const [quantity, setQuantity] = useState<number | ''>(0);
   const [reorderThreshold, setReorderThreshold] = useState<number | ''>(10);
-  const [warehouseLocation, setWarehouseLocation] = useState('');
-  const [locations, setLocations] = useState<LocationEntity[]>([]);
+  const [warehouseLocation, setWarehouseLocation] = useState(DEFAULT_LOCATIONS[0].code);
+  const [locations, setLocations] = useState<LocationEntity[]>(DEFAULT_LOCATIONS);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [generalError, setGeneralError] = useState<string | null>(null);
@@ -48,33 +54,30 @@ export const AddItemModal: React.FC<AddItemModalProps> = ({ isOpen, onClose, onS
 
   useEffect(() => {
     if (isOpen) {
-      fetchLocations();
       setSku('');
       setQuantity(0);
       setReorderThreshold(10);
-      setWarehouseLocation('');
+      setWarehouseLocation(DEFAULT_LOCATIONS[0].code);
       setFieldErrors({});
       setGeneralError(null);
       setShowAddLocation(false);
+      fetchLocations();
     }
   }, [isOpen]);
 
   const fetchLocations = async () => {
     try {
       const locs = await getLocations();
-      setLocations(locs);
-      if (locs.length > 0) {
-        setWarehouseLocation((prev) => prev || locs[0].code);
-      } else {
-        setWarehouseLocation((prev) => prev || 'Warehouse-North');
-      }
+      const resolved = locs.length > 0 ? locs : DEFAULT_LOCATIONS;
+      setLocations(resolved);
+      setWarehouseLocation((prev) =>
+        prev && resolved.some((l) => l.code === prev) ? prev : resolved[0].code
+      );
     } catch {
-      setLocations([
-        { code: 'Warehouse-North', name: 'Warehouse North' },
-        { code: 'Warehouse-South', name: 'Warehouse South' },
-        { code: 'Central-Hub', name: 'Central Hub' },
-      ]);
-      setWarehouseLocation((prev) => prev || 'Warehouse-North');
+      setLocations(DEFAULT_LOCATIONS);
+      setWarehouseLocation((prev) =>
+        prev && DEFAULT_LOCATIONS.some((l) => l.code === prev) ? prev : DEFAULT_LOCATIONS[0].code
+      );
     }
   };
 

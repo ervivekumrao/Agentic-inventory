@@ -80,7 +80,7 @@ class AuthControllerTest {
         assertThat(setCookies).anyMatch(c -> c.contains("accessToken=mocked.jwt.token")
                 && c.contains("HttpOnly") && c.contains("SameSite=Lax") && c.contains("Path=/"));
         assertThat(setCookies).anyMatch(c -> c.contains("refreshToken=mocked.refresh.token")
-                && c.contains("HttpOnly") && c.contains("SameSite=Lax") && c.contains("Path=/api/auth"));
+                && c.contains("HttpOnly") && c.contains("SameSite=Lax") && c.contains("Path=/api"));
     }
 
     @Test
