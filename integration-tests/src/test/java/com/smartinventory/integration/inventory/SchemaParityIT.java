@@ -23,6 +23,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 
 import javax.sql.DataSource;
 import java.sql.Connection;
@@ -45,6 +47,49 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
         }
 )
 class SchemaParityIT extends AbstractDatabaseIT {
+
+    @DynamicPropertySource
+    static void configureParityDatabase(DynamicPropertyRegistry registry) {
+        if (databaseContainer != null && databaseContainer.isRunning()) {
+            String baseUrl = databaseContainer.getJdbcUrl();
+            String parityUrl = getParityUrl(targetDb, baseUrl);
+            registry.add("spring.datasource.url", () -> parityUrl);
+            registry.add("spring.datasource.username", databaseContainer::getUsername);
+            registry.add("spring.datasource.password", databaseContainer::getPassword);
+            registry.add("spring.datasource.driver-class-name", databaseContainer::getDriverClassName);
+            registry.add("spring.jpa.database-platform", () -> "");
+            registry.add("inventory.database.type", () -> mapDbTypeEnum(targetDb));
+
+            if ("postgresql".equals(targetDb) || "oracle".equals(targetDb) || "db2".equals(targetDb)) {
+                registry.add("spring.flyway.schemas", () -> "schema_parity");
+                registry.add("spring.jpa.properties.hibernate.default_schema", () -> "schema_parity");
+            }
+        } else {
+            registry.add("spring.datasource.url", () -> "jdbc:h2:mem:schema_parity_db;DB_CLOSE_DELAY=-1;MODE=PostgreSQL");
+            registry.add("spring.datasource.driver-class-name", () -> "org.h2.Driver");
+            registry.add("spring.datasource.username", () -> "sa");
+            registry.add("spring.datasource.password", () -> "password");
+            registry.add("spring.jpa.database-platform", () -> "org.hibernate.dialect.H2Dialect");
+        }
+    }
+
+    private static String getParityUrl(String db, String baseUrl) {
+        return switch (db) {
+            case "mysql", "mariadb" -> {
+                if (baseUrl.contains("?")) {
+                    yield baseUrl.replace("/integrationdb?", "/integrationdb_parity?createDatabaseIfNotExist=true&");
+                }
+                yield baseUrl.replace("/integrationdb", "/integrationdb_parity") + "?createDatabaseIfNotExist=true";
+            }
+            case "sqlserver" -> {
+                if (baseUrl.contains("databaseName=")) {
+                    yield baseUrl.replace("databaseName=integrationdb", "databaseName=schema_parity_db") + ";createDatabaseIfNotExist=true";
+                }
+                yield baseUrl + ";databaseName=schema_parity_db;createDatabaseIfNotExist=true";
+            }
+            default -> baseUrl;
+        };
+    }
 
     @Autowired
     private DataSource dataSource;
