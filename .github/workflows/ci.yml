@@ -251,6 +251,7 @@ jobs:
           INVENTORY_DB_TYPE: POSTGRESQL
           APP_JWT_SECRET: ci-playwright-e2e-jwt-secret-key-minimum-32-bytes
           SPRING_KAFKA_BOOTSTRAP_SERVERS: localhost:9092
+          SPRING_KAFKA_LISTENER_AUTO_STARTUP: "false"
         run: |
           ./gradlew :inventory-service:bootJar -PskipWebUi
           nohup java -jar inventory-service/build/libs/inventory-service-*.jar > /tmp/inventory-e2e.log 2>&1 &
@@ -321,6 +322,7 @@ jobs:
           INVENTORY_RESERVATION_STRATEGY: UNIT_POOL_SKIP_LOCKED
           APP_JWT_SECRET: ci-flash-sale-k6-jwt-secret-key-minimum-32-bytes
           SPRING_KAFKA_BOOTSTRAP_SERVERS: localhost:9092
+          SPRING_KAFKA_LISTENER_AUTO_STARTUP: "false"
         run: |
           ./gradlew :inventory-service:bootJar -PskipWebUi
           nohup java -jar inventory-service/build/libs/inventory-service-*.jar > /tmp/inventory-k6.log 2>&1 &
@@ -375,7 +377,7 @@ jobs:
         run: ./gradlew :inventory-service:bootJar :catalog-service:bootJar -PskipWebUi
 
       - name: Trivy Filesystem & Dependency Scan (HIGH/CRITICAL Gate)
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@v0.28.0
         with:
           scan-type: 'fs'
           scan-ref: '.'
@@ -385,7 +387,7 @@ jobs:
           trivyignores: '.trivyignore'
 
       - name: Generate CycloneDX SBOM (Repository)
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@v0.28.0
         with:
           scan-type: 'fs'
           scan-ref: '.'
@@ -399,7 +401,7 @@ jobs:
           docker build -t smart-inventory/forecasting-service:ci forecasting-service/
 
       - name: Trivy Scan inventory-service Image
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@v0.28.0
         with:
           image-ref: 'smart-inventory/inventory-service:ci'
           severity: 'CRITICAL,HIGH'
@@ -408,7 +410,7 @@ jobs:
           trivyignores: '.trivyignore'
 
       - name: Trivy Scan catalog-service Image
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@v0.28.0
         with:
           image-ref: 'smart-inventory/catalog-service:ci'
           severity: 'CRITICAL,HIGH'
@@ -417,7 +419,7 @@ jobs:
           trivyignores: '.trivyignore'
 
       - name: Trivy Scan forecasting-service Image
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@v0.28.0
         with:
           image-ref: 'smart-inventory/forecasting-service:ci'
           severity: 'CRITICAL,HIGH'
@@ -489,6 +491,7 @@ jobs:
             --set security.jwtSecret=ci-validation-jwt-secret-min-32-chars \
             --set security.forecastingApiKey=ci-validation-forecasting-key > /tmp/rendered-helm.yaml
 
+          python3 -m pip install pyyaml
           python3 - << 'EOF'
           import pathlib, yaml
 
