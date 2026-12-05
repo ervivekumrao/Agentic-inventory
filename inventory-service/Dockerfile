@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-FROM eclipse-temurin:21-jre-jammy AS builder
+FROM eclipse-temurin:25-jre-jammy AS builder
 WORKDIR /app
 ARG JAR_FILE=build/libs/*.jar
 ARG BUILD_JWT_SECRET=build-time-training-secret-key-64-bytes-min-length-0123456789abcdef
@@ -39,7 +39,7 @@ RUN JAR_PATH=$(ls /tmp/libs/*.jar | grep -v -- '-plain\.jar$' | head -n 1) && \
          -jar app.jar && \
     test -s /app/cds/app.jsa
 
-FROM eclipse-temurin:21-jre-jammy
+FROM eclipse-temurin:25-jre-jammy
 RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
 RUN groupadd -r appgroup && useradd -r -u 10001 -g appgroup appuser
 WORKDIR /app
