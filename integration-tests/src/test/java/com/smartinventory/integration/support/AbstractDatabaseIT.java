@@ -114,7 +114,9 @@ public abstract class AbstractDatabaseIT {
                         .acceptLicense()
                         .withDatabaseName("integrationdb")
                         .withUsername("testuser")
-                        .withPassword("testpass");
+                        .withPassword("testpass")
+                        .withEnv("AUTOCONFIG", "false")
+                        .withEnv("ARCHIVE_LOGS", "false");
             }
             default -> {
                 log.info("Starting Testcontainers PostgreSQL 16 container...");
