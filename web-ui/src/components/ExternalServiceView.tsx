@@ -211,7 +211,7 @@ export const ExternalServiceView: React.FC<ExternalServiceViewProps> = ({ servic
             src={iframeUrl}
             title={config.name}
             onError={() => setHasError(true)}
-            className="w-full h-full border-none rounded-2xl bg-white dark:bg-slate-900 iframe-invert-light transition-all duration-300"
+            className="w-full h-full border-none rounded-2xl bg-white dark:bg-slate-900 transition-all duration-300"
           />
         )}
       </div>

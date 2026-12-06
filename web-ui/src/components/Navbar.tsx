@@ -305,19 +305,21 @@ export const Navbar: React.FC<NavbarProps> = ({
             AI Workspace
           </button>
 
-          <button
-            role="tab"
-            aria-selected={activeTab === 'logging'}
-            onClick={() => handleTabClick('logging')}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-all focus:outline-none focus:ring-2 focus:ring-amber-500 ${
-              activeTab === 'logging'
-                ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30 shadow-sm'
-                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-800/50'
-            }`}
-          >
-            <ShieldAlert className="w-3.5 h-3.5" />
-            Log Admin
-          </button>
+          {isAuthenticated && isAdminOrManager && (
+            <button
+              role="tab"
+              aria-selected={activeTab === 'logging'}
+              onClick={() => handleTabClick('logging')}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-all focus:outline-none focus:ring-2 focus:ring-amber-500 ${
+                activeTab === 'logging'
+                  ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30 shadow-sm'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-800/50'
+              }`}
+            >
+              <ShieldAlert className="w-3.5 h-3.5" />
+              Log Admin
+            </button>
+          )}
 
           {isAuthenticated && isAdminOrManager && (
             <button
@@ -335,64 +337,68 @@ export const Navbar: React.FC<NavbarProps> = ({
             </button>
           )}
 
-          {/* Additional External Service Tabs */}
-          <div className="h-4 w-[1px] bg-slate-300 dark:bg-slate-800 mx-1 shrink-0" />
+          {/* Additional External Service Tabs (ADMIN / MANAGER only) */}
+          {isAuthenticated && isAdminOrManager && (
+            <>
+              <div className="h-4 w-[1px] bg-slate-300 dark:bg-slate-800 mx-1 shrink-0" />
 
-          <button
-            role="tab"
-            aria-selected={activeTab === 'catalog-service'}
-            onClick={() => handleTabClick('catalog-service')}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-all focus:outline-none focus:ring-2 focus:ring-sky-500 ${
-              activeTab === 'catalog-service'
-                ? 'bg-sky-500/15 text-sky-600 dark:text-sky-400 border border-sky-500/30 shadow-sm'
-                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-800/50'
-            }`}
-          >
-            <BookOpen className="w-3.5 h-3.5 text-sky-500" />
-            Catalog Service
-          </button>
+              <button
+                role="tab"
+                aria-selected={activeTab === 'catalog-service'}
+                onClick={() => handleTabClick('catalog-service')}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-all focus:outline-none focus:ring-2 focus:ring-sky-500 ${
+                  activeTab === 'catalog-service'
+                    ? 'bg-sky-500/15 text-sky-600 dark:text-sky-400 border border-sky-500/30 shadow-sm'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-800/50'
+                }`}
+              >
+                <BookOpen className="w-3.5 h-3.5 text-sky-500" />
+                Catalog Service
+              </button>
 
-          <button
-            role="tab"
-            aria-selected={activeTab === 'forecasting-service'}
-            onClick={() => handleTabClick('forecasting-service')}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-all focus:outline-none focus:ring-2 focus:ring-emerald-500 ${
-              activeTab === 'forecasting-service'
-                ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 shadow-sm'
-                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-800/50'
-            }`}
-          >
-            <TrendingUp className="w-3.5 h-3.5 text-emerald-500" />
-            Forecasting Service
-          </button>
+              <button
+                role="tab"
+                aria-selected={activeTab === 'forecasting-service'}
+                onClick={() => handleTabClick('forecasting-service')}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-all focus:outline-none focus:ring-2 focus:ring-emerald-500 ${
+                  activeTab === 'forecasting-service'
+                    ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 shadow-sm'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-800/50'
+                }`}
+              >
+                <TrendingUp className="w-3.5 h-3.5 text-emerald-500" />
+                Forecasting Service
+              </button>
 
-          <button
-            role="tab"
-            aria-selected={activeTab === 'grafana'}
-            onClick={() => handleTabClick('grafana')}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-all focus:outline-none focus:ring-2 focus:ring-orange-500 ${
-              activeTab === 'grafana'
-                ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30 shadow-sm'
-                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-800/50'
-            }`}
-          >
-            <BarChart2 className="w-3.5 h-3.5 text-amber-500" />
-            Grafana
-          </button>
+              <button
+                role="tab"
+                aria-selected={activeTab === 'grafana'}
+                onClick={() => handleTabClick('grafana')}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-all focus:outline-none focus:ring-2 focus:ring-orange-500 ${
+                  activeTab === 'grafana'
+                    ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30 shadow-sm'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-800/50'
+                }`}
+              >
+                <BarChart2 className="w-3.5 h-3.5 text-amber-500" />
+                Grafana
+              </button>
 
-          <button
-            role="tab"
-            aria-selected={activeTab === 'prometheus'}
-            onClick={() => handleTabClick('prometheus')}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-all focus:outline-none focus:ring-2 focus:ring-rose-500 ${
-              activeTab === 'prometheus'
-                ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/30 shadow-sm'
-                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-800/50'
-            }`}
-          >
-            <Flame className="w-3.5 h-3.5 text-rose-500" />
-            Prometheus
-          </button>
+              <button
+                role="tab"
+                aria-selected={activeTab === 'prometheus'}
+                onClick={() => handleTabClick('prometheus')}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-all focus:outline-none focus:ring-2 focus:ring-rose-500 ${
+                  activeTab === 'prometheus'
+                    ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/30 shadow-sm'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-800/50'
+                }`}
+              >
+                <Flame className="w-3.5 h-3.5 text-rose-500" />
+                Prometheus
+              </button>
+            </>
+          )}
         </nav>
 
         {canScrollRight && (
