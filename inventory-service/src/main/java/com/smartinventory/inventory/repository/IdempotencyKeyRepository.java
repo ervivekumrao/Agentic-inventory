@@ -36,4 +36,16 @@ public interface IdempotencyKeyRepository extends JpaRepository<IdempotencyKeyRe
     @Modifying
     @Query("DELETE FROM IdempotencyKeyRecord r WHERE r.actor = :actor AND r.idempotencyKey = :key AND r.status = 'IN_PROGRESS'")
     int deleteInProgress(@Param("actor") String actor, @Param("key") String key);
+
+    @Modifying
+    @Query("UPDATE IdempotencyKeyRecord r SET r.createdAt = :now, r.expiresAt = :expiresAt, r.endpoint = :endpoint, r.requestHash = :requestHash WHERE r.actor = :actor AND r.idempotencyKey = :key AND r.status = 'IN_PROGRESS' AND r.createdAt = :seenCreatedAt")
+    int takeoverStaleInProgress(
+            @Param("actor") String actor,
+            @Param("key") String key,
+            @Param("requestHash") String requestHash,
+            @Param("endpoint") String endpoint,
+            @Param("now") Instant now,
+            @Param("expiresAt") Instant expiresAt,
+            @Param("seenCreatedAt") Instant seenCreatedAt
+    );
 }

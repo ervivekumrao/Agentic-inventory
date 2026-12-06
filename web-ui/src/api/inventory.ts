@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { apiClient } from './client';
+import { apiClient, createIdempotencyHeader } from './client';
 import {
   InventoryItem,
   CreateInventoryItemRequest,
@@ -52,7 +52,7 @@ export async function getInventoryBySku(sku: string): Promise<InventoryItem> {
 }
 
 export async function createInventoryItem(req: CreateInventoryItemRequest): Promise<InventoryItem> {
-  const response = await apiClient.post<InventoryItem>('/api/v1/inventory', req);
+  const response = await apiClient.post<InventoryItem>('/api/v1/inventory', req, { headers: createIdempotencyHeader() });
   return response.data;
 }
 
@@ -62,7 +62,7 @@ export async function updateInventoryItem(sku: string, req: UpdateInventoryItemR
 }
 
 export async function adjustStock(sku: string, req: StockAdjustmentRequest): Promise<InventoryItem> {
-  const response = await apiClient.post<InventoryItem>(`/api/v1/inventory/${encodeURIComponent(sku)}/adjust`, req);
+  const response = await apiClient.post<InventoryItem>(`/api/v1/inventory/${encodeURIComponent(sku)}/adjust`, req, { headers: createIdempotencyHeader() });
   return response.data;
 }
 
@@ -83,6 +83,6 @@ export async function getInventoryLocations(sku: string): Promise<StockPosition[
 }
 
 export async function transferStock(req: StockTransferRequest): Promise<StockTransferResponse> {
-  const response = await apiClient.post<StockTransferResponse>('/api/v1/inventory/transfers', req);
+  const response = await apiClient.post<StockTransferResponse>('/api/v1/inventory/transfers', req, { headers: createIdempotencyHeader() });
   return response.data;
 }

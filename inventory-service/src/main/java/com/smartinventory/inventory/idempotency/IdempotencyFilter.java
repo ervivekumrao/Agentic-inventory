@@ -27,6 +27,7 @@ import jakarta.servlet.ServletInputStream;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletRequestWrapper;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -59,6 +60,9 @@ public class IdempotencyFilter extends OncePerRequestFilter {
     private final IdempotencyService idempotencyService;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
+    @Value("${inventory.idempotency.max-body-bytes:5242880}")
+    private long maxBodyBytes = 5242880;
+
     public IdempotencyFilter(IdempotencyService idempotencyService) {
         this.idempotencyService = idempotencyService;
     }
@@ -88,7 +92,19 @@ public class IdempotencyFilter extends OncePerRequestFilter {
         }
 
         String actor = ActorContext.currentActorOr("anonymous");
+
+        long contentLength = request.getContentLengthLong();
+        if (contentLength > maxBodyBytes) {
+            writeJsonError(response, HttpStatus.PAYLOAD_TOO_LARGE, "Idempotent request body exceeds maximum allowed size of " + maxBodyBytes + " bytes.");
+            return;
+        }
+
         byte[] bodyBytes = request.getInputStream().readAllBytes();
+        if (bodyBytes.length > maxBodyBytes) {
+            writeJsonError(response, HttpStatus.PAYLOAD_TOO_LARGE, "Idempotent request body exceeds maximum allowed size of " + maxBodyBytes + " bytes.");
+            return;
+        }
+
         String requestHash = idempotencyService.computeRequestHash(request.getMethod(), path, bodyBytes);
 
         LookupOutcome outcome = idempotencyService.acquireOrLookup(actor, key, path, requestHash);

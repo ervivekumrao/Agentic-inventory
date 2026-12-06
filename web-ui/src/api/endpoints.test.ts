@@ -50,14 +50,18 @@ import {
   updateMyPassword,
 } from './users';
 
-vi.mock('./client', () => ({
-  apiClient: {
-    get: vi.fn(),
-    post: vi.fn(),
-    put: vi.fn(),
-    delete: vi.fn(),
-  },
-}));
+vi.mock('./client', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./client')>();
+  return {
+    ...actual,
+    apiClient: {
+      get: vi.fn(),
+      post: vi.fn(),
+      put: vi.fn(),
+      delete: vi.fn(),
+    },
+  };
+});
 
 describe('API Endpoint Wrappers', () => {
   beforeEach(() => {
@@ -87,12 +91,16 @@ describe('API Endpoint Wrappers', () => {
       reorderThreshold: 2,
       warehouseLocation: 'WH-1',
     });
-    expect(apiClient.post).toHaveBeenCalledWith('/api/v1/inventory', {
-      sku: 'SKU-1',
-      quantity: 10,
-      reorderThreshold: 2,
-      warehouseLocation: 'WH-1',
-    });
+    expect(apiClient.post).toHaveBeenCalledWith(
+      '/api/v1/inventory',
+      {
+        sku: 'SKU-1',
+        quantity: 10,
+        reorderThreshold: 2,
+        warehouseLocation: 'WH-1',
+      },
+      { headers: expect.objectContaining({ 'Idempotency-Key': expect.any(String) }) }
+    );
 
     await updateInventoryItem('SKU/1', { reorderThreshold: 5, warehouseLocation: 'WH-2' });
     expect(apiClient.put).toHaveBeenCalledWith('/api/v1/inventory/SKU%2F1', {
@@ -101,10 +109,14 @@ describe('API Endpoint Wrappers', () => {
     });
 
     await adjustStock('SKU/1', { quantityChange: -2, transactionType: 'OUTBOUND' });
-    expect(apiClient.post).toHaveBeenCalledWith('/api/v1/inventory/SKU%2F1/adjust', {
-      quantityChange: -2,
-      transactionType: 'OUTBOUND',
-    });
+    expect(apiClient.post).toHaveBeenCalledWith(
+      '/api/v1/inventory/SKU%2F1/adjust',
+      {
+        quantityChange: -2,
+        transactionType: 'OUTBOUND',
+      },
+      { headers: expect.objectContaining({ 'Idempotency-Key': expect.any(String) }) }
+    );
 
     await deleteInventoryItem('SKU/1');
     expect(apiClient.delete).toHaveBeenCalledWith('/api/v1/inventory/SKU%2F1');
@@ -123,12 +135,16 @@ describe('API Endpoint Wrappers', () => {
       toLocationId: 'WH-2',
       quantity: 3,
     });
-    expect(apiClient.post).toHaveBeenCalledWith('/api/v1/inventory/transfers', {
-      sku: 'SKU-1',
-      fromLocationId: 'WH-1',
-      toLocationId: 'WH-2',
-      quantity: 3,
-    });
+    expect(apiClient.post).toHaveBeenCalledWith(
+      '/api/v1/inventory/transfers',
+      {
+        sku: 'SKU-1',
+        fromLocationId: 'WH-1',
+        toLocationId: 'WH-2',
+        quantity: 3,
+      },
+      { headers: expect.objectContaining({ 'Idempotency-Key': expect.any(String) }) }
+    );
   });
 
   it('calls locations, suppliers, purchaseOrders, and system endpoints', async () => {

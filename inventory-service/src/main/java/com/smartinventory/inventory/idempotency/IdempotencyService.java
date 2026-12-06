@@ -24,6 +24,7 @@ import jakarta.persistence.PersistenceContext;
 import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -45,6 +46,8 @@ public class IdempotencyService {
 
     private static final Logger log = LoggerFactory.getLogger(IdempotencyService.class);
     public static final Duration DEFAULT_TTL = Duration.ofHours(24);
+    @Value("${inventory.idempotency.in-progress-timeout:PT5M}")
+    private Duration inProgressTimeout = Duration.ofMinutes(5);
     public static final int MAX_STORED_BODY_LENGTH = 8192;
     private static final int MAX_ACTOR_LENGTH = 128;
 
@@ -110,6 +113,12 @@ public class IdempotencyService {
                 }
 
                 if (IdempotencyKeyRecord.STATUS_IN_PROGRESS.equals(existing.getStatus())) {
+                    if (existing.getCreatedAt().plus(inProgressTimeout).isBefore(now)) {
+                        int takeoverCount = repository.takeoverStaleInProgress(actor, key, requestHash, endpoint, now, now.plus(DEFAULT_TTL), existing.getCreatedAt());
+                        if (takeoverCount > 0) {
+                            return LookupOutcome.acquired();
+                        }
+                    }
                     return LookupOutcome.inProgress();
                 }
 
