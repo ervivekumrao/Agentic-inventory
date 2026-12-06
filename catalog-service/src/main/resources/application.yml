@@ -31,6 +31,7 @@ springdoc:
     operations-sorter: alpha
     tags-sorter: alpha
     display-request-duration: true
+    custom-path: /swagger-ui/custom.css
 server:
   port: ${SERVER_PORT:8082}
   shutdown: graceful
