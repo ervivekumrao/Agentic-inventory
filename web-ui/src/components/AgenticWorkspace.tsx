@@ -1,7 +1,24 @@
+/*
+ * Copyright (c) 2026 Vivek Umrao.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
 import React, { useState, useRef, useEffect } from 'react';
 import { apiClient } from '../api/client';
 import { Bot, Send, User, Download, FileSpreadsheet, FileText, Sparkles, ThumbsUp, ThumbsDown, Check, Loader2, Wrench, AlertTriangle } from 'lucide-react';
 import { marked } from 'marked';
+DOMPurify;
 import DOMPurify from 'dompurify';
 import * as XLSX from 'xlsx';
 import { Document, Packer, Paragraph, TextRun } from 'docx';
@@ -149,7 +166,7 @@ export const AgenticWorkspace: React.FC = () => {
   };
 
   return (
-    <div className="flex flex-col h-[calc(100vh-8.5rem)] rounded-2xl bg-slate-900/80 border border-slate-800 shadow-2xl overflow-hidden">
+    <div className="flex flex-col h-[calc(100vh-8.5rem)] rounded-2xl bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden transition-colors">
       {/* Messages Scroll Area */}
       <div className="flex-1 overflow-y-auto p-6 space-y-6">
         {messages.map((msg) => (
@@ -168,26 +185,26 @@ export const AgenticWorkspace: React.FC = () => {
             </div>
 
             <div className={`max-w-3xl space-y-2 ${msg.sender === 'user' ? 'items-end' : ''}`}>
-              <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-400">
-                <span className="font-semibold text-slate-300">
+              <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+                <span className="font-semibold text-slate-800 dark:text-slate-300">
                   {msg.sender === 'user' ? 'You' : 'Agentic Assistant'}
                 </span>
                 <span>{msg.timestamp}</span>
 
                 {msg.dataScope && (
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-500/10 text-sky-400 border border-sky-500/30">
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-500/10 text-sky-600 dark:text-sky-400 border border-sky-500/30">
                     DATA SCOPE: {msg.dataScope.scope} ({msg.dataScope.rowCount} records)
                   </span>
                 )}
 
                 {msg.riskLevel && (
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/10 text-amber-400 border border-amber-500/30">
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/30">
                     RISK: {msg.riskLevel}
                   </span>
                 )}
 
                 {msg.unverified && (
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/10 text-rose-400 border border-rose-500/30 flex items-center gap-1">
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/30 flex items-center gap-1">
                     <AlertTriangle className="w-3 h-3" /> UNVERIFIED NUMERICAL CLAIMS
                   </span>
                 )}
@@ -198,7 +215,7 @@ export const AgenticWorkspace: React.FC = () => {
                 className={`p-4 rounded-2xl text-sm leading-relaxed overflow-x-auto ${
                   msg.sender === 'user'
                     ? 'bg-sky-600 text-white rounded-tr-none shadow-lg'
-                    : 'bg-slate-950 border border-slate-800 text-slate-200 rounded-tl-none shadow-md prose prose-invert max-w-none'
+                    : 'bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-200 rounded-tl-none shadow-md prose dark:prose-invert max-w-none'
                 }`}
                 aria-live={msg.sender === 'agent' ? 'polite' : 'off'}
                 dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(marked.parse(msg.text) as string) }}
@@ -206,15 +223,15 @@ export const AgenticWorkspace: React.FC = () => {
 
               {/* Tool Calls Execution Metadata */}
               {msg.toolCalls && msg.toolCalls.length > 0 && (
-                <div className="p-3 rounded-xl bg-slate-950/80 border border-slate-800 space-y-1">
-                  <span className="text-[11px] font-bold text-sky-400 flex items-center gap-1">
-                    <Wrench className="w-3.5 h-3.5 text-sky-400" /> Executed MCP Tools ({msg.toolCalls.length})
+                <div className="p-3 rounded-xl bg-slate-100 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800 space-y-1">
+                  <span className="text-[11px] font-bold text-sky-600 dark:text-sky-400 flex items-center gap-1">
+                    <Wrench className="w-3.5 h-3.5 text-sky-500" /> Executed MCP Tools ({msg.toolCalls.length})
                   </span>
                   <div className="space-y-1">
                     {msg.toolCalls.map((tc, idx) => (
-                      <div key={idx} className="text-xs bg-slate-900 p-2 rounded border border-slate-800 font-mono text-slate-300">
-                        <span className="text-sky-300 font-bold">{tc.name}</span>
-                        {tc.arguments && <span className="text-slate-400 ml-2">args: {JSON.stringify(tc.arguments)}</span>}
+                      <div key={idx} className="text-xs bg-white dark:bg-slate-900 p-2 rounded border border-slate-200 dark:border-slate-800 font-mono text-slate-800 dark:text-slate-300">
+                        <span className="text-sky-600 dark:text-sky-300 font-bold">{tc.name}</span>
+                        {tc.arguments && <span className="text-slate-500 dark:text-slate-400 ml-2">args: {JSON.stringify(tc.arguments)}</span>}
                       </div>
                     ))}
                   </div>
@@ -224,10 +241,10 @@ export const AgenticWorkspace: React.FC = () => {
               {/* Recommendations */}
               {msg.recommendations && msg.recommendations.length > 0 && (
                 <div className="p-3 rounded-xl bg-indigo-500/10 border border-indigo-500/20 space-y-1">
-                  <span className="text-[11px] font-bold text-indigo-400 flex items-center gap-1">
+                  <span className="text-[11px] font-bold text-indigo-600 dark:text-indigo-400 flex items-center gap-1">
                     <Sparkles className="w-3 h-3" /> Operational Recommendations
                   </span>
-                  <ul className="text-xs text-slate-300 list-disc list-inside space-y-0.5">
+                  <ul className="text-xs text-slate-800 dark:text-slate-300 list-disc list-inside space-y-0.5">
                     {msg.recommendations.map((rec, i) => (
                       <li key={i}>{rec}</li>
                     ))}
@@ -240,27 +257,27 @@ export const AgenticWorkspace: React.FC = () => {
                 <div className="flex items-center gap-2 pt-1">
                   <button
                     onClick={() => exportExcel(msg.text)}
-                    className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-[11px] text-slate-300 border border-slate-700 focus:outline-none focus:ring-2 focus:ring-sky-500"
+                    className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800/80 hover:bg-slate-200 dark:hover:bg-slate-700 text-[11px] text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-sky-500 cursor-pointer"
                   >
-                    <FileSpreadsheet className="w-3 h-3 text-emerald-400" /> Excel
+                    <FileSpreadsheet className="w-3 h-3 text-emerald-500" /> Excel
                   </button>
                   <button
                     onClick={() => exportWord(msg.text)}
-                    className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-[11px] text-slate-300 border border-slate-700 focus:outline-none focus:ring-2 focus:ring-sky-500"
+                    className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800/80 hover:bg-slate-200 dark:hover:bg-slate-700 text-[11px] text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-sky-500 cursor-pointer"
                   >
-                    <FileText className="w-3 h-3 text-sky-400" /> Word
+                    <FileText className="w-3 h-3 text-sky-500" /> Word
                   </button>
                   <button
                     onClick={() => exportPdf(msg.id)}
-                    className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-[11px] text-slate-300 border border-slate-700 focus:outline-none focus:ring-2 focus:ring-sky-500"
+                    className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800/80 hover:bg-slate-200 dark:hover:bg-slate-700 text-[11px] text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-sky-500 cursor-pointer"
                   >
-                    <Download className="w-3 h-3 text-purple-400" /> PDF
+                    <Download className="w-3 h-3 text-purple-500" /> PDF
                   </button>
 
-                  <div className="h-3 w-[1px] bg-slate-800 mx-1" />
+                  <div className="h-3 w-[1px] bg-slate-200 dark:bg-slate-800 mx-1" />
 
                   {feedbackDone[msg.id] ? (
-                    <span className="text-[10px] text-emerald-400 flex items-center gap-1">
+                    <span className="text-[10px] text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
                       <Check className="w-3 h-3" /> Feedback Received
                     </span>
                   ) : (
@@ -268,14 +285,14 @@ export const AgenticWorkspace: React.FC = () => {
                       <button
                         onClick={() => handleFeedback(msg.id, msg.originalQuery || '', 'THUMBS_UP')}
                         aria-label="Helpful"
-                        className="p-1 rounded hover:bg-slate-800 text-slate-400 hover:text-emerald-400 focus:outline-none focus:ring-2 focus:ring-sky-500"
+                        className="p-1 rounded hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 focus:outline-none focus:ring-2 focus:ring-sky-500 cursor-pointer"
                       >
                         <ThumbsUp className="w-3.5 h-3.5" />
                       </button>
                       <button
                         onClick={() => handleFeedback(msg.id, msg.originalQuery || '', 'THUMBS_DOWN')}
                         aria-label="Not helpful"
-                        className="p-1 rounded hover:bg-slate-800 text-slate-400 hover:text-rose-400 focus:outline-none focus:ring-2 focus:ring-sky-500"
+                        className="p-1 rounded hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 focus:outline-none focus:ring-2 focus:ring-sky-500 cursor-pointer"
                       >
                         <ThumbsDown className="w-3.5 h-3.5" />
                       </button>
@@ -293,9 +310,9 @@ export const AgenticWorkspace: React.FC = () => {
             <div className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 font-bold text-xs bg-gradient-to-tr from-indigo-500 to-purple-600 text-white shadow-indigo-500/20">
               <Bot className="w-4 h-4" />
             </div>
-            <div className="p-4 rounded-2xl bg-slate-950 border border-slate-800 text-slate-400 text-xs flex items-center gap-2 rounded-tl-none shadow-md">
-              <Loader2 className="w-4 h-4 animate-spin text-sky-400" />
-              <span>Agentic AI is querying inventory telemetry & analyzing forecasting models...</span>
+            <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-400 text-xs flex items-center gap-2 rounded-tl-none shadow-md">
+              <Loader2 className="w-4 h-4 animate-spin text-sky-500" />
+              <span>Agentic AI is querying inventory telemetry &amp; analyzing forecasting models...</span>
             </div>
           </div>
         )}
@@ -304,16 +321,16 @@ export const AgenticWorkspace: React.FC = () => {
       </div>
 
       {/* Quick Prompts Bar */}
-      <div className="px-6 py-2.5 bg-slate-950/60 border-t border-slate-800 flex flex-wrap items-center gap-2 max-h-36 overflow-y-auto">
-        <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider shrink-0 flex items-center gap-1 my-0.5">
-          <Sparkles className="w-3 h-3 text-sky-400" /> Quick Prompts:
+      <div className="px-6 py-2.5 bg-slate-50 dark:bg-slate-950/60 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center gap-2 max-h-36 overflow-y-auto">
+        <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider shrink-0 flex items-center gap-1 my-0.5">
+          <Sparkles className="w-3 h-3 text-sky-500" /> Quick Prompts:
         </span>
         {QUICK_PROMPTS.map((prompt, idx) => (
           <button
             key={idx}
             onClick={() => handleSend(prompt)}
             disabled={loading}
-            className="px-3 py-1 rounded-full bg-slate-900 hover:bg-sky-500/15 text-slate-300 hover:text-sky-300 text-xs font-medium border border-slate-800 hover:border-sky-500/30 shrink-0 transition-all disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-sky-500 my-0.5"
+            className="px-3 py-1 rounded-full bg-white dark:bg-slate-900 hover:bg-sky-500/15 text-slate-700 dark:text-slate-300 hover:text-sky-600 dark:hover:text-sky-300 text-xs font-medium border border-slate-200 dark:border-slate-800 hover:border-sky-500/30 shrink-0 transition-all disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-sky-500 my-0.5 cursor-pointer"
           >
             {prompt}
           </button>
@@ -321,7 +338,7 @@ export const AgenticWorkspace: React.FC = () => {
       </div>
 
       {/* Input Form Bar */}
-      <div className="p-4 bg-slate-950 border-t border-slate-800">
+      <div className="p-4 bg-slate-50 dark:bg-slate-950 border-t border-slate-200 dark:border-slate-800">
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -334,12 +351,12 @@ export const AgenticWorkspace: React.FC = () => {
             value={input}
             onChange={(e) => setInput(e.target.value)}
             placeholder="Ask the Agentic AI Assistant..."
-            className="flex-1 px-4 py-3 rounded-xl bg-slate-900 border border-slate-800 text-slate-100 text-sm focus:outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500 transition-colors"
+            className="flex-1 px-4 py-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 text-sm focus:outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500 transition-colors"
           />
           <button
             type="submit"
             disabled={loading || !input.trim()}
-            className="px-5 py-3 rounded-xl bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-400 hover:to-indigo-500 text-white font-bold text-xs flex items-center gap-2 shadow-lg shadow-sky-500/20 disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-sky-400"
+            className="px-5 py-3 rounded-xl bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-400 hover:to-indigo-500 text-white font-bold text-xs flex items-center gap-2 shadow-lg shadow-sky-500/20 disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-sky-400 cursor-pointer"
           >
             <Send className="w-4 h-4" />
             Send
