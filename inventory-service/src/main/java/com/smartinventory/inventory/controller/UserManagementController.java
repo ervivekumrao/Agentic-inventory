@@ -86,10 +86,18 @@ public class UserManagementController {
 
         if (request.roles() != null && !request.roles().isEmpty()) {
             Set<RoleEntity> roles = request.roles().stream()
-                    .map(roleName -> roleRepository.findByName(roleName)
-                            .orElseGet(() -> roleRepository.save(new RoleEntity(roleName, "Role " + roleName))))
+                    .map(rawName -> {
+                        String clean = rawName.trim().toUpperCase();
+                        String roleName = clean.startsWith("ROLE_") ? clean : "ROLE_" + clean;
+                        return roleRepository.findByName(roleName)
+                                .orElseGet(() -> roleRepository.save(new RoleEntity(roleName, "Role " + roleName)));
+                    })
                     .collect(Collectors.toSet());
             user.setRoles(roles);
+        } else {
+            RoleEntity defaultRole = roleRepository.findByName("ROLE_USER")
+                    .orElseGet(() -> roleRepository.save(new RoleEntity("ROLE_USER", "Role ROLE_USER")));
+            user.addRole(defaultRole);
         }
 
         UserEntity savedUser = userRepository.save(user);

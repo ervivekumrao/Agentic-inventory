@@ -98,11 +98,21 @@ export const InventoryTable: React.FC = () => {
   // Handle URL deep link query params
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
+    let urlChanged = false;
     if (params.get('add') === '1') {
       setIsAddModalOpen(true);
+      params.delete('add');
+      urlChanged = true;
     }
     if (params.get('import') === '1') {
       setIsImportWizardOpen(true);
+      params.delete('import');
+      urlChanged = true;
+    }
+    if (urlChanged) {
+      const newSearch = params.toString();
+      const newUrl = window.location.pathname + (newSearch ? `?${newSearch}` : '');
+      window.history.replaceState(null, '', newUrl);
     }
 
     const handleOpenAdd = () => setIsAddModalOpen(true);
