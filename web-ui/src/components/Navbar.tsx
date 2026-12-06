@@ -15,6 +15,7 @@
  */
 
 import React, { useState, useRef, useEffect } from 'react';
+import { isTabAuthorized } from '../utils/auth';
 import {
   LayoutDashboard,
   Package,
@@ -263,19 +264,21 @@ export const Navbar: React.FC<NavbarProps> = ({
             Stock Operations
           </button>
 
-          <button
-            role="tab"
-            aria-selected={activeTab === 'orders'}
-            onClick={() => handleTabClick('orders')}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-all focus:outline-none focus:ring-2 focus:ring-sky-500 ${
-              activeTab === 'orders'
-                ? 'bg-sky-500/15 text-sky-600 dark:text-sky-400 border border-sky-500/30 shadow-sm'
-                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-800/50'
-            }`}
-          >
-            <ShoppingCart className="w-3.5 h-3.5" />
-            Purchase Orders
-          </button>
+          {isAuthenticated && isTabAuthorized('orders', user) && (
+            <button
+              role="tab"
+              aria-selected={activeTab === 'orders'}
+              onClick={() => handleTabClick('orders')}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-all focus:outline-none focus:ring-2 focus:ring-sky-500 ${
+                activeTab === 'orders'
+                  ? 'bg-sky-500/15 text-sky-600 dark:text-sky-400 border border-sky-500/30 shadow-sm'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-800/50'
+              }`}
+            >
+              <ShoppingCart className="w-3.5 h-3.5" />
+              Purchase Orders
+            </button>
+          )}
 
           <button
             role="tab"
@@ -305,7 +308,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             AI Workspace
           </button>
 
-          {isAuthenticated && isAdminOrManager && (
+          {isAuthenticated && isTabAuthorized('logging', user) && (
             <button
               role="tab"
               aria-selected={activeTab === 'logging'}
@@ -321,7 +324,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             </button>
           )}
 
-          {isAuthenticated && isAdminOrManager && (
+          {isAuthenticated && isTabAuthorized('users', user) && (
             <button
               role="tab"
               aria-selected={activeTab === 'users'}

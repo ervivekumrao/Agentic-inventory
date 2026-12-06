@@ -14,8 +14,9 @@
  * limitations under the License.
  */
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { ShieldAlert } from 'lucide-react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider, useTheme } from './context/ThemeContext';
 import { Navbar, TabType } from './components/Navbar';
@@ -31,6 +32,7 @@ import { UserProfileModal } from './components/UserProfileModal';
 import { ProjectInfoModal } from './components/ProjectInfoModal';
 import { LoginModal } from './components/LoginModal';
 import { LoginScreen } from './components/LoginScreen';
+import { isTabAuthorized } from './utils/auth';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -46,13 +48,53 @@ const queryClient = new QueryClient({
   },
 });
 
+const PageAccessGuard: React.FC<{
+  tab: TabType;
+  children: React.ReactNode;
+  onRedirectHome: () => void;
+}> = ({ tab, children, onRedirectHome }) => {
+  const { user } = useAuth();
+  if (!isTabAuthorized(tab, user)) {
+    const userRole = user?.roles?.[0] ? user.roles[0].replace('ROLE_', '').toUpperCase() : 'USER';
+    return (
+      <div className="p-8 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl text-center max-w-xl mx-auto space-y-4 my-12 transition-colors">
+        <div className="w-12 h-12 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-500 mx-auto">
+          <ShieldAlert className="w-6 h-6" />
+        </div>
+        <div className="space-y-1">
+          <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">Access Restricted</h2>
+          <p className="text-xs text-slate-600 dark:text-slate-400">
+            You are currently signed in as <strong className="text-slate-900 dark:text-slate-200">{userRole}</strong> and do not have authorization to view this page.
+          </p>
+        </div>
+        <button
+          onClick={onRedirectHome}
+          className="px-5 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-white font-bold text-xs shadow-lg shadow-sky-500/20 transition-all cursor-pointer"
+        >
+          Return to Dashboard
+        </button>
+      </div>
+    );
+  }
+  return <>{children}</>;
+};
+
 export const AppContent: React.FC = () => {
-  const { isAuthenticated, isLoading } = useAuth();
+  const { user, isAuthenticated, isLoading } = useAuth();
   const { theme } = useTheme();
   const [activeTab, setActiveTab] = useState<TabType>('dashboard');
   const [isLoginOpen, setIsLoginOpen] = useState(false);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [isProjectInfoOpen, setIsProjectInfoOpen] = useState(false);
+
+  // Validate active tab authorization whenever user or activeTab changes
+  useEffect(() => {
+    if (isAuthenticated && user) {
+      if (!isTabAuthorized(activeTab, user)) {
+        setActiveTab('dashboard');
+      }
+    }
+  }, [user, isAuthenticated, activeTab]);
 
   if (isLoading) {
     return (
@@ -108,19 +150,21 @@ export const AppContent: React.FC = () => {
       />
 
       <main className="flex-1 p-6 max-w-7xl mx-auto w-full">
-        {activeTab === 'dashboard' && (
-          <InventoryDashboard
-            onOpenAddItem={navigateToAddItem}
-            onOpenImportCsv={navigateToImportCsv}
-          />
-        )}
-        {activeTab === 'inventory' && <InventoryTable />}
-        {activeTab === 'orders' && <PurchaseOrdersView />}
-        {activeTab === 'reservations' && <ReservationConsoleView />}
-        {activeTab === 'chat' && <AgenticWorkspace />}
-        {activeTab === 'logging' && <LoggingAdmin />}
-        {activeTab === 'users' && <UserManagementView />}
-        {isExternalServiceTab && <ExternalServiceView serviceId={activeTab} />}
+        <PageAccessGuard tab={activeTab} onRedirectHome={() => setActiveTab('dashboard')}>
+          {activeTab === 'dashboard' && (
+            <InventoryDashboard
+              onOpenAddItem={navigateToAddItem}
+              onOpenImportCsv={navigateToImportCsv}
+            />
+          )}
+          {activeTab === 'inventory' && <InventoryTable />}
+          {activeTab === 'orders' && <PurchaseOrdersView />}
+          {activeTab === 'reservations' && <ReservationConsoleView />}
+          {activeTab === 'chat' && <AgenticWorkspace />}
+          {activeTab === 'logging' && <LoggingAdmin />}
+          {activeTab === 'users' && <UserManagementView />}
+          {isExternalServiceTab && <ExternalServiceView serviceId={activeTab} />}
+        </PageAccessGuard>
       </main>
 
       <LoginModal isOpen={isLoginOpen} onClose={() => setIsLoginOpen(false)} />
