@@ -80,6 +80,7 @@ public class SecurityDataInitializer {
             seedUserIfNeeded(userRepository, roleRepository, passwordEncoder, "manager", managerDefaultPassword, "ROLE_MANAGER", isProd);
             seedUserIfNeeded(userRepository, roleRepository, passwordEncoder, "operator", operatorDefaultPassword, "ROLE_ENTRY_OPERATOR", isProd);
             seedUserIfNeeded(userRepository, roleRepository, passwordEncoder, "viewer", viewerDefaultPassword, "ROLE_USER", isProd);
+            seedUserIfNeeded(userRepository, roleRepository, passwordEncoder, "user", "user123", "ROLE_USER", isProd);
 
             log.info("🔐 Security roles and default user accounts check complete.");
         };

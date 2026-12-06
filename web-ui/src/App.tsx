@@ -87,28 +87,26 @@ export const AppContent: React.FC = () => {
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [isProjectInfoOpen, setIsProjectInfoOpen] = useState(false);
 
-  // Reset activeTab to 'dashboard' unconditionally whenever user changes, logs in, or switches accounts
-  useEffect(() => {
-    setActiveTab('dashboard');
-  }, [user?.username]);
+  // Compute authorized effectiveTab synchronously during render
+  const effectiveTab: TabType = user && isTabAuthorized(activeTab, user) ? activeTab : 'dashboard';
 
-  // Validate active tab authorization and handle session reset
+  // Synchronize state if activeTab differs from effectiveTab
+  useEffect(() => {
+    if (activeTab !== effectiveTab) {
+      setActiveTab(effectiveTab);
+    }
+  }, [effectiveTab, activeTab]);
+
+  // Handle session reset events
   useEffect(() => {
     const handleReset = () => {
       setActiveTab('dashboard');
     };
     window.addEventListener('auth:session-reset', handleReset);
-
-    if (isAuthenticated && user) {
-      if (!isTabAuthorized(activeTab, user)) {
-        setActiveTab('dashboard');
-      }
-    }
-
     return () => {
       window.removeEventListener('auth:session-reset', handleReset);
     };
-  }, [user, isAuthenticated, activeTab]);
+  }, []);
 
   if (isLoading) {
     return (
@@ -127,7 +125,7 @@ export const AppContent: React.FC = () => {
     params.set('add', '1');
     params.delete('import');
     window.history.replaceState(null, '', `?${params.toString()}`);
-    if (activeTab === 'inventory') {
+    if (effectiveTab === 'inventory') {
       window.dispatchEvent(new Event('inventory:open-add'));
     } else {
       setActiveTab('inventory');
@@ -139,14 +137,14 @@ export const AppContent: React.FC = () => {
     params.set('import', '1');
     params.delete('add');
     window.history.replaceState(null, '', `?${params.toString()}`);
-    if (activeTab === 'inventory') {
+    if (effectiveTab === 'inventory') {
       window.dispatchEvent(new Event('inventory:open-import'));
     } else {
       setActiveTab('inventory');
     }
   };
 
-  const isExternalServiceTab = ['catalog-service', 'forecasting-service', 'grafana', 'prometheus'].includes(activeTab);
+  const isExternalServiceTab = ['catalog-service', 'forecasting-service', 'grafana', 'prometheus'].includes(effectiveTab);
 
   return (
     <div
@@ -155,7 +153,7 @@ export const AppContent: React.FC = () => {
       } flex flex-col`}
     >
       <Navbar
-        activeTab={activeTab}
+        activeTab={effectiveTab}
         setActiveTab={setActiveTab}
         onOpenLogin={() => setIsLoginOpen(true)}
         onOpenProfile={() => setIsProfileOpen(true)}
@@ -164,20 +162,20 @@ export const AppContent: React.FC = () => {
       />
 
       <main className="flex-1 p-6 max-w-7xl mx-auto w-full">
-        <PageAccessGuard tab={activeTab} onRedirectHome={() => setActiveTab('dashboard')}>
-          {activeTab === 'dashboard' && (
+        <PageAccessGuard tab={effectiveTab} onRedirectHome={() => setActiveTab('dashboard')}>
+          {effectiveTab === 'dashboard' && (
             <InventoryDashboard
               onOpenAddItem={navigateToAddItem}
               onOpenImportCsv={navigateToImportCsv}
             />
           )}
-          {activeTab === 'inventory' && isTabAuthorized('inventory', user) && <InventoryTable />}
-          {activeTab === 'orders' && isTabAuthorized('orders', user) && <PurchaseOrdersView />}
-          {activeTab === 'reservations' && isTabAuthorized('reservations', user) && <ReservationConsoleView />}
-          {activeTab === 'chat' && isTabAuthorized('chat', user) && <AgenticWorkspace />}
-          {activeTab === 'logging' && isTabAuthorized('logging', user) && <LoggingAdmin />}
-          {activeTab === 'users' && isTabAuthorized('users', user) && <UserManagementView />}
-          {isExternalServiceTab && isTabAuthorized(activeTab, user) && <ExternalServiceView serviceId={activeTab} />}
+          {effectiveTab === 'inventory' && isTabAuthorized('inventory', user) && <InventoryTable />}
+          {effectiveTab === 'orders' && isTabAuthorized('orders', user) && <PurchaseOrdersView />}
+          {effectiveTab === 'reservations' && isTabAuthorized('reservations', user) && <ReservationConsoleView />}
+          {effectiveTab === 'chat' && isTabAuthorized('chat', user) && <AgenticWorkspace />}
+          {effectiveTab === 'logging' && isTabAuthorized('logging', user) && <LoggingAdmin />}
+          {effectiveTab === 'users' && isTabAuthorized('users', user) && <UserManagementView />}
+          {isExternalServiceTab && isTabAuthorized(effectiveTab, user) && <ExternalServiceView serviceId={effectiveTab} />}
         </PageAccessGuard>
       </main>
 

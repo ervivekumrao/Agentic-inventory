@@ -235,6 +235,7 @@ public class MigrationSeederTool {
             seedUserIfMissing(conn, passwordEncoder, "manager", managerPass, "ROLE_MANAGER");
             seedUserIfMissing(conn, passwordEncoder, "operator", operatorPass, "ROLE_ENTRY_OPERATOR");
             seedUserIfMissing(conn, passwordEncoder, "viewer", viewerPass, "ROLE_USER");
+            seedUserIfMissing(conn, passwordEncoder, "user", "user123", "ROLE_USER");
 
             conn.commit();
             log.info("✅ Security Roles and Users initialized successfully.");
