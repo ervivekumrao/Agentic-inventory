@@ -60,9 +60,21 @@ export function isAuthLifecycleEndpoint(url?: string): boolean {
 
 apiClient.interceptors.response.use(
   (response) => response,
-  (error) => {
-    const requestUrl: string | undefined = error.config?.url;
-    if (error.response && error.response.status === 401 && !isAuthLifecycleEndpoint(requestUrl)) {
+  async (error) => {
+    const originalRequest = error.config;
+    const requestUrl: string | undefined = originalRequest?.url;
+
+    if (error.response && error.response.status === 401 && !isAuthLifecycleEndpoint(requestUrl) && originalRequest && !originalRequest._retry) {
+      originalRequest._retry = true;
+      try {
+        await ensureCsrfCookie();
+        const refreshRes = await apiClient.post('/api/v1/auth/refresh');
+        if (refreshRes.data?.username) {
+          return apiClient.request(originalRequest);
+        }
+      } catch {
+        // Session expired or refresh failed
+      }
       window.dispatchEvent(new Event('auth:unauthorized'));
     }
     return Promise.reject(error);

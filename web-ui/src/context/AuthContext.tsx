@@ -28,7 +28,7 @@ interface AuthContextType {
   user: User | null;
   token: string | null;
   login: (token: string | null, username: string, roles: string[], permissions?: string[]) => void;
-  logout: () => void;
+  logout: () => Promise<void>;
   isAuthenticated: boolean;
   isLoading: boolean;
 }
@@ -36,7 +36,7 @@ interface AuthContextType {
 let onUnauthorizedHandler: (() => void) | null = null;
 const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
-// Ensure default axios instance also uses HttpOnly cookie credentials + X-XSRF-TOKEN
+// Ensure default axios instance uses HttpOnly cookie credentials + X-XSRF-TOKEN
 axios.defaults.withCredentials = true;
 axios.defaults.xsrfCookieName = 'XSRF-TOKEN';
 axios.defaults.xsrfHeaderName = 'X-XSRF-TOKEN';
@@ -53,21 +53,6 @@ axios.interceptors.request.use(
     return config;
   },
   (error) => Promise.reject(error)
-);
-
-axios.interceptors.response.use(
-  (response) => response,
-  (error) => {
-    const requestUrl: string | undefined = error.config?.url;
-    if (error.response && error.response.status === 401 && !isAuthLifecycleEndpoint(requestUrl)) {
-      if (onUnauthorizedHandler) {
-        onUnauthorizedHandler();
-      } else {
-        window.dispatchEvent(new Event('auth:unauthorized'));
-      }
-    }
-    return Promise.reject(error);
-  }
 );
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -94,9 +79,14 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children, initialUse
     window.dispatchEvent(new Event('auth:session-reset'));
   }, []);
 
-  const logout = useCallback(() => {
-    clearSessionState();
-    apiClient.post('/api/v1/auth/logout').catch(() => {});
+  const logout = useCallback(async () => {
+    try {
+      await apiClient.post('/api/v1/auth/logout');
+    } catch {
+      // Ignore logout errors
+    } finally {
+      clearSessionState();
+    }
   }, [clearSessionState]);
 
   useEffect(() => {
