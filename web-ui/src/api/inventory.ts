@@ -51,8 +51,9 @@ export async function getInventoryBySku(sku: string): Promise<InventoryItem> {
   return response.data;
 }
 
-export async function createInventoryItem(req: CreateInventoryItemRequest): Promise<InventoryItem> {
-  const response = await apiClient.post<InventoryItem>('/api/v1/inventory', req, { headers: createIdempotencyHeader() });
+export async function createInventoryItem(req: CreateInventoryItemRequest, idempotencyKey?: string): Promise<InventoryItem> {
+  const headers = idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : createIdempotencyHeader();
+  const response = await apiClient.post<InventoryItem>('/api/v1/inventory', req, { headers });
   return response.data;
 }
 
@@ -61,8 +62,9 @@ export async function updateInventoryItem(sku: string, req: UpdateInventoryItemR
   return response.data;
 }
 
-export async function adjustStock(sku: string, req: StockAdjustmentRequest): Promise<InventoryItem> {
-  const response = await apiClient.post<InventoryItem>(`/api/v1/inventory/${encodeURIComponent(sku)}/adjust`, req, { headers: createIdempotencyHeader() });
+export async function adjustStock(sku: string, req: StockAdjustmentRequest, idempotencyKey?: string): Promise<InventoryItem> {
+  const headers = idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : createIdempotencyHeader();
+  const response = await apiClient.post<InventoryItem>(`/api/v1/inventory/${encodeURIComponent(sku)}/adjust`, req, { headers });
   return response.data;
 }
 
@@ -82,7 +84,8 @@ export async function getInventoryLocations(sku: string): Promise<StockPosition[
   return response.data;
 }
 
-export async function transferStock(req: StockTransferRequest): Promise<StockTransferResponse> {
-  const response = await apiClient.post<StockTransferResponse>('/api/v1/inventory/transfers', req, { headers: createIdempotencyHeader() });
+export async function transferStock(req: StockTransferRequest, idempotencyKey?: string): Promise<StockTransferResponse> {
+  const headers = idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : createIdempotencyHeader();
+  const response = await apiClient.post<StockTransferResponse>('/api/v1/inventory/transfers', req, { headers });
   return response.data;
 }

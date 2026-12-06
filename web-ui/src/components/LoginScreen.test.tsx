@@ -17,6 +17,7 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import React from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { LoginScreen } from './LoginScreen';
 import { AuthProvider } from '../context/AuthContext';
 import { apiClient, ensureCsrfCookie } from '../api/client';
@@ -31,6 +32,15 @@ vi.mock('../api/client', () => ({
 }));
 
 describe('LoginScreen', () => {
+  const renderWithProviders = (ui: React.ReactElement) => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    return render(
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider initialUser={null}>{ui}</AuthProvider>
+      </QueryClientProvider>
+    );
+  };
+
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(ensureCsrfCookie).mockResolvedValue(undefined);
@@ -45,11 +55,7 @@ describe('LoginScreen', () => {
       },
     });
 
-    render(
-      <AuthProvider initialUser={null}>
-        <LoginScreen />
-      </AuthProvider>
-    );
+    renderWithProviders(<LoginScreen />);
 
     expect(screen.getByRole('heading', { name: 'Agentic Inventory' })).toBeInTheDocument();
     expect(screen.queryByText(/Enterprise/i)).not.toBeInTheDocument();
@@ -72,11 +78,7 @@ describe('LoginScreen', () => {
       response: { data: { error: 'Bad credentials' } },
     });
 
-    render(
-      <AuthProvider initialUser={null}>
-        <LoginScreen />
-      </AuthProvider>
-    );
+    renderWithProviders(<LoginScreen />);
 
     fireEvent.change(screen.getByLabelText(/Username/i), { target: { value: 'admin' } });
     fireEvent.change(screen.getByLabelText(/Password/i), { target: { value: 'wrong' } });

@@ -16,7 +16,8 @@
 
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import axios from 'axios';
-import { apiClient, ensureCsrfCookie, isAuthLifecycleEndpoint, readCookie } from '../api/client';
+import { useQueryClient } from '@tanstack/react-query';
+import { apiClient, ensureCsrfCookie, readCookie } from '../api/client';
 
 export interface User {
   username: string;
@@ -63,21 +64,30 @@ interface AuthProviderProps {
 }
 
 export const AuthProvider: React.FC<AuthProviderProps> = ({ children, initialUser }) => {
+  const queryClient = useQueryClient();
   const hasInitialUserProp = initialUser !== undefined;
   const [user, setUser] = useState<User | null>(initialUser ?? null);
   const [isLoading, setIsLoading] = useState<boolean>(!hasInitialUserProp);
 
-  const login = useCallback((_newToken: string | null, username: string, roles: string[], permissions?: string[]) => {
-    setUser({ username, roles, permissions });
-    setIsLoading(false);
-    window.dispatchEvent(new Event('auth:session-reset'));
-  }, []);
-
   const clearSessionState = useCallback(() => {
     setUser(null);
     setIsLoading(false);
-    window.dispatchEvent(new Event('auth:session-reset'));
-  }, []);
+    queryClient.clear();
+    if (typeof window !== 'undefined') {
+      window.history.replaceState(null, '', window.location.pathname);
+      window.dispatchEvent(new Event('auth:session-reset'));
+    }
+  }, [queryClient]);
+
+  const login = useCallback((_newToken: string | null, username: string, roles: string[], permissions?: string[]) => {
+    queryClient.clear();
+    setUser({ username, roles, permissions });
+    setIsLoading(false);
+    if (typeof window !== 'undefined') {
+      window.history.replaceState(null, '', window.location.pathname);
+      window.dispatchEvent(new Event('auth:session-reset'));
+    }
+  }, [queryClient]);
 
   const logout = useCallback(async () => {
     try {

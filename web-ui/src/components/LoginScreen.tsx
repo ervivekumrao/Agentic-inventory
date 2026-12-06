@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { Lock, User, AlertCircle, ShieldCheck, Cpu, Database, Server } from 'lucide-react';
+import { Lock, User, AlertCircle, ShieldCheck, Database, Server } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { apiClient, ensureCsrfCookie } from '../api/client';
+import { BrandLogo } from './ui/BrandLogo';
 
 export const LoginScreen: React.FC = () => {
   const { login } = useAuth();
@@ -46,8 +47,8 @@ export const LoginScreen: React.FC = () => {
 
       <div className="w-full max-w-xl bg-slate-900/90 border border-slate-800 rounded-3xl p-8 shadow-2xl backdrop-blur-xl relative z-10">
         <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-gradient-to-tr from-sky-500 to-indigo-600 text-white shadow-lg shadow-sky-500/25 mb-4">
-            <Cpu className="w-8 h-8" />
+          <div className="inline-flex items-center justify-center mb-4">
+            <BrandLogo size={64} variant="symbol" />
           </div>
           <h1 className="text-2xl font-black text-slate-100 tracking-tight">Agentic Inventory</h1>
           <p className="text-xs text-sky-400 font-semibold tracking-wider uppercase mt-1">High-Scale Telemetry & Agentic AI Hub</p>

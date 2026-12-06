@@ -30,7 +30,8 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [theme, setThemeState] = useState<Theme>(() => {
     const saved = localStorage.getItem('app_theme') as Theme;
     if (saved === 'light' || saved === 'dark') return saved;
-    return 'dark';
+    const prefersDark = typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+    return prefersDark ? 'dark' : 'light';
   });
 
   const setTheme = (newTheme: Theme) => {

@@ -214,6 +214,8 @@ export const ExternalServiceView: React.FC<ExternalServiceViewProps> = ({ servic
             src={iframeUrl}
             title={config.name}
             onError={() => setHasError(true)}
+            sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
+            referrerPolicy="no-referrer"
             className={`w-full h-full border-none rounded-2xl bg-white dark:bg-slate-900 transition-all duration-300 ${
               shouldAdaptLightFrame ? 'iframe-light-adapt' : ''
             }`}

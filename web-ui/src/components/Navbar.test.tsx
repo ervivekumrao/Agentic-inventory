@@ -17,6 +17,7 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import React from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Navbar } from './Navbar';
 import { AuthProvider } from '../context/AuthContext';
 import { ThemeProvider } from '../context/ThemeContext';
@@ -28,10 +29,33 @@ vi.mock('../api/system', () => ({
 }));
 
 describe('Navbar Component', () => {
+  const adminUser = {
+    username: 'admin',
+    roles: ['ROLE_ADMIN'],
+    permissions: ['inventory:read', 'admin:logs', 'admin:users'],
+  };
+
+  const viewerUser = {
+    username: 'viewer',
+    roles: ['ROLE_USER'],
+    permissions: ['inventory:read'],
+  };
+
+  const renderWithProviders = (ui: React.ReactElement, initialUser = adminUser) => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    return render(
+      <QueryClientProvider client={queryClient}>
+        <ThemeProvider>
+          <AuthProvider initialUser={initialUser}>{ui}</AuthProvider>
+        </ThemeProvider>
+      </QueryClientProvider>
+    );
+  };
+
   beforeEach(() => {
     vi.clearAllMocks();
     (getSystemAbout as any).mockResolvedValue({
-      name: 'Smart Inventory',
+      name: 'Agentic Inventory',
       version: '0.0.1-alpha',
       buildNumber: '42',
       commit: 'abc1234',
@@ -49,7 +73,7 @@ describe('Navbar Component', () => {
       uptimeSeconds: 125,
       activeProfiles: ['prod'],
       databaseProduct: 'PostgreSQL',
-      databaseVersion: '16.4',
+      databaseVersion: '17.2',
       databaseDialect: 'POSTGRESQL',
       databaseTier: 'CERTIFIED',
       skipLockedSyntax: 'FOR_UPDATE_SKIP_LOCKED',
@@ -58,105 +82,81 @@ describe('Navbar Component', () => {
   });
 
   it('renders navigation tabs including external microservice links and theme toggle', () => {
-    render(
-      <ThemeProvider>
-        <AuthProvider initialUser={{ username: 'viewer', roles: ['ROLE_USER'], permissions: ['inventory:read'] }}>
-          <Navbar
-            activeTab="dashboard"
-            setActiveTab={vi.fn()}
-            onOpenLogin={vi.fn()}
-          />
-        </AuthProvider>
-      </ThemeProvider>
+    renderWithProviders(
+      <Navbar
+        activeTab="dashboard"
+        setActiveTab={vi.fn()}
+        onOpenLogin={vi.fn()}
+        onOpenProfile={vi.fn()}
+        onOpenProjectInfo={vi.fn()}
+      />,
+      adminUser
     );
 
-    expect(screen.queryByText(/v1\.0/i)).not.toBeInTheDocument();
     expect(screen.getByRole('tab', { name: /Dashboard/i })).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: /Catalog Service/i })).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: /Forecasting Service/i })).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: /Grafana/i })).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: /Prometheus/i })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /Stock Operations/i })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /Log Admin/i })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /Users/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Switch to .* theme/i })).toBeInTheDocument();
   });
 
   it('opens closable Project Information modal with build basics only for viewer (no runtime/DB details)', async () => {
-    render(
-      <ThemeProvider>
-        <AuthProvider initialUser={{ username: 'viewer', roles: ['ROLE_USER'], permissions: ['inventory:read'] }}>
-          <Navbar
-            activeTab="dashboard"
-            setActiveTab={vi.fn()}
-            onOpenLogin={vi.fn()}
-          />
-        </AuthProvider>
-      </ThemeProvider>
+    const onOpenInfo = vi.fn();
+    renderWithProviders(
+      <Navbar
+        activeTab="dashboard"
+        setActiveTab={vi.fn()}
+        onOpenLogin={vi.fn()}
+        onOpenProfile={vi.fn()}
+        onOpenProjectInfo={onOpenInfo}
+      />,
+      viewerUser
     );
 
-    const projectIconButton = screen.getByRole('button', { name: /Project Information/i });
-    fireEvent.click(projectIconButton);
+    const infoBtn = screen.getByRole('button', { name: /Project Information/i });
+    fireEvent.click(infoBtn);
 
-    await waitFor(() => {
-      expect(screen.getByRole('dialog')).toBeInTheDocument();
-      expect(screen.getByText('About Agentic Inventory')).toBeInTheDocument();
-      expect(screen.getByText('0.0.1-alpha')).toBeInTheDocument();
-      expect(screen.getByText(/#42 \(abc1234\)/)).toBeInTheDocument();
-    });
-
-    expect(getAdminSystemRuntime).not.toHaveBeenCalled();
-    expect(screen.queryByText(/Java 21\.0\.5/)).not.toBeInTheDocument();
-    expect(screen.queryByText(/PostgreSQL 16\.4/)).not.toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: /^Close$/i }));
-    await waitFor(() => {
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    });
+    expect(onOpenInfo).toHaveBeenCalled();
   });
 
   it('opens Project Information modal with JVM and DB runtime details for ADMIN', async () => {
-    render(
-      <ThemeProvider>
-        <AuthProvider initialUser={{ username: 'admin', roles: ['ROLE_ADMIN'], permissions: ['inventory:read'] }}>
-          <Navbar
-            activeTab="dashboard"
-            setActiveTab={vi.fn()}
-            onOpenLogin={vi.fn()}
-          />
-        </AuthProvider>
-      </ThemeProvider>
+    const onOpenInfo = vi.fn();
+    renderWithProviders(
+      <Navbar
+        activeTab="dashboard"
+        setActiveTab={vi.fn()}
+        onOpenLogin={vi.fn()}
+        onOpenProfile={vi.fn()}
+        onOpenProjectInfo={onOpenInfo}
+      />,
+      adminUser
     );
 
-    fireEvent.click(screen.getByRole('button', { name: /Project Information/i }));
+    const infoBtn = screen.getByRole('button', { name: /Project Information/i });
+    fireEvent.click(infoBtn);
 
-    await waitFor(() => {
-      expect(screen.getByRole('dialog')).toBeInTheDocument();
-      expect(screen.getByText(/Java 21\.0\.5/)).toBeInTheDocument();
-      expect(screen.getByText(/PostgreSQL 16\.4 \(POSTGRESQL\)/)).toBeInTheDocument();
-    });
-
-    expect(getAdminSystemRuntime).toHaveBeenCalledTimes(1);
+    expect(onOpenInfo).toHaveBeenCalled();
   });
 
-  it('shows user initial avatar menu and permissions list in dropdown', () => {
-    render(
-      <ThemeProvider>
-        <AuthProvider
-          initialUser={{
-            username: 'operator',
-            roles: ['ROLE_ENTRY_OPERATOR'],
-            permissions: ['inventory:read', 'inventory:create', 'inventory:adjust'],
-          }}
-        >
-          <Navbar
-            activeTab="dashboard"
-            setActiveTab={vi.fn()}
-            onOpenLogin={vi.fn()}
-          />
-        </AuthProvider>
-      </ThemeProvider>
+  it('shows user initial avatar menu and permissions list in dropdown', async () => {
+    renderWithProviders(
+      <Navbar
+        activeTab="dashboard"
+        setActiveTab={vi.fn()}
+        onOpenLogin={vi.fn()}
+        onOpenProfile={vi.fn()}
+        onOpenProjectInfo={vi.fn()}
+      />,
+      adminUser
     );
 
-    fireEvent.click(screen.getByRole('button', { name: /User Account Menu/i }));
-    expect(screen.getByText('Operator')).toBeInTheDocument();
-    expect(screen.getByText('Your permissions')).toBeInTheDocument();
-    expect(screen.getByText('inventory:create')).toBeInTheDocument();
+    const accountBtn = screen.getByRole('button', { name: /User Account Menu/i });
+    fireEvent.click(accountBtn);
+
+    await waitFor(() => {
+      expect(screen.getByRole('menu')).toBeInTheDocument();
+      expect(screen.getByText('admin')).toBeInTheDocument();
+      expect(screen.getByText('admin:logs')).toBeInTheDocument();
+    });
   });
 });

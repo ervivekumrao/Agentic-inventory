@@ -148,9 +148,16 @@ public class SecurityConfig {
             .httpBasic(AbstractHttpConfigurer::disable)
             .addFilterAfter(new CsrfCookieFilter(), BasicAuthenticationFilter.class);
 
-        if (jwtAuthenticationEntryPoint != null) {
-            http.exceptionHandling(eh -> eh.authenticationEntryPoint(jwtAuthenticationEntryPoint));
-        }
+        http.exceptionHandling(eh -> {
+            if (jwtAuthenticationEntryPoint != null) {
+                eh.authenticationEntryPoint(jwtAuthenticationEntryPoint);
+            }
+            eh.accessDeniedHandler((request, response, accessDeniedException) -> {
+                response.setStatus(jakarta.servlet.http.HttpServletResponse.SC_FORBIDDEN);
+                response.setContentType(org.springframework.http.MediaType.APPLICATION_JSON_VALUE);
+                response.getWriter().write("{\"error\":\"FORBIDDEN\",\"message\":\"Access Denied: You do not have permission to perform this action.\"}");
+            });
+        });
         if (jwtAuthenticationFilter != null) {
             http.addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
         }

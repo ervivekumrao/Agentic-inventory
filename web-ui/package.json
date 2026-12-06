@@ -4,6 +4,8 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
+    "predev": "node ../scripts/sync-brand-assets.mjs",
+    "prebuild": "node ../scripts/sync-brand-assets.mjs",
     "dev": "vite",
     "build": "tsc && vite build",
     "type-check": "tsc --noEmit",

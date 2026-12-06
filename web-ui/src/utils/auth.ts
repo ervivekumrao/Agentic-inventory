@@ -31,6 +31,7 @@ export function isTabAuthorized(tab: TabType, user: User | null): boolean {
 
   const permissionsList = rawAuthorities.map((p) => String(p).toLowerCase());
 
+  const isAdmin = normalizedRoles.some((r) => r === 'ADMIN');
   const isAdminOrManager = normalizedRoles.some((r) => r === 'ADMIN' || r === 'MANAGER');
   const isOperator = normalizedRoles.some((r) => r === 'OPERATOR' || r === 'ENTRY_OPERATOR');
 
@@ -45,7 +46,8 @@ export function isTabAuthorized(tab: TabType, user: User | null): boolean {
       return isAdminOrManager || isOperator || permissionsList.some((p) => p.startsWith('po:'));
 
     case 'logging':
-      return isAdminOrManager || permissionsList.includes('admin:logs');
+      // Strictly ADMIN - matches Spring Security .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
+      return isAdmin || permissionsList.includes('admin:logs');
 
     case 'users':
       return isAdminOrManager || permissionsList.includes('admin:users');

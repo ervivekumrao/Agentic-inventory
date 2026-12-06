@@ -120,7 +120,17 @@ public class SystemAboutController {
     @GetMapping("/tools")
     @PreAuthorize("isAuthenticated()")
     @Operation(summary = "Get configured system tools and external service URLs")
-    public ResponseEntity<List<SystemTool>> getSystemTools() {
+    public ResponseEntity<List<SystemTool>> getSystemTools(org.springframework.security.core.Authentication authentication) {
+        if (authentication == null || !authentication.isAuthenticated()) {
+            return ResponseEntity.ok(List.of());
+        }
+        boolean isPrivileged = authentication.getAuthorities().stream().anyMatch(a -> {
+            String role = a.getAuthority().toUpperCase();
+            return role.equals("ROLE_ADMIN") || role.equals("ADMIN") || role.equals("ROLE_MANAGER") || role.equals("MANAGER");
+        });
+        if (!isPrivileged) {
+            return ResponseEntity.ok(List.of());
+        }
         return ResponseEntity.ok(List.of(
                 new SystemTool("catalog-service", "Catalog Service API (Swagger UI)", formatPublicUrl(catalogServiceUrl, "8082", "/swagger-ui/index.html"), true),
                 new SystemTool("forecasting-service", "Forecasting Service (FastAPI Docs)", formatPublicUrl(forecastingServiceUrl, "8083", "/docs"), true),

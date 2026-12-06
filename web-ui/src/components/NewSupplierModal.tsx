@@ -88,14 +88,14 @@ export const NewSupplierModal: React.FC<NewSupplierModalProps> = ({ isOpen, onCl
     <Modal isOpen={isOpen} onClose={onClose} title="Add New Supplier">
       <form onSubmit={handleSubmit} className="space-y-4">
         {generalError && (
-          <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs font-medium">
+          <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-600 dark:text-rose-300 text-xs font-medium">
             {generalError}
           </div>
         )}
 
         <div>
-          <label htmlFor="supplier-code" className="block text-xs font-semibold text-slate-300 mb-1">
-            Supplier Code <span className="text-rose-400">*</span>
+          <label htmlFor="supplier-code" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+            Supplier Code <span className="text-rose-500 dark:text-rose-400">*</span>
           </label>
           <input
             id="supplier-code"
@@ -103,16 +103,16 @@ export const NewSupplierModal: React.FC<NewSupplierModalProps> = ({ isOpen, onCl
             value={code}
             onChange={(e) => setCode(e.target.value)}
             placeholder="e.g. SUPP-GLOBAL-01"
-            className={`w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border text-xs text-slate-100 focus:outline-none ${
-              fieldErrors.code ? 'border-rose-500' : 'border-slate-800 focus:border-sky-500'
+            className={`w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border text-xs text-slate-900 dark:text-slate-100 focus:outline-none ${
+              fieldErrors.code ? 'border-rose-500' : 'border-slate-200 dark:border-slate-800 focus:border-sky-500'
             }`}
           />
-          {fieldErrors.code && <p className="mt-1 text-[11px] text-rose-400 font-medium">{fieldErrors.code}</p>}
+          {fieldErrors.code && <p className="mt-1 text-[11px] text-rose-500 dark:text-rose-400 font-medium">{fieldErrors.code}</p>}
         </div>
 
         <div>
-          <label htmlFor="supplier-name" className="block text-xs font-semibold text-slate-300 mb-1">
-            Supplier Name <span className="text-rose-400">*</span>
+          <label htmlFor="supplier-name" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+            Supplier Name <span className="text-rose-500 dark:text-rose-400">*</span>
           </label>
           <input
             id="supplier-name"
@@ -120,16 +120,16 @@ export const NewSupplierModal: React.FC<NewSupplierModalProps> = ({ isOpen, onCl
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="e.g. Global Tech Logistics Inc."
-            className={`w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border text-xs text-slate-100 focus:outline-none ${
-              fieldErrors.name ? 'border-rose-500' : 'border-slate-800 focus:border-sky-500'
+            className={`w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border text-xs text-slate-900 dark:text-slate-100 focus:outline-none ${
+              fieldErrors.name ? 'border-rose-500' : 'border-slate-200 dark:border-slate-800 focus:border-sky-500'
             }`}
           />
-          {fieldErrors.name && <p className="mt-1 text-[11px] text-rose-400 font-medium">{fieldErrors.name}</p>}
+          {fieldErrors.name && <p className="mt-1 text-[11px] text-rose-500 dark:text-rose-400 font-medium">{fieldErrors.name}</p>}
         </div>
 
         <div className="grid grid-cols-2 gap-4">
           <div>
-            <label htmlFor="supplier-email" className="block text-xs font-semibold text-slate-300 mb-1">
+            <label htmlFor="supplier-email" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
               Contact Email
             </label>
             <input
@@ -138,13 +138,13 @@ export const NewSupplierModal: React.FC<NewSupplierModalProps> = ({ isOpen, onCl
               value={contactEmail}
               onChange={(e) => setContactEmail(e.target.value)}
               placeholder="orders@supplier.com"
-              className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-100 focus:outline-none focus:border-sky-500"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500"
             />
           </div>
 
           <div>
-            <label htmlFor="supplier-leadtime" className="block text-xs font-semibold text-slate-300 mb-1">
-              Lead Time (Days) <span className="text-rose-400">*</span>
+            <label htmlFor="supplier-leadtime" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              Lead Time (Days) <span className="text-rose-500 dark:text-rose-400">*</span>
             </label>
             <input
               id="supplier-leadtime"
@@ -152,21 +152,21 @@ export const NewSupplierModal: React.FC<NewSupplierModalProps> = ({ isOpen, onCl
               min={1}
               value={leadTimeDays}
               onChange={(e) => setLeadTimeDays(e.target.value === '' ? '' : parseInt(e.target.value, 10))}
-              className={`w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border text-xs text-slate-100 focus:outline-none ${
-                fieldErrors.leadTimeDays ? 'border-rose-500' : 'border-slate-800 focus:border-sky-500'
+              className={`w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border text-xs text-slate-900 dark:text-slate-100 focus:outline-none ${
+                fieldErrors.leadTimeDays ? 'border-rose-500' : 'border-slate-200 dark:border-slate-800 focus:border-sky-500'
               }`}
             />
             {fieldErrors.leadTimeDays && (
-              <p className="mt-1 text-[11px] text-rose-400 font-medium">{fieldErrors.leadTimeDays}</p>
+              <p className="mt-1 text-[11px] text-rose-500 dark:text-rose-400 font-medium">{fieldErrors.leadTimeDays}</p>
             )}
           </div>
         </div>
 
-        <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-800">
+        <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-200 dark:border-slate-800">
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold"
+            className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-semibold"
           >
             Cancel
           </button>

@@ -15,7 +15,8 @@
  */
 
 import React, { useState, useRef, useEffect } from 'react';
-import { isTabAuthorized } from '../utils/auth';
+import { canAccessPage, visiblePages } from '../access/pages';
+import { BrandLogo } from './ui/BrandLogo';
 import {
   LayoutDashboard,
   Package,
@@ -35,6 +36,7 @@ import {
   Flame,
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { ThemeToggle } from './ui/ThemeToggle';
@@ -179,6 +181,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   const displayRole = userRoles[0] ? userRoles[0].replace('ROLE_', '').toUpperCase() : 'USER';
   const displayRoleLabel = formatRoleLabel(userRoles[0]);
   const permissionsList = user?.permissions || [];
+  const allowedPages = visiblePages(user);
 
   return (
     <header className="sticky top-0 z-[100] bg-white/90 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-4 md:px-6 py-2.5 flex flex-nowrap items-center justify-between shadow-md transition-colors duration-200 gap-3 w-full">
@@ -189,9 +192,9 @@ export const Navbar: React.FC<NavbarProps> = ({
           onClick={handleOpenProjectInfo}
           aria-label="Project Information"
           title="About Agentic Inventory"
-          className="w-9 h-9 rounded-xl bg-gradient-to-tr from-sky-500 to-indigo-600 flex items-center justify-center font-extrabold text-white shadow-lg shadow-sky-500/20 hover:ring-2 hover:ring-sky-400 focus:outline-none focus:ring-2 focus:ring-sky-500 transition-all cursor-pointer shrink-0 text-sm"
+          className="rounded-xl hover:ring-2 hover:ring-sky-400 focus:outline-none focus:ring-2 focus:ring-sky-500 transition-all cursor-pointer shrink-0"
         >
-          AI
+          <BrandLogo size={36} variant="symbol" />
         </button>
         <div
           className="cursor-pointer focus:outline-none focus:ring-2 focus:ring-sky-500 rounded-md shrink-0"
@@ -264,7 +267,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             Stock Operations
           </button>
 
-          {isAuthenticated && isTabAuthorized('orders', user) && (
+          {allowedPages.some((p) => p.id === 'orders') && (
             <button
               role="tab"
               aria-selected={activeTab === 'orders'}
@@ -308,7 +311,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             AI Workspace
           </button>
 
-          {isAuthenticated && isTabAuthorized('logging', user) && (
+          {allowedPages.some((p) => p.id === 'logging') && (
             <button
               role="tab"
               aria-selected={activeTab === 'logging'}
@@ -324,7 +327,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             </button>
           )}
 
-          {isAuthenticated && isTabAuthorized('users', user) && (
+          {allowedPages.some((p) => p.id === 'users') && (
             <button
               role="tab"
               aria-selected={activeTab === 'users'}
@@ -340,66 +343,74 @@ export const Navbar: React.FC<NavbarProps> = ({
             </button>
           )}
 
-          {/* Additional External Service Tabs (ADMIN / MANAGER only) */}
-          {isAuthenticated && isAdminOrManager && (
+          {/* Additional External Service Tabs */}
+          {allowedPages.some((p) => p.group === 'tools') && (
             <>
               <div className="h-4 w-[1px] bg-slate-300 dark:bg-slate-800 mx-1 shrink-0" />
 
-              <button
-                role="tab"
-                aria-selected={activeTab === 'catalog-service'}
-                onClick={() => handleTabClick('catalog-service')}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-all focus:outline-none focus:ring-2 focus:ring-sky-500 ${
-                  activeTab === 'catalog-service'
-                    ? 'bg-sky-500/15 text-sky-600 dark:text-sky-400 border border-sky-500/30 shadow-sm'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-800/50'
-                }`}
-              >
-                <BookOpen className="w-3.5 h-3.5 text-sky-500" />
-                Catalog Service
-              </button>
+              {allowedPages.some((p) => p.id === 'catalog-service') && (
+                <button
+                  role="tab"
+                  aria-selected={activeTab === 'catalog-service'}
+                  onClick={() => handleTabClick('catalog-service')}
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-all focus:outline-none focus:ring-2 focus:ring-sky-500 ${
+                    activeTab === 'catalog-service'
+                      ? 'bg-sky-500/15 text-sky-600 dark:text-sky-400 border border-sky-500/30 shadow-sm'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-800/50'
+                  }`}
+                >
+                  <BookOpen className="w-3.5 h-3.5 text-sky-500" />
+                  Catalog Service
+                </button>
+              )}
 
-              <button
-                role="tab"
-                aria-selected={activeTab === 'forecasting-service'}
-                onClick={() => handleTabClick('forecasting-service')}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-all focus:outline-none focus:ring-2 focus:ring-emerald-500 ${
-                  activeTab === 'forecasting-service'
-                    ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 shadow-sm'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-800/50'
-                }`}
-              >
-                <TrendingUp className="w-3.5 h-3.5 text-emerald-500" />
-                Forecasting Service
-              </button>
+              {allowedPages.some((p) => p.id === 'forecasting-service') && (
+                <button
+                  role="tab"
+                  aria-selected={activeTab === 'forecasting-service'}
+                  onClick={() => handleTabClick('forecasting-service')}
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-all focus:outline-none focus:ring-2 focus:ring-emerald-500 ${
+                    activeTab === 'forecasting-service'
+                      ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 shadow-sm'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-800/50'
+                  }`}
+                >
+                  <TrendingUp className="w-3.5 h-3.5 text-emerald-500" />
+                  Forecasting Service
+                </button>
+              )}
 
-              <button
-                role="tab"
-                aria-selected={activeTab === 'grafana'}
-                onClick={() => handleTabClick('grafana')}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-all focus:outline-none focus:ring-2 focus:ring-orange-500 ${
-                  activeTab === 'grafana'
-                    ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30 shadow-sm'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-800/50'
-                }`}
-              >
-                <BarChart2 className="w-3.5 h-3.5 text-amber-500" />
-                Grafana
-              </button>
+              {allowedPages.some((p) => p.id === 'grafana') && (
+                <button
+                  role="tab"
+                  aria-selected={activeTab === 'grafana'}
+                  onClick={() => handleTabClick('grafana')}
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-all focus:outline-none focus:ring-2 focus:ring-orange-500 ${
+                    activeTab === 'grafana'
+                      ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30 shadow-sm'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-800/50'
+                  }`}
+                >
+                  <BarChart2 className="w-3.5 h-3.5 text-amber-500" />
+                  Grafana
+                </button>
+              )}
 
-              <button
-                role="tab"
-                aria-selected={activeTab === 'prometheus'}
-                onClick={() => handleTabClick('prometheus')}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-all focus:outline-none focus:ring-2 focus:ring-rose-500 ${
-                  activeTab === 'prometheus'
-                    ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/30 shadow-sm'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-800/50'
-                }`}
-              >
-                <Flame className="w-3.5 h-3.5 text-rose-500" />
-                Prometheus
-              </button>
+              {allowedPages.some((p) => p.id === 'prometheus') && (
+                <button
+                  role="tab"
+                  aria-selected={activeTab === 'prometheus'}
+                  onClick={() => handleTabClick('prometheus')}
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-all focus:outline-none focus:ring-2 focus:ring-rose-500 ${
+                    activeTab === 'prometheus'
+                      ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/30 shadow-sm'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-800/50'
+                  }`}
+                >
+                  <Flame className="w-3.5 h-3.5 text-rose-500" />
+                  Prometheus
+                </button>
+              )}
             </>
           )}
         </nav>
@@ -421,7 +432,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         {/* Theme Switcher Toggle */}
         <ThemeToggle />
 
-        {/* Account Button (ONLY Circular Avatar Image) */}
+        {/* Account Button (Avatar Image + Expand Chevron) */}
         {isAuthenticated && user ? (
           <div className="relative" ref={userMenuRef}>
             <button
@@ -429,9 +440,10 @@ export const Navbar: React.FC<NavbarProps> = ({
               aria-label="User Account Menu"
               aria-expanded={userMenuOpen}
               aria-haspopup="true"
-              className="rounded-full focus:outline-none focus:ring-2 focus:ring-sky-500 hover:ring-2 hover:ring-sky-400 transition-all cursor-pointer p-0.5 shrink-0"
+              className="flex items-center gap-1.5 rounded-full focus:outline-none focus:ring-2 focus:ring-sky-500 hover:ring-2 hover:ring-sky-400 transition-all cursor-pointer p-0.5 shrink-0 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100"
             >
               <UserAvatar className="w-8 h-8 text-xs font-bold shadow-md" userInitial={userInitial} />
+              <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-200 ${userMenuOpen ? 'rotate-180' : ''}`} />
             </button>
 
             {/* User Account Dropdown Menu */}

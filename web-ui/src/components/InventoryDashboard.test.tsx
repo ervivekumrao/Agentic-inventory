@@ -17,8 +17,9 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import React from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { InventoryDashboard } from './InventoryDashboard';
-import { AuthProvider } from '../context/AuthContext';
+import { AuthProvider, User } from '../context/AuthContext';
 import { apiClient } from '../api/client';
 
 vi.mock('../api/client', () => ({
@@ -31,6 +32,15 @@ vi.mock('../api/client', () => ({
 }));
 
 describe('InventoryDashboard Empty State', () => {
+  const renderWithProviders = (ui: React.ReactElement, initialUser?: User) => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    return render(
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider initialUser={initialUser}>{ui}</AuthProvider>
+      </QueryClientProvider>
+    );
+  };
+
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(apiClient.get).mockImplementation((url: string) => {
@@ -50,10 +60,9 @@ describe('InventoryDashboard Empty State', () => {
   });
 
   it('shows empty state with Add your first item and Import CSV disabled with tooltips for viewer', async () => {
-    render(
-      <AuthProvider initialUser={{ username: 'testuser', roles: ['ROLE_USER'] }}>
-        <InventoryDashboard onOpenAddItem={vi.fn()} onOpenImportCsv={vi.fn()} />
-      </AuthProvider>
+    renderWithProviders(
+      <InventoryDashboard onOpenAddItem={vi.fn()} onOpenImportCsv={vi.fn()} />,
+      { username: 'testuser', roles: ['ROLE_USER'], permissions: ['inventory:read'] }
     );
 
     await waitFor(() => {
@@ -72,10 +81,9 @@ describe('InventoryDashboard Empty State', () => {
   it('enables Add your first item for operator and triggers navigation callback', async () => {
     const onOpenAddItem = vi.fn();
 
-    render(
-      <AuthProvider initialUser={{ username: 'testuser', roles: ['ROLE_ENTRY_OPERATOR'] }}>
-        <InventoryDashboard onOpenAddItem={onOpenAddItem} onOpenImportCsv={vi.fn()} />
-      </AuthProvider>
+    renderWithProviders(
+      <InventoryDashboard onOpenAddItem={onOpenAddItem} onOpenImportCsv={vi.fn()} />,
+      { username: 'testuser', roles: ['ROLE_ENTRY_OPERATOR'], permissions: ['inventory:read', 'inventory:create'] }
     );
 
     await waitFor(() => {
@@ -95,10 +103,9 @@ describe('InventoryDashboard Empty State', () => {
     const onOpenAddItem = vi.fn();
     const onOpenImportCsv = vi.fn();
 
-    render(
-      <AuthProvider initialUser={{ username: 'testuser', roles: ['ROLE_MANAGER'] }}>
-        <InventoryDashboard onOpenAddItem={onOpenAddItem} onOpenImportCsv={onOpenImportCsv} />
-      </AuthProvider>
+    renderWithProviders(
+      <InventoryDashboard onOpenAddItem={onOpenAddItem} onOpenImportCsv={onOpenImportCsv} />,
+      { username: 'testuser', roles: ['ROLE_MANAGER'], permissions: ['inventory:read', 'inventory:create', 'inventory:import'] }
     );
 
     await waitFor(() => {
@@ -134,10 +141,9 @@ describe('InventoryDashboard Empty State', () => {
       return Promise.resolve({ data: { content: [{ id: 1, sku: 'LAPTOP-1', quantity: 15, reorderThreshold: 5, warehouseLocation: 'WH-1' }] } });
     });
 
-    render(
-      <AuthProvider initialUser={{ username: 'manager', roles: ['ROLE_MANAGER'] }}>
-        <InventoryDashboard onOpenAddItem={vi.fn()} onOpenImportCsv={vi.fn()} />
-      </AuthProvider>
+    renderWithProviders(
+      <InventoryDashboard onOpenAddItem={vi.fn()} onOpenImportCsv={vi.fn()} />,
+      { username: 'manager', roles: ['ROLE_MANAGER'], permissions: ['inventory:read'] }
     );
 
     await waitFor(() => {

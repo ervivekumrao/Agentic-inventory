@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ShieldAlert } from 'lucide-react';
 import { AuthProvider, useAuth } from './context/AuthContext';
@@ -32,7 +32,7 @@ import { UserProfileModal } from './components/UserProfileModal';
 import { ProjectInfoModal } from './components/ProjectInfoModal';
 import { LoginModal } from './components/LoginModal';
 import { LoginScreen } from './components/LoginScreen';
-import { isTabAuthorized } from './utils/auth';
+import { PageId, canAccessPage, homePage } from './access/pages';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -54,7 +54,7 @@ const PageAccessGuard: React.FC<{
   onRedirectHome: () => void;
 }> = ({ tab, children, onRedirectHome }) => {
   const { user } = useAuth();
-  if (!isTabAuthorized(tab, user)) {
+  if (!canAccessPage(user, tab as PageId)) {
     const userRole = user?.roles?.[0] ? user.roles[0].replace('ROLE_', '').toUpperCase() : 'USER';
     return (
       <div className="p-8 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl text-center max-w-xl mx-auto space-y-4 my-12 transition-colors">
@@ -79,34 +79,88 @@ const PageAccessGuard: React.FC<{
   return <>{children}</>;
 };
 
-export const AppContent: React.FC = () => {
-  const { user, isAuthenticated, isLoading } = useAuth();
+export const AuthenticatedShell: React.FC = () => {
+  const { user } = useAuth();
   const { theme } = useTheme();
-  const [activeTab, setActiveTab] = useState<TabType>('dashboard');
+
+  // Explicitly requested tab (starts null on every fresh user shell)
+  const [requestedTab, setRequestedTab] = useState<TabType | null>(null);
   const [isLoginOpen, setIsLoginOpen] = useState(false);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [isProjectInfoOpen, setIsProjectInfoOpen] = useState(false);
 
-  // Compute authorized effectiveTab synchronously during render
-  const effectiveTab: TabType = user && isTabAuthorized(activeTab, user) ? activeTab : 'dashboard';
+  // Compute active authorized tab synchronously during render frame 1
+  const allowed = requestedTab !== null && canAccessPage(user, requestedTab as PageId);
+  const activeTab: TabType = allowed ? requestedTab! : (homePage(user) as TabType) ?? 'dashboard';
 
-  // Synchronize state if activeTab differs from effectiveTab
-  useEffect(() => {
-    if (activeTab !== effectiveTab) {
-      setActiveTab(effectiveTab);
+  const navigateToAddItem = () => {
+    const params = new URLSearchParams(window.location.search);
+    params.set('add', '1');
+    params.delete('import');
+    window.history.replaceState(null, '', `?${params.toString()}`);
+    if (activeTab === 'inventory') {
+      window.dispatchEvent(new Event('inventory:open-add'));
+    } else {
+      setRequestedTab('inventory');
     }
-  }, [effectiveTab, activeTab]);
+  };
 
-  // Handle session reset events
-  useEffect(() => {
-    const handleReset = () => {
-      setActiveTab('dashboard');
-    };
-    window.addEventListener('auth:session-reset', handleReset);
-    return () => {
-      window.removeEventListener('auth:session-reset', handleReset);
-    };
-  }, []);
+  const navigateToImportCsv = () => {
+    const params = new URLSearchParams(window.location.search);
+    params.set('import', '1');
+    params.delete('add');
+    window.history.replaceState(null, '', `?${params.toString()}`);
+    if (activeTab === 'inventory') {
+      window.dispatchEvent(new Event('inventory:open-import'));
+    } else {
+      setRequestedTab('inventory');
+    }
+  };
+
+  const isExternalServiceTab = ['catalog-service', 'forecasting-service', 'grafana', 'prometheus'].includes(activeTab);
+
+  return (
+    <div
+      className={`min-h-screen transition-colors duration-200 ${
+        theme === 'dark' ? 'bg-slate-950 text-slate-100' : 'bg-slate-50 text-slate-900'
+      } flex flex-col`}
+    >
+      <Navbar
+        activeTab={activeTab}
+        setActiveTab={(tab) => setRequestedTab(tab)}
+        onOpenLogin={() => setIsLoginOpen(true)}
+        onOpenProfile={() => setIsProfileOpen(true)}
+        onOpenProjectInfo={() => setIsProjectInfoOpen(true)}
+        onNewItem={navigateToAddItem}
+      />
+
+      <main className="flex-1 p-6 max-w-7xl mx-auto w-full">
+        <PageAccessGuard tab={activeTab} onRedirectHome={() => setRequestedTab('dashboard')}>
+          {activeTab === 'dashboard' && (
+            <InventoryDashboard
+              onOpenAddItem={navigateToAddItem}
+              onOpenImportCsv={navigateToImportCsv}
+            />
+          )}
+          {activeTab === 'inventory' && canAccessPage(user, 'inventory') && <InventoryTable />}
+          {activeTab === 'orders' && canAccessPage(user, 'orders') && <PurchaseOrdersView />}
+          {activeTab === 'reservations' && canAccessPage(user, 'reservations') && <ReservationConsoleView />}
+          {activeTab === 'chat' && canAccessPage(user, 'chat') && <AgenticWorkspace />}
+          {activeTab === 'logging' && canAccessPage(user, 'logging') && <LoggingAdmin />}
+          {activeTab === 'users' && canAccessPage(user, 'users') && <UserManagementView />}
+          {isExternalServiceTab && canAccessPage(user, activeTab as PageId) && <ExternalServiceView serviceId={activeTab} />}
+        </PageAccessGuard>
+      </main>
+
+      <LoginModal isOpen={isLoginOpen} onClose={() => setIsLoginOpen(false)} />
+      <UserProfileModal isOpen={isProfileOpen} onClose={() => setIsProfileOpen(false)} />
+      <ProjectInfoModal isOpen={isProjectInfoOpen} onClose={() => setIsProjectInfoOpen(false)} />
+    </div>
+  );
+};
+
+export const AppContent: React.FC = () => {
+  const { user, isAuthenticated, isLoading } = useAuth();
 
   if (isLoading) {
     return (
@@ -116,74 +170,12 @@ export const AppContent: React.FC = () => {
     );
   }
 
-  if (!isAuthenticated) {
+  if (!isAuthenticated || !user) {
     return <LoginScreen />;
   }
 
-  const navigateToAddItem = () => {
-    const params = new URLSearchParams(window.location.search);
-    params.set('add', '1');
-    params.delete('import');
-    window.history.replaceState(null, '', `?${params.toString()}`);
-    if (effectiveTab === 'inventory') {
-      window.dispatchEvent(new Event('inventory:open-add'));
-    } else {
-      setActiveTab('inventory');
-    }
-  };
-
-  const navigateToImportCsv = () => {
-    const params = new URLSearchParams(window.location.search);
-    params.set('import', '1');
-    params.delete('add');
-    window.history.replaceState(null, '', `?${params.toString()}`);
-    if (effectiveTab === 'inventory') {
-      window.dispatchEvent(new Event('inventory:open-import'));
-    } else {
-      setActiveTab('inventory');
-    }
-  };
-
-  const isExternalServiceTab = ['catalog-service', 'forecasting-service', 'grafana', 'prometheus'].includes(effectiveTab);
-
-  return (
-    <div
-      className={`min-h-screen transition-colors duration-200 ${
-        theme === 'dark' ? 'bg-slate-950 text-slate-100' : 'bg-slate-50 text-slate-900'
-      } flex flex-col`}
-    >
-      <Navbar
-        activeTab={effectiveTab}
-        setActiveTab={setActiveTab}
-        onOpenLogin={() => setIsLoginOpen(true)}
-        onOpenProfile={() => setIsProfileOpen(true)}
-        onOpenProjectInfo={() => setIsProjectInfoOpen(true)}
-        onNewItem={navigateToAddItem}
-      />
-
-      <main className="flex-1 p-6 max-w-7xl mx-auto w-full">
-        <PageAccessGuard tab={effectiveTab} onRedirectHome={() => setActiveTab('dashboard')}>
-          {effectiveTab === 'dashboard' && (
-            <InventoryDashboard
-              onOpenAddItem={navigateToAddItem}
-              onOpenImportCsv={navigateToImportCsv}
-            />
-          )}
-          {effectiveTab === 'inventory' && isTabAuthorized('inventory', user) && <InventoryTable />}
-          {effectiveTab === 'orders' && isTabAuthorized('orders', user) && <PurchaseOrdersView />}
-          {effectiveTab === 'reservations' && isTabAuthorized('reservations', user) && <ReservationConsoleView />}
-          {effectiveTab === 'chat' && isTabAuthorized('chat', user) && <AgenticWorkspace />}
-          {effectiveTab === 'logging' && isTabAuthorized('logging', user) && <LoggingAdmin />}
-          {effectiveTab === 'users' && isTabAuthorized('users', user) && <UserManagementView />}
-          {isExternalServiceTab && isTabAuthorized(effectiveTab, user) && <ExternalServiceView serviceId={effectiveTab} />}
-        </PageAccessGuard>
-      </main>
-
-      <LoginModal isOpen={isLoginOpen} onClose={() => setIsLoginOpen(false)} />
-      <UserProfileModal isOpen={isProfileOpen} onClose={() => setIsProfileOpen(false)} />
-      <ProjectInfoModal isOpen={isProjectInfoOpen} onClose={() => setIsProjectInfoOpen(false)} />
-    </div>
-  );
+  // Identity key forces complete tree unmount & remount on user identity change
+  return <AuthenticatedShell key={user.username} />;
 };
 
 export const App: React.FC = () => {

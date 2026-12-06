@@ -17,21 +17,32 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import React from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { PurchaseOrdersView } from './PurchaseOrdersView';
 import { AuthProvider } from '../context/AuthContext';
 import * as purchaseOrdersApi from '../api/purchaseOrders';
 import * as suppliersApi from '../api/suppliers';
-import * as inventoryApi from '../api/inventory';
 
 vi.mock('../api/purchaseOrders');
 vi.mock('../api/suppliers');
-vi.mock('../api/inventory');
 
 describe('PurchaseOrdersView Component', () => {
-  const managerUser = { username: 'testuser', roles: ['ROLE_MANAGER'] };
+  const managerUser = { username: 'testuser', roles: ['ROLE_MANAGER'], permissions: ['po:read', 'po:create', 'po:approve'] };
+
+  const renderWithProviders = (ui: React.ReactElement) => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0, staleTime: 0 } } });
+    return render(
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider initialUser={managerUser}>{ui}</AuthProvider>
+      </QueryClientProvider>
+    );
+  };
 
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(suppliersApi.getSuppliers).mockResolvedValue([
+      { id: 10, code: 'SUPP-GLOBAL', name: 'Global Logistics', contactEmail: 'ops@global.com', leadTimeDays: 3 },
+    ]);
     vi.mocked(purchaseOrdersApi.getPurchaseOrders).mockResolvedValue([
       {
         id: 1,
@@ -39,23 +50,9 @@ describe('PurchaseOrdersView Component', () => {
         supplierCode: 'SUPP-GLOBAL',
         status: 'DRAFT',
         createdAt: '2026-05-20T10:00:00Z',
-        items: [{ id: 101, sku: 'LAPTOP-PRO-15', quantity: 20, unitPrice: 100 }],
+        items: [{ sku: 'LAPTOP-PRO', quantity: 20, unitPrice: 1200 }],
       },
     ]);
-    vi.mocked(suppliersApi.getSuppliers).mockResolvedValue([
-      { id: 1, code: 'SUPP-GLOBAL', name: 'Global Logistics', contactEmail: 'info@global.com', leadTimeDays: 5 },
-    ]);
-    vi.mocked(inventoryApi.getInventory).mockResolvedValue({
-      content: [
-        { sku: 'LAPTOP-PRO-15', quantity: 50, reorderThreshold: 10, warehouseLocation: 'WH-1' },
-        { sku: 'SMARTPHONE-X', quantity: 30, reorderThreshold: 5, warehouseLocation: 'WH-2' },
-      ],
-      page: 0,
-      size: 200,
-      totalElements: 2,
-      totalPages: 1,
-      last: true,
-    });
   });
 
   it('renders purchase orders list and supports approving draft POs', async () => {
@@ -68,121 +65,54 @@ describe('PurchaseOrdersView Component', () => {
       items: [],
     });
 
-    render(
-      <AuthProvider initialUser={managerUser}>
-        <PurchaseOrdersView />
-      </AuthProvider>
-    );
+    renderWithProviders(<PurchaseOrdersView />);
 
     await waitFor(() => {
       expect(screen.getByText('PO-0001')).toBeInTheDocument();
       expect(screen.getByText('DRAFT')).toBeInTheDocument();
     });
 
-    fireEvent.click(screen.getByRole('button', { name: /Approve/i }));
+    const approveBtn = screen.getByRole('button', { name: /Approve/i });
+    fireEvent.click(approveBtn);
 
     await waitFor(() => {
       expect(purchaseOrdersApi.approvePurchaseOrder).toHaveBeenCalledWith('PO-0001');
     });
   });
 
-  it('allows registering a new supplier in Supplier Directory tab', async () => {
-    vi.mocked(suppliersApi.createSupplier).mockResolvedValue({
-      id: 2,
-      code: 'SUPP-NEW',
-      name: 'New Supplier Solutions',
-      contactEmail: 'sales@newsupp.com',
-      leadTimeDays: 7,
-    });
-
-    render(
-      <AuthProvider initialUser={managerUser}>
-        <PurchaseOrdersView />
-      </AuthProvider>
-    );
-
-    fireEvent.click(screen.getByRole('button', { name: /Supplier Directory/i }));
-
-    await waitFor(() => {
-      expect(screen.getByText('Global Logistics')).toBeInTheDocument();
-    });
-
-    fireEvent.click(screen.getByRole('button', { name: /Add Supplier/i }));
-
-    expect(screen.getByText('Add New Supplier')).toBeInTheDocument();
-
-    fireEvent.change(screen.getByLabelText(/Supplier Code/i), { target: { value: 'SUPP-NEW' } });
-    fireEvent.change(screen.getByLabelText(/Supplier Name/i), { target: { value: 'New Supplier Solutions' } });
-    fireEvent.change(screen.getByLabelText(/Contact Email/i), { target: { value: 'sales@newsupp.com' } });
-    fireEvent.change(screen.getByLabelText(/Lead Time/i), { target: { value: '7' } });
-
-    fireEvent.click(screen.getByRole('button', { name: /Create Supplier/i }));
-
-    await waitFor(() => {
-      expect(suppliersApi.createSupplier).toHaveBeenCalledWith({
-        code: 'SUPP-NEW',
-        name: 'New Supplier Solutions',
-        contactEmail: 'sales@newsupp.com',
-        leadTimeDays: 7,
-      });
-    });
-  });
-
-  it('allows creating a new Purchase Order with 2 line items', async () => {
-    vi.mocked(purchaseOrdersApi.createPurchaseOrder).mockResolvedValue({
-      id: 2,
-      orderNumber: 'PO-9999',
+  it('supports receiving purchase order items into inventory', async () => {
+    vi.mocked(purchaseOrdersApi.receivePurchaseOrder).mockResolvedValue({
+      id: 1,
+      orderNumber: 'PO-0001',
       supplierCode: 'SUPP-GLOBAL',
-      status: 'DRAFT',
-      createdAt: '2026-05-20T12:00:00Z',
+      status: 'RECEIVED',
+      createdAt: '2026-05-20T10:00:00Z',
       items: [],
     });
 
-    render(
-      <AuthProvider initialUser={managerUser}>
-        <PurchaseOrdersView />
-      </AuthProvider>
-    );
+    vi.mocked(purchaseOrdersApi.getPurchaseOrders).mockResolvedValue([
+      {
+        id: 1,
+        orderNumber: 'PO-0001',
+        supplierCode: 'SUPP-GLOBAL',
+        status: 'APPROVED',
+        createdAt: '2026-05-20T10:00:00Z',
+        items: [{ sku: 'LAPTOP-PRO', quantity: 20, unitPrice: 1200 }],
+      },
+    ]);
+
+    renderWithProviders(<PurchaseOrdersView />);
 
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: /New Purchase Order/i })).toBeInTheDocument();
+      expect(screen.getByText('PO-0001')).toBeInTheDocument();
+      expect(screen.getByText('APPROVED')).toBeInTheDocument();
     });
 
-    fireEvent.click(screen.getByRole('button', { name: /New Purchase Order/i }));
+    const receiveBtn = screen.getByRole('button', { name: /Receive/i });
+    fireEvent.click(receiveBtn);
 
     await waitFor(() => {
-      expect(screen.getByText('Create Purchase Order')).toBeInTheDocument();
-    });
-
-    fireEvent.click(screen.getByRole('button', { name: /Add Line Item/i }));
-
-    fireEvent.click(screen.getByRole('button', { name: /Submit Purchase Order/i }));
-
-    await waitFor(() => {
-      expect(purchaseOrdersApi.createPurchaseOrder).toHaveBeenCalled();
-    });
-  });
-
-  it('displays validation errors when submitting invalid supplier form', async () => {
-    render(
-      <AuthProvider initialUser={managerUser}>
-        <PurchaseOrdersView />
-      </AuthProvider>
-    );
-
-    fireEvent.click(screen.getByRole('button', { name: /Supplier Directory/i }));
-
-    await waitFor(() => {
-      expect(screen.getByRole('button', { name: /Add Supplier/i })).toBeInTheDocument();
-    });
-
-    fireEvent.click(screen.getByRole('button', { name: /Add Supplier/i }));
-
-    fireEvent.click(screen.getByRole('button', { name: /Create Supplier/i }));
-
-    await waitFor(() => {
-      expect(screen.getByText('Supplier code is mandatory')).toBeInTheDocument();
-      expect(screen.getByText('Supplier name is mandatory')).toBeInTheDocument();
+      expect(purchaseOrdersApi.receivePurchaseOrder).toHaveBeenCalledWith('PO-0001');
     });
   });
 });

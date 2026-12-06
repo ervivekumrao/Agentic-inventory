@@ -17,8 +17,9 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import React from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ReservationConsoleView } from './ReservationConsoleView';
-import { AuthProvider } from '../context/AuthContext';
+import { AuthProvider, User } from '../context/AuthContext';
 import { apiClient } from '../api/client';
 
 vi.mock('../api/client', () => ({
@@ -31,6 +32,15 @@ vi.mock('../api/client', () => ({
 }));
 
 describe('ReservationConsoleView', () => {
+  const renderWithProviders = (ui: React.ReactElement, initialUser?: User) => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    return render(
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider initialUser={initialUser}>{ui}</AuthProvider>
+      </QueryClientProvider>
+    );
+  };
+
   beforeEach(() => {
     vi.clearAllMocks();
   });
@@ -38,10 +48,9 @@ describe('ReservationConsoleView', () => {
   it('renders empty state when there are no active reservations', async () => {
     vi.mocked(apiClient.get).mockResolvedValueOnce({ data: [] });
 
-    render(
-      <AuthProvider initialUser={{ username: 'admin', roles: ['ROLE_ADMIN'] }}>
-        <ReservationConsoleView />
-      </AuthProvider>
+    renderWithProviders(
+      <ReservationConsoleView />,
+      { username: 'admin', roles: ['ROLE_ADMIN'], permissions: ['inventory:read'] }
     );
 
     await waitFor(() => {
@@ -74,10 +83,9 @@ describe('ReservationConsoleView', () => {
     });
     vi.mocked(apiClient.post).mockResolvedValue({ data: {} });
 
-    render(
-      <AuthProvider initialUser={{ username: 'operator', roles: ['ROLE_ENTRY_OPERATOR'] }}>
-        <ReservationConsoleView />
-      </AuthProvider>
+    renderWithProviders(
+      <ReservationConsoleView />,
+      { username: 'operator', roles: ['ROLE_ENTRY_OPERATOR'], permissions: ['inventory:read'] }
     );
 
     await waitFor(() => {
@@ -102,10 +110,9 @@ describe('ReservationConsoleView', () => {
       response: { data: { message: 'Reservation service unavailable' } },
     });
 
-    render(
-      <AuthProvider initialUser={{ username: 'admin', roles: ['ROLE_ADMIN'] }}>
-        <ReservationConsoleView />
-      </AuthProvider>
+    renderWithProviders(
+      <ReservationConsoleView />,
+      { username: 'admin', roles: ['ROLE_ADMIN'], permissions: ['inventory:read'] }
     );
 
     await waitFor(() => {

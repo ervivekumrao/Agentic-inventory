@@ -16,14 +16,18 @@
 
 import { renderHook } from '@testing-library/react';
 import { describe, it, expect } from 'vitest';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useCan, Permission } from './useCan';
 import { AuthProvider } from '../context/AuthContext';
 import React from 'react';
 
 describe('useCan hook', () => {
   const getPermissionsForRole = (roles: string[]) => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const wrapper = ({ children }: { children: React.ReactNode }) => (
-      <AuthProvider initialUser={{ username: 'testuser', roles }}>{children}</AuthProvider>
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider initialUser={{ username: 'testuser', roles }}>{children}</AuthProvider>
+      </QueryClientProvider>
     );
 
     const permissions: Record<Permission, boolean> = {

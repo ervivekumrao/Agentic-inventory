@@ -17,6 +17,7 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import React from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { InventoryTable } from './InventoryTable';
 import { AuthProvider } from '../context/AuthContext';
 import * as inventoryApi from '../api/inventory';
@@ -26,7 +27,16 @@ vi.mock('../api/inventory');
 vi.mock('../api/locations');
 
 describe('InventoryTable Component (Server-Side Pagination & Filtering)', () => {
-  const managerUser = { username: 'testuser', roles: ['ROLE_MANAGER'] };
+  const managerUser = { username: 'testuser', roles: ['ROLE_MANAGER'], permissions: ['inventory:read'] };
+
+  const renderWithProviders = (ui: React.ReactElement) => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    return render(
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider initialUser={managerUser}>{ui}</AuthProvider>
+      </QueryClientProvider>
+    );
+  };
 
   beforeEach(() => {
     window.history.replaceState(null, '', '/');
@@ -48,11 +58,7 @@ describe('InventoryTable Component (Server-Side Pagination & Filtering)', () => 
   });
 
   it('triggers API call with debounced q parameter when typing in search box', async () => {
-    render(
-      <AuthProvider initialUser={managerUser}>
-        <InventoryTable />
-      </AuthProvider>
-    );
+    renderWithProviders(<InventoryTable />);
 
     await waitFor(() => {
       expect(inventoryApi.getInventory).toHaveBeenCalledWith({
@@ -81,11 +87,7 @@ describe('InventoryTable Component (Server-Side Pagination & Filtering)', () => 
   });
 
   it('triggers API call with location and lowStock filter params', async () => {
-    render(
-      <AuthProvider initialUser={managerUser}>
-        <InventoryTable />
-      </AuthProvider>
-    );
+    renderWithProviders(<InventoryTable />);
 
     await waitFor(() => {
       expect(screen.getByText('LAPTOP-PRO-15')).toBeInTheDocument();
@@ -106,11 +108,7 @@ describe('InventoryTable Component (Server-Side Pagination & Filtering)', () => 
   });
 
   it('triggers API call with updated page size', async () => {
-    render(
-      <AuthProvider initialUser={managerUser}>
-        <InventoryTable />
-      </AuthProvider>
-    );
+    renderWithProviders(<InventoryTable />);
 
     await waitFor(() => {
       expect(screen.getByText('LAPTOP-PRO-15')).toBeInTheDocument();

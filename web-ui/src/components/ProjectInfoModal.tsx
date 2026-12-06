@@ -19,6 +19,7 @@ import { Copy, Check, Cpu, Database, ExternalLink, Info, Layers, RefreshCw } fro
 import { Modal } from './ui/Modal';
 import { getAdminSystemRuntime, getSystemAbout, SystemAboutInfo, SystemRuntimeInfo } from '../api/system';
 import { useAuth } from '../context/AuthContext';
+import { BrandLogo } from './ui/BrandLogo';
 
 interface ProjectInfoModalProps {
   isOpen: boolean;
@@ -116,9 +117,7 @@ export const ProjectInfoModal: React.FC<ProjectInfoModalProps> = ({ isOpen, onCl
         {/* Project Header Card */}
         <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-xl bg-slate-950/70 border border-slate-800">
           <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-xl bg-gradient-to-tr from-sky-500 to-indigo-600 flex items-center justify-center font-bold text-white shadow-lg shadow-sky-500/20 text-base">
-              AI
-            </div>
+            <BrandLogo size={44} variant="symbol" />
             <div>
               <h3 className="text-base font-bold text-slate-100">{about?.name ?? 'Agentic Inventory'}</h3>
               <p className="text-xs text-slate-400">High-Scale Telemetry &amp; Agentic AI Hub</p>

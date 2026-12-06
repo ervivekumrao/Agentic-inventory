@@ -57,13 +57,15 @@ describe('Role-Based Access Control (RBAC) Tab Authorization', () => {
     expect(isTabAuthorized('prometheus', adminUser)).toBe(true);
   });
 
-  it('allows all tabs for MANAGER user', () => {
+  it('allows authorized tabs for MANAGER user', () => {
     expect(isTabAuthorized('dashboard', managerUser)).toBe(true);
     expect(isTabAuthorized('inventory', managerUser)).toBe(true);
     expect(isTabAuthorized('orders', managerUser)).toBe(true);
-    expect(isTabAuthorized('logging', managerUser)).toBe(true);
     expect(isTabAuthorized('users', managerUser)).toBe(true);
     expect(isTabAuthorized('catalog-service', managerUser)).toBe(true);
+
+    // Logging Admin is strictly for ADMIN
+    expect(isTabAuthorized('logging', managerUser)).toBe(false);
   });
 
   it('restricts admin and tool tabs for plain USER (Viewer)', () => {

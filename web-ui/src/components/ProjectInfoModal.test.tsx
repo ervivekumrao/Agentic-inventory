@@ -17,8 +17,9 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import React from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ProjectInfoModal } from './ProjectInfoModal';
-import { AuthProvider } from '../context/AuthContext';
+import { AuthProvider, User } from '../context/AuthContext';
 import { apiClient } from '../api/client';
 
 vi.mock('../api/client', () => ({
@@ -31,6 +32,15 @@ vi.mock('../api/client', () => ({
 }));
 
 describe('ProjectInfoModal', () => {
+  const renderWithProviders = (ui: React.ReactElement, initialUser?: User) => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    return render(
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider initialUser={initialUser}>{ui}</AuthProvider>
+      </QueryClientProvider>
+    );
+  };
+
   beforeEach(() => {
     vi.clearAllMocks();
   });
@@ -57,10 +67,9 @@ describe('ProjectInfoModal', () => {
       return Promise.reject(new Error(`Unexpected URL: ${url}`));
     });
 
-    render(
-      <AuthProvider initialUser={{ username: 'viewer', roles: ['ROLE_USER'], permissions: ['inventory:read'] }}>
-        <ProjectInfoModal isOpen={true} onClose={vi.fn()} />
-      </AuthProvider>
+    renderWithProviders(
+      <ProjectInfoModal isOpen={true} onClose={vi.fn()} />,
+      { username: 'viewer', roles: ['ROLE_USER'], permissions: ['inventory:read'] }
     );
 
     await waitFor(() => {
@@ -112,10 +121,9 @@ describe('ProjectInfoModal', () => {
       return Promise.reject(new Error(`Unexpected URL: ${url}`));
     });
 
-    render(
-      <AuthProvider initialUser={{ username: 'admin', roles: ['ROLE_ADMIN'], permissions: ['inventory:read'] }}>
-        <ProjectInfoModal isOpen={true} onClose={vi.fn()} />
-      </AuthProvider>
+    renderWithProviders(
+      <ProjectInfoModal isOpen={true} onClose={vi.fn()} />,
+      { username: 'admin', roles: ['ROLE_ADMIN'], permissions: ['inventory:read'] }
     );
 
     await waitFor(() => {

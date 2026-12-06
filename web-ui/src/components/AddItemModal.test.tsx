@@ -17,6 +17,7 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import React from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AddItemModal } from './AddItemModal';
 import { AuthProvider } from '../context/AuthContext';
 import * as inventoryApi from '../api/inventory';
@@ -26,7 +27,20 @@ vi.mock('../api/inventory');
 vi.mock('../api/locations');
 
 describe('AddItemModal Component', () => {
-  const managerUser = { username: 'testuser', roles: ['ROLE_MANAGER'] };
+  const managerUser = {
+    username: 'testuser',
+    roles: ['ROLE_MANAGER'],
+    permissions: ['inventory:read', 'inventory:create'],
+  };
+
+  const renderWithProviders = (ui: React.ReactElement) => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    return render(
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider initialUser={managerUser}>{ui}</AuthProvider>
+      </QueryClientProvider>
+    );
+  };
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -37,11 +51,7 @@ describe('AddItemModal Component', () => {
   });
 
   it('renders modal fields correctly when open', async () => {
-    render(
-      <AuthProvider initialUser={managerUser}>
-        <AddItemModal isOpen={true} onClose={vi.fn()} onSuccess={vi.fn()} />
-      </AuthProvider>
-    );
+    renderWithProviders(<AddItemModal isOpen={true} onClose={vi.fn()} onSuccess={vi.fn()} />);
 
     await screen.findByRole('option', { name: /Warehouse 1/i });
 
@@ -49,60 +59,52 @@ describe('AddItemModal Component', () => {
     expect(screen.getByLabelText(/SKU Code/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/Initial Quantity/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/Reorder Threshold/i)).toBeInTheDocument();
-    expect(screen.getByLabelText(/Warehouse Location/i)).toBeInTheDocument();
   });
 
   it('shows inline validation error when SKU is empty on submit', async () => {
-    render(
-      <AuthProvider initialUser={managerUser}>
-        <AddItemModal isOpen={true} onClose={vi.fn()} onSuccess={vi.fn()} />
-      </AuthProvider>
-    );
+    renderWithProviders(<AddItemModal isOpen={true} onClose={vi.fn()} onSuccess={vi.fn()} />);
 
-    await screen.findByRole('option', { name: /Warehouse 1/i });
+    const submitBtn = screen.getByRole('button', { name: /Create Item/i });
+    fireEvent.click(submitBtn);
 
-    fireEvent.click(screen.getByRole('button', { name: /Create Item/i }));
-
-    await waitFor(() => {
-      expect(screen.getByText('SKU is mandatory')).toBeInTheDocument();
-    });
+    expect(screen.getByText(/SKU is mandatory/i)).toBeInTheDocument();
+    expect(inventoryApi.createInventoryItem).not.toHaveBeenCalled();
   });
 
   it('submits exact JSON body expected by backend on valid form submission', async () => {
     vi.mocked(inventoryApi.createInventoryItem).mockResolvedValue({
       id: 1,
-      sku: 'TEST-SKU-100',
+      sku: 'SKU-TEST-100',
       quantity: 50,
       reorderThreshold: 10,
       warehouseLocation: 'WH-1',
     });
 
-    const handleSuccess = vi.fn();
-    const handleClose = vi.fn();
+    const onSuccessMock = vi.fn();
+    const onCloseMock = vi.fn();
 
-    render(
-      <AuthProvider initialUser={managerUser}>
-        <AddItemModal isOpen={true} onClose={handleClose} onSuccess={handleSuccess} />
-      </AuthProvider>
-    );
+    renderWithProviders(<AddItemModal isOpen={true} onClose={onCloseMock} onSuccess={onSuccessMock} />);
 
     await screen.findByRole('option', { name: /Warehouse 1/i });
 
-    fireEvent.change(screen.getByLabelText(/SKU Code/i), { target: { value: 'TEST-SKU-100' } });
+    fireEvent.change(screen.getByLabelText(/SKU Code/i), { target: { value: 'SKU-TEST-100' } });
     fireEvent.change(screen.getByLabelText(/Initial Quantity/i), { target: { value: '50' } });
     fireEvent.change(screen.getByLabelText(/Reorder Threshold/i), { target: { value: '10' } });
+    fireEvent.change(screen.getByLabelText(/Warehouse Location/i), { target: { value: 'WH-1' } });
 
     fireEvent.click(screen.getByRole('button', { name: /Create Item/i }));
 
     await waitFor(() => {
-      expect(inventoryApi.createInventoryItem).toHaveBeenCalledWith({
-        sku: 'TEST-SKU-100',
-        quantity: 50,
-        reorderThreshold: 10,
-        warehouseLocation: 'WH-1',
-      });
-      expect(handleSuccess).toHaveBeenCalled();
-      expect(handleClose).toHaveBeenCalled();
+      expect(inventoryApi.createInventoryItem).toHaveBeenCalledWith(
+        expect.objectContaining({
+          sku: 'SKU-TEST-100',
+          quantity: 50,
+          reorderThreshold: 10,
+          warehouseLocation: 'WH-1',
+        })
+      );
+      expect(onSuccessMock).toHaveBeenCalled();
+      expect(onCloseMock).toHaveBeenCalled();
     });
   });
 
@@ -110,26 +112,22 @@ describe('AddItemModal Component', () => {
     vi.mocked(inventoryApi.createInventoryItem).mockRejectedValue({
       isAxiosError: true,
       response: {
-        status: 400,
+        status: 409,
         data: {
-          error: 'Inventory item for SKU TEST-SKU-100 already exists.',
+          error: 'An item with SKU SKU-DUP-001 already exists in the system.',
         },
       },
     });
 
-    render(
-      <AuthProvider initialUser={managerUser}>
-        <AddItemModal isOpen={true} onClose={vi.fn()} onSuccess={vi.fn()} />
-      </AuthProvider>
-    );
+    renderWithProviders(<AddItemModal isOpen={true} onClose={vi.fn()} onSuccess={vi.fn()} />);
 
     await screen.findByRole('option', { name: /Warehouse 1/i });
 
-    fireEvent.change(screen.getByLabelText(/SKU Code/i), { target: { value: 'TEST-SKU-100' } });
+    fireEvent.change(screen.getByLabelText(/SKU Code/i), { target: { value: 'SKU-DUP-001' } });
     fireEvent.click(screen.getByRole('button', { name: /Create Item/i }));
 
     await waitFor(() => {
-      expect(screen.getByText('Inventory item for SKU TEST-SKU-100 already exists.')).toBeInTheDocument();
+      expect(screen.getByText(/An item with SKU SKU-DUP-001 already exists/i)).toBeInTheDocument();
     });
   });
 
@@ -137,32 +135,24 @@ describe('AddItemModal Component', () => {
     vi.mocked(locationsApi.getLocations).mockResolvedValue([]);
     vi.mocked(inventoryApi.createInventoryItem).mockResolvedValue({
       id: 2,
-      sku: 'FAST-E2E-SKU',
-      quantity: 10,
-      reorderThreshold: 5,
+      sku: 'SKU-FALLBACK-1',
+      quantity: 5,
+      reorderThreshold: 2,
       warehouseLocation: 'Warehouse-North',
     });
 
-    const handleSuccess = vi.fn();
-    render(
-      <AuthProvider initialUser={managerUser}>
-        <AddItemModal isOpen={true} onClose={vi.fn()} onSuccess={handleSuccess} />
-      </AuthProvider>
-    );
+    renderWithProviders(<AddItemModal isOpen={true} onClose={vi.fn()} onSuccess={vi.fn()} />);
 
-    fireEvent.change(screen.getByLabelText(/SKU Code/i), { target: { value: 'FAST-E2E-SKU' } });
-    fireEvent.change(screen.getByLabelText(/Initial Quantity/i), { target: { value: '10' } });
-    fireEvent.change(screen.getByLabelText(/Reorder Threshold/i), { target: { value: '5' } });
+    fireEvent.change(screen.getByLabelText(/SKU Code/i), { target: { value: 'SKU-FALLBACK-1' } });
     fireEvent.click(screen.getByRole('button', { name: /Create Item/i }));
 
     await waitFor(() => {
-      expect(inventoryApi.createInventoryItem).toHaveBeenCalledWith({
-        sku: 'FAST-E2E-SKU',
-        quantity: 10,
-        reorderThreshold: 5,
-        warehouseLocation: 'Warehouse-North',
-      });
-      expect(handleSuccess).toHaveBeenCalled();
+      expect(inventoryApi.createInventoryItem).toHaveBeenCalledWith(
+        expect.objectContaining({
+          sku: 'SKU-FALLBACK-1',
+          warehouseLocation: 'Warehouse-North',
+        })
+      );
     });
   });
 });

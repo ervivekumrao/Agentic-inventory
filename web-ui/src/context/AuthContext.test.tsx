@@ -17,6 +17,7 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import React from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthProvider, useAuth } from './AuthContext';
 import { apiClient } from '../api/client';
 
@@ -44,6 +45,15 @@ const AuthTestHarness: React.FC = () => {
 };
 
 describe('AuthContext cookie session lifecycle', () => {
+  const renderWithProviders = (ui: React.ReactElement) => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    return render(
+      <QueryClientProvider client={queryClient}>
+        {ui}
+      </QueryClientProvider>
+    );
+  };
+
   beforeEach(() => {
     localStorage.clear();
     vi.clearAllMocks();
@@ -54,7 +64,7 @@ describe('AuthContext cookie session lifecycle', () => {
       data: { username: 'manager', roles: ['ROLE_MANAGER'], permissions: ['inventory:create'] },
     });
 
-    render(
+    renderWithProviders(
       <AuthProvider>
         <AuthTestHarness />
       </AuthProvider>
@@ -73,7 +83,7 @@ describe('AuthContext cookie session lifecycle', () => {
       data: { username: 'admin', roles: ['ROLE_ADMIN'] },
     });
 
-    render(
+    renderWithProviders(
       <AuthProvider>
         <AuthTestHarness />
       </AuthProvider>

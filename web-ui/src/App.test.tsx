@@ -163,7 +163,7 @@ describe('App', () => {
       expect(screen.getByText(/About Agentic Inventory/i)).toBeInTheDocument();
       expect(screen.getByText(/1\.0\.0/)).toBeInTheDocument();
     });
-    fireEvent.click(screen.getByRole('button', { name: /^Close$/i }));
+    fireEvent.click(screen.getAllByRole('button', { name: /Close/i })[0]);
 
     // Open and close Profile modal via User Account Menu
     fireEvent.click(screen.getByRole('button', { name: /User Account Menu/i }));
@@ -171,7 +171,7 @@ describe('App', () => {
     await waitFor(() => {
       expect(screen.getByText(/My Account & Security Settings/i)).toBeInTheDocument();
     });
-    fireEvent.click(screen.getByRole('button', { name: /^Close$/i }));
+    fireEvent.click(screen.getAllByRole('button', { name: /Close/i })[0]);
 
     // Trigger Add Item modal on inventory tab
     const addItemButtons = screen.getAllByRole('button', { name: /Add Item/i });

@@ -17,6 +17,7 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import React from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { CsvImportWizard } from './CsvImportWizard';
 import { AuthProvider } from '../context/AuthContext';
 import * as apiClientModule from '../api/client';
@@ -32,18 +33,23 @@ vi.mock('../api/client', async () => {
 });
 
 describe('CsvImportWizard Component', () => {
-  const managerUser = { username: 'testuser', roles: ['ROLE_MANAGER'] };
+  const managerUser = { username: 'testuser', roles: ['ROLE_MANAGER'], permissions: ['inventory:import'] };
+
+  const renderWithProviders = (ui: React.ReactElement) => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    return render(
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider initialUser={managerUser}>{ui}</AuthProvider>
+      </QueryClientProvider>
+    );
+  };
 
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
   it('renders step 1 with upload input and delta import note for MANAGER', () => {
-    render(
-      <AuthProvider initialUser={managerUser}>
-        <CsvImportWizard isOpen={true} onClose={vi.fn()} onSuccess={vi.fn()} />
-      </AuthProvider>
-    );
+    renderWithProviders(<CsvImportWizard isOpen={true} onClose={vi.fn()} onSuccess={vi.fn()} />);
 
     expect(screen.getByText(/CSV Bulk Import Wizard/i)).toBeInTheDocument();
     expect(screen.getByText(/Download CSV Template/i)).toBeInTheDocument();
@@ -51,11 +57,7 @@ describe('CsvImportWizard Component', () => {
   });
 
   it('shows header error when selected CSV file lacks mandatory sku column', async () => {
-    render(
-      <AuthProvider initialUser={managerUser}>
-        <CsvImportWizard isOpen={true} onClose={vi.fn()} onSuccess={vi.fn()} />
-      </AuthProvider>
-    );
+    renderWithProviders(<CsvImportWizard isOpen={true} onClose={vi.fn()} onSuccess={vi.fn()} />);
 
     const badFile = new File(['quantity,warehouse\n10,WH-1'], 'bad.csv', { type: 'text/csv' });
     const input = screen.getByLabelText(/Choose File/i) as HTMLInputElement;
@@ -83,11 +85,7 @@ describe('CsvImportWizard Component', () => {
 
     const handleSuccess = vi.fn();
 
-    render(
-      <AuthProvider initialUser={managerUser}>
-        <CsvImportWizard isOpen={true} onClose={vi.fn()} onSuccess={handleSuccess} />
-      </AuthProvider>
-    );
+    renderWithProviders(<CsvImportWizard isOpen={true} onClose={vi.fn()} onSuccess={handleSuccess} />);
 
     const validCsvContent = 'sku,quantity,reorder_threshold,warehouse_location\nLAPTOP-01,25,5,WH-1';
     const validFile = new File([validCsvContent], 'inventory.csv', { type: 'text/csv' });
@@ -123,11 +121,7 @@ describe('CsvImportWizard Component', () => {
       },
     });
 
-    render(
-      <AuthProvider initialUser={managerUser}>
-        <CsvImportWizard isOpen={true} onClose={vi.fn()} onSuccess={vi.fn()} />
-      </AuthProvider>
-    );
+    renderWithProviders(<CsvImportWizard isOpen={true} onClose={vi.fn()} onSuccess={vi.fn()} />);
 
     const validCsvContent = 'sku,quantity\nITEM-A,10\nITEM-B,-5';
     const validFile = new File([validCsvContent], 'inventory_partial.csv', { type: 'text/csv' });
