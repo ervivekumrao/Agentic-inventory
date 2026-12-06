@@ -117,14 +117,13 @@ export const ExternalServiceView: React.FC<ExternalServiceViewProps> = ({ servic
     if (!clientUrl) return '';
     try {
       const urlObj = new URL(clientUrl);
-      if (serviceId === 'grafana') {
-        urlObj.searchParams.set('theme', theme === 'dark' ? 'dark' : 'light');
-      }
+      const themeMode = theme === 'dark' ? 'dark' : 'light';
+      urlObj.searchParams.set('theme', themeMode);
       return urlObj.toString();
     } catch {
       return clientUrl;
     }
-  }, [clientUrl, serviceId, theme]);
+  }, [clientUrl, theme]);
 
   const config: ServiceConfig = {
     id: serviceId,
@@ -212,7 +211,7 @@ export const ExternalServiceView: React.FC<ExternalServiceViewProps> = ({ servic
             src={iframeUrl}
             title={config.name}
             onError={() => setHasError(true)}
-            className="w-full h-full border-none rounded-2xl"
+            className="w-full h-full border-none rounded-2xl bg-white dark:bg-slate-900"
           />
         )}
       </div>
