@@ -14,9 +14,10 @@
  * limitations under the License.
  */
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { ExternalLink, RefreshCw, AlertCircle } from 'lucide-react';
 import { getSystemTools, SystemTool } from '../api/system';
+import { useTheme } from '../context/ThemeContext';
 
 export interface ServiceConfig {
   id: string;
@@ -89,6 +90,7 @@ interface ExternalServiceViewProps {
 }
 
 export const ExternalServiceView: React.FC<ExternalServiceViewProps> = ({ serviceId, customTools }) => {
+  const { theme } = useTheme();
   const [tools, setTools] = useState<SystemTool[]>(customTools || []);
 
   useEffect(() => {
@@ -110,6 +112,19 @@ export const ExternalServiceView: React.FC<ExternalServiceViewProps> = ({ servic
 
   const rawUrl = configuredTool?.url || defaultConfig.url;
   const clientUrl = formatClientUrl(rawUrl);
+
+  const iframeUrl = useMemo(() => {
+    if (!clientUrl) return '';
+    try {
+      const urlObj = new URL(clientUrl);
+      if (serviceId === 'grafana') {
+        urlObj.searchParams.set('theme', theme === 'dark' ? 'dark' : 'light');
+      }
+      return urlObj.toString();
+    } catch {
+      return clientUrl;
+    }
+  }, [clientUrl, serviceId, theme]);
 
   const config: ServiceConfig = {
     id: serviceId,
@@ -157,7 +172,7 @@ export const ExternalServiceView: React.FC<ExternalServiceViewProps> = ({ servic
           </button>
 
           <a
-            href={config.url}
+            href={iframeUrl}
             target="_blank"
             rel="noopener noreferrer"
             className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-400 hover:to-indigo-500 text-white text-xs font-bold shadow-lg shadow-sky-500/20 transition-all cursor-pointer"
@@ -182,7 +197,7 @@ export const ExternalServiceView: React.FC<ExternalServiceViewProps> = ({ servic
               </p>
             </div>
             <a
-              href={config.url}
+              href={iframeUrl}
               target="_blank"
               rel="noopener noreferrer"
               className="px-5 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-white text-xs font-bold shadow-lg shadow-sky-500/20 flex items-center gap-2"
@@ -193,8 +208,8 @@ export const ExternalServiceView: React.FC<ExternalServiceViewProps> = ({ servic
           </div>
         ) : (
           <iframe
-            key={iframeKey}
-            src={config.url}
+            key={`${serviceId}-${theme}-${iframeKey}`}
+            src={iframeUrl}
             title={config.name}
             onError={() => setHasError(true)}
             className="w-full h-full border-none rounded-2xl"
