@@ -125,6 +125,9 @@ export const ExternalServiceView: React.FC<ExternalServiceViewProps> = ({ servic
     }
   }, [clientUrl, theme]);
 
+  const shouldAdaptLightFrame =
+    theme === 'light' && (serviceId === 'catalog-service' || serviceId === 'prometheus');
+
   const config: ServiceConfig = {
     id: serviceId,
     name: configuredTool?.label || defaultConfig.name,
@@ -211,7 +214,9 @@ export const ExternalServiceView: React.FC<ExternalServiceViewProps> = ({ servic
             src={iframeUrl}
             title={config.name}
             onError={() => setHasError(true)}
-            className="w-full h-full border-none rounded-2xl bg-white dark:bg-slate-900 transition-all duration-300"
+            className={`w-full h-full border-none rounded-2xl bg-white dark:bg-slate-900 transition-all duration-300 ${
+              shouldAdaptLightFrame ? 'iframe-light-adapt' : ''
+            }`}
           />
         )}
       </div>

@@ -145,6 +145,11 @@ html.dark .gradient-text {
   -webkit-text-fill-color: transparent;
 }
 
+/* Targeted light mode iframe theme adaptation for Catalog Service & Prometheus */
+html.light .iframe-light-adapt {
+  filter: invert(0.91) hue-rotate(180deg) contrast(1.05) brightness(1.02);
+}
+
 /* Ensure Recharts SVGs and responsive wrappers never render white backgrounds */
 .recharts-responsive-container,
 .recharts-wrapper,
