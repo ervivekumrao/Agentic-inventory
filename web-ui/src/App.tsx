@@ -87,13 +87,22 @@ export const AppContent: React.FC = () => {
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [isProjectInfoOpen, setIsProjectInfoOpen] = useState(false);
 
-  // Validate active tab authorization whenever user or activeTab changes
+  // Validate active tab authorization and handle session reset
   useEffect(() => {
+    const handleReset = () => {
+      setActiveTab('dashboard');
+    };
+    window.addEventListener('auth:session-reset', handleReset);
+
     if (isAuthenticated && user) {
       if (!isTabAuthorized(activeTab, user)) {
         setActiveTab('dashboard');
       }
     }
+
+    return () => {
+      window.removeEventListener('auth:session-reset', handleReset);
+    };
   }, [user, isAuthenticated, activeTab]);
 
   if (isLoading) {
@@ -157,13 +166,13 @@ export const AppContent: React.FC = () => {
               onOpenImportCsv={navigateToImportCsv}
             />
           )}
-          {activeTab === 'inventory' && <InventoryTable />}
-          {activeTab === 'orders' && <PurchaseOrdersView />}
-          {activeTab === 'reservations' && <ReservationConsoleView />}
-          {activeTab === 'chat' && <AgenticWorkspace />}
-          {activeTab === 'logging' && <LoggingAdmin />}
-          {activeTab === 'users' && <UserManagementView />}
-          {isExternalServiceTab && <ExternalServiceView serviceId={activeTab} />}
+          {activeTab === 'inventory' && isTabAuthorized('inventory', user) && <InventoryTable />}
+          {activeTab === 'orders' && isTabAuthorized('orders', user) && <PurchaseOrdersView />}
+          {activeTab === 'reservations' && isTabAuthorized('reservations', user) && <ReservationConsoleView />}
+          {activeTab === 'chat' && isTabAuthorized('chat', user) && <AgenticWorkspace />}
+          {activeTab === 'logging' && isTabAuthorized('logging', user) && <LoggingAdmin />}
+          {activeTab === 'users' && isTabAuthorized('users', user) && <UserManagementView />}
+          {isExternalServiceTab && isTabAuthorized(activeTab, user) && <ExternalServiceView serviceId={activeTab} />}
         </PageAccessGuard>
       </main>
 

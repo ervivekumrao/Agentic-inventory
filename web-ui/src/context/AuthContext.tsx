@@ -85,11 +85,13 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children, initialUse
   const login = useCallback((_newToken: string | null, username: string, roles: string[], permissions?: string[]) => {
     setUser({ username, roles, permissions });
     setIsLoading(false);
+    window.dispatchEvent(new Event('auth:session-reset'));
   }, []);
 
   const clearSessionState = useCallback(() => {
     setUser(null);
     setIsLoading(false);
+    window.dispatchEvent(new Event('auth:session-reset'));
   }, []);
 
   const logout = useCallback(() => {
