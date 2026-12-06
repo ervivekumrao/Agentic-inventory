@@ -20,11 +20,19 @@ import { TabType } from '../components/Navbar';
 export function isTabAuthorized(tab: TabType, user: User | null): boolean {
   if (!user) return false;
 
-  const userRoles = (user.roles || []).map((r) => String(r).toUpperCase());
-  const permissionsList = user.permissions || [];
+  const rawAuthorities = [
+    ...(user.roles || []),
+    ...(user.permissions || []),
+  ];
 
-  const isAdminOrManager = userRoles.some((r) => r.includes('ADMIN') || r.includes('MANAGER'));
-  const isOperator = userRoles.some((r) => r.includes('OPERATOR'));
+  const normalizedRoles = rawAuthorities
+    .map((r) => String(r).toUpperCase())
+    .map((r) => (r.startsWith('ROLE_') ? r.replace('ROLE_', '') : r));
+
+  const permissionsList = rawAuthorities.map((p) => String(p).toLowerCase());
+
+  const isAdminOrManager = normalizedRoles.some((r) => r === 'ADMIN' || r === 'MANAGER');
+  const isOperator = normalizedRoles.some((r) => r === 'OPERATOR' || r === 'ENTRY_OPERATOR');
 
   switch (tab) {
     case 'dashboard':

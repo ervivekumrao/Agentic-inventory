@@ -87,6 +87,11 @@ export const AppContent: React.FC = () => {
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [isProjectInfoOpen, setIsProjectInfoOpen] = useState(false);
 
+  // Reset activeTab to 'dashboard' unconditionally whenever user changes, logs in, or switches accounts
+  useEffect(() => {
+    setActiveTab('dashboard');
+  }, [user?.username]);
+
   // Validate active tab authorization and handle session reset
   useEffect(() => {
     const handleReset = () => {
