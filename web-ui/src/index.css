@@ -18,6 +18,107 @@
   }
 }
 
+/* Theme Switcher Toggle Component from ervivekumrao.github.io */
+.theme-switch {
+  background: transparent;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  outline: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.switch-track {
+  position: relative;
+  width: 56px;
+  height: 28px;
+  border-radius: 99px;
+  background: #cbd5e1;
+  border: 1.5px solid #94a3b8;
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.12);
+  transition: background-color 0.3s ease, border-color 0.3s ease;
+}
+
+html.dark .switch-track {
+  background: #1e293b;
+  border-color: #334155;
+  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.4);
+}
+
+.switch-knob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 21px;
+  height: 21px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.25);
+  display: grid;
+  place-items: center;
+  transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.3s ease;
+}
+
+html.dark .switch-knob {
+  transform: translateX(27px);
+  background: #0b0f19;
+  box-shadow: 0 2px 8px rgba(56, 189, 248, 0.35);
+}
+
+.switch-knob svg {
+  grid-area: 1 / 1;
+  transition: opacity 0.25s ease, transform 0.3s ease;
+}
+
+.icon-sun {
+  color: #f59e0b;
+  opacity: 1;
+  transform: scale(1);
+}
+
+.icon-moon {
+  color: #38bdf8;
+  opacity: 0;
+  transform: scale(0.5);
+}
+
+html.dark .icon-sun {
+  opacity: 0;
+  transform: scale(0.5);
+}
+
+html.dark .icon-moon {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.track-icon {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  color: #94a3b8;
+  opacity: 0.5;
+}
+
+.track-sun {
+  left: 6px;
+}
+
+.track-moon {
+  right: 6px;
+}
+
+.theme-switch:hover .switch-track {
+  border-color: #38bdf8;
+}
+
 html.dark .glass-panel {
   background: rgba(15, 23, 42, 0.75);
   backdrop-filter: blur(12px);
@@ -31,6 +132,12 @@ html.light .glass-panel {
 }
 
 .gradient-text {
+  background: linear-gradient(135deg, #0284c7 0%, #6366f1 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+html.dark .gradient-text {
   background: linear-gradient(135deg, #38bdf8 0%, #818cf8 100%);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
@@ -55,7 +162,7 @@ html.light .glass-panel {
   display: table;
 }
 
-.prose th {
+html.dark .prose th {
   background-color: #0f172a;
   color: #38bdf8;
   border: 1px solid #334155;
@@ -66,14 +173,35 @@ html.light .glass-panel {
   letter-spacing: 0.025em;
 }
 
-.prose td {
+html.dark .prose td {
   border: 1px solid #1e293b;
   padding: 0.5rem 0.75rem;
   color: #e2e8f0;
 }
 
-.prose tr:nth-child(even) {
+html.dark .prose tr:nth-child(even) {
   background-color: rgba(15, 23, 42, 0.5);
+}
+
+html.light .prose th {
+  background-color: #f1f5f9;
+  color: #0284c7;
+  border: 1px solid #cbd5e1;
+  padding: 0.5rem 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  font-size: 0.75rem;
+  letter-spacing: 0.025em;
+}
+
+html.light .prose td {
+  border: 1px solid #e2e8f0;
+  padding: 0.5rem 0.75rem;
+  color: #1e293b;
+}
+
+html.light .prose tr:nth-child(even) {
+  background-color: rgba(241, 245, 249, 0.6);
 }
 
 /* Utility to hide heavy native scrollbars */

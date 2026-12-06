@@ -21,46 +21,40 @@ import {
   flexRender,
   ColumnDef,
 } from '@tanstack/react-table';
-import { Search, AlertTriangle, RefreshCw, ShoppingCart, Sliders, ChevronLeft, ChevronRight, Plus, Upload, ArrowUpDown } from 'lucide-react';
-
-import { useAuth } from '../context/AuthContext';
-import { useCan } from '../hooks/useCan';
-import { InventoryItem, LocationEntity, PagedResponse } from '../api/types';
+import {
+  Search,
+  Plus,
+  RefreshCw,
+  AlertTriangle,
+  ArrowUpDown,
+  Sliders,
+  Upload,
+  ChevronLeft,
+  ChevronRight,
+  ShoppingCart,
+} from 'lucide-react';
 import { getInventory } from '../api/inventory';
 import { getLocations } from '../api/locations';
-import { apiClient } from '../api/client';
+import { InventoryItem, PagedResponse, LocationEntity } from '../api/types';
+import { useAuth } from '../context/AuthContext';
+import { useCan } from '../hooks/useCan';
+import { ItemDrawer } from './ItemDrawer';
 import { AddItemModal } from './AddItemModal';
 import { CsvImportWizard } from './CsvImportWizard';
-import { ItemDrawer } from './ItemDrawer';
 import { Toast, ToastType } from './ui/Toast';
+import { apiClient } from '../api/client';
+
+export interface ToastState {
+  isOpen: boolean;
+  message: string;
+  type: ToastType;
+}
 
 export const InventoryTable: React.FC = () => {
   const { user, isAuthenticated } = useAuth();
-  const userRole = user?.roles?.[0]?.replace('ROLE_', '') || 'USER';
   const canCreateItem = useCan('inventory:create');
   const canImport = useCan('inventory:import');
-
-  // URL query params initialization
-  const getInitialParams = () => {
-    const search = new URLSearchParams(window.location.search);
-    return {
-      q: search.get('q') || '',
-      location: search.get('location') || 'ALL',
-      lowStock: search.get('lowStock') === 'true',
-      sort: search.get('sort') || 'sku,asc',
-      page: parseInt(search.get('page') || '0', 10) || 0,
-      size: parseInt(search.get('size') || '25', 10) || 25,
-    };
-  };
-
-  const initialParams = getInitialParams();
-  const [searchQuery, setSearchQuery] = useState(initialParams.q);
-  const [debouncedQuery, setDebouncedQuery] = useState(initialParams.q);
-  const [warehouseFilter, setWarehouseFilter] = useState(initialParams.location);
-  const [lowStockOnly, setLowStockOnly] = useState(initialParams.lowStock);
-  const [sortParam, setSortParam] = useState(initialParams.sort);
-  const [page, setPage] = useState(initialParams.page);
-  const [pageSize, setPageSize] = useState(initialParams.size);
+  const userRole = user?.roles?.[0]?.replace('ROLE_', '') || 'USER';
 
   const [pagedData, setPagedData] = useState<PagedResponse<InventoryItem>>({
     content: [],
@@ -70,24 +64,28 @@ export const InventoryTable: React.FC = () => {
     totalPages: 0,
     last: true,
   });
-  const [locations, setLocations] = useState<LocationEntity[]>([]);
-  const [loading, setLoading] = useState(true);
-  const fetchRequestIdRef = useRef(0);
 
-  // Drawer, Import & Add Item & Toast state
+  const [locations, setLocations] = useState<LocationEntity[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [debouncedQuery, setDebouncedQuery] = useState('');
+  const [warehouseFilter, setWarehouseFilter] = useState('ALL');
+  const [lowStockOnly, setLowStockOnly] = useState(false);
+  const [sortParam, setSortParam] = useState('sku,asc');
+  const [page, setPage] = useState(0);
+  const [pageSize, setPageSize] = useState(25);
+
   const [selectedItemForDrawer, setSelectedItemForDrawer] = useState<InventoryItem | null>(null);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [isImportWizardOpen, setIsImportWizardOpen] = useState(false);
-  const [toastState, setToastState] = useState<{ isOpen: boolean; message: string; type: ToastType }>({
-    isOpen: false,
-    message: '',
-    type: 'success',
-  });
+  const [toastState, setToastState] = useState<ToastState>({ isOpen: false, message: '', type: 'info' });
 
   // Reservation modal state
   const [reserveModalItem, setReserveModalItem] = useState<InventoryItem | null>(null);
   const [reserveQty, setReserveQty] = useState(1);
   const [reserveMsg, setReserveMsg] = useState<string | null>(null);
+
+  const fetchRequestIdRef = useRef(0);
 
   // Debounce search input
   useEffect(() => {
@@ -97,55 +95,36 @@ export const InventoryTable: React.FC = () => {
     return () => clearTimeout(timer);
   }, [searchQuery]);
 
-  // Fetch available locations and listen for quick-action triggers
+  // Handle URL deep link query params
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    if (params.get('add') === '1' && canCreateItem) {
+    if (params.get('add') === '1') {
       setIsAddModalOpen(true);
     }
-    if (params.get('import') === '1' && canImport) {
+    if (params.get('import') === '1') {
       setIsImportWizardOpen(true);
     }
 
-    const handleOpenAdd = () => {
-      if (canCreateItem) setIsAddModalOpen(true);
-    };
-    const handleOpenImport = () => {
-      if (canImport) setIsImportWizardOpen(true);
-    };
+    const handleOpenAdd = () => setIsAddModalOpen(true);
+    const handleOpenImport = () => setIsImportWizardOpen(true);
 
     window.addEventListener('inventory:open-add', handleOpenAdd);
     window.addEventListener('inventory:open-import', handleOpenImport);
-
-    getLocations()
-      .then((locs) => setLocations(locs))
-      .catch(() => {
-        setLocations([
-          { code: 'Warehouse-North', name: 'Warehouse North' },
-          { code: 'Warehouse-South', name: 'Warehouse South' },
-          { code: 'Central-Hub', name: 'Central Hub' },
-        ]);
-      });
 
     return () => {
       window.removeEventListener('inventory:open-add', handleOpenAdd);
       window.removeEventListener('inventory:open-import', handleOpenImport);
     };
-  }, [canCreateItem, canImport]);
+  }, []);
 
-  // Sync state to URL search parameters
+  // Fetch available locations once on mount
   useEffect(() => {
-    const params = new URLSearchParams();
-    if (debouncedQuery) params.set('q', debouncedQuery);
-    if (warehouseFilter && warehouseFilter !== 'ALL') params.set('location', warehouseFilter);
-    if (lowStockOnly) params.set('lowStock', 'true');
-    if (sortParam && sortParam !== 'sku,asc') params.set('sort', sortParam);
-    if (page > 0) params.set('page', String(page));
-    if (pageSize !== 25) params.set('size', String(pageSize));
-
-    const newSearch = params.toString() ? `?${params.toString()}` : window.location.pathname;
-    window.history.replaceState(null, '', newSearch);
-  }, [debouncedQuery, warehouseFilter, lowStockOnly, sortParam, page, pageSize]);
+    if (isAuthenticated) {
+      getLocations()
+        .then(setLocations)
+        .catch((err) => console.warn('Failed to load warehouse locations:', err));
+    }
+  }, [isAuthenticated]);
 
   const fetchInventory = async () => {
     const requestId = ++fetchRequestIdRef.current;
@@ -211,16 +190,16 @@ export const InventoryTable: React.FC = () => {
           <button
             type="button"
             onClick={() => toggleSort('sku')}
-            className="flex items-center gap-1 hover:text-slate-200 transition-colors uppercase"
+            className="flex items-center gap-1 hover:text-slate-900 dark:hover:text-slate-200 transition-colors uppercase"
           >
-            SKU Code <ArrowUpDown className="w-3 h-3 text-slate-500" />
+            SKU Code <ArrowUpDown className="w-3 h-3 text-slate-400 dark:text-slate-500" />
           </button>
         ),
         cell: (info) => (
           <button
             type="button"
             onClick={() => setSelectedItemForDrawer(info.row.original)}
-            className="font-mono font-bold text-sky-400 text-xs px-2.5 py-1 rounded-md bg-sky-500/10 border border-sky-500/20 hover:bg-sky-500/20 hover:text-sky-300 transition-colors text-left"
+            className="font-mono font-bold text-sky-600 dark:text-sky-400 text-xs px-2.5 py-1 rounded-md bg-sky-500/10 border border-sky-500/20 hover:bg-sky-500/20 hover:text-sky-700 dark:hover:text-sky-300 transition-colors text-left"
           >
             {String(info.getValue())}
           </button>
@@ -232,9 +211,9 @@ export const InventoryTable: React.FC = () => {
           <button
             type="button"
             onClick={() => toggleSort('quantity')}
-            className="flex items-center gap-1 hover:text-slate-200 transition-colors uppercase"
+            className="flex items-center gap-1 hover:text-slate-900 dark:hover:text-slate-200 transition-colors uppercase"
           >
-            Stock Qty <ArrowUpDown className="w-3 h-3 text-slate-500" />
+            Stock Qty <ArrowUpDown className="w-3 h-3 text-slate-400 dark:text-slate-500" />
           </button>
         ),
         cell: (info) => {
@@ -242,7 +221,7 @@ export const InventoryTable: React.FC = () => {
           const threshold = Number(info.row.original.reorderThreshold);
           const isLow = qty <= threshold;
           return (
-            <span className={`font-semibold text-sm ${isLow ? 'text-amber-400 font-bold' : 'text-slate-100'}`}>
+            <span className={`font-semibold text-sm ${isLow ? 'text-amber-600 dark:text-amber-400 font-bold' : 'text-slate-900 dark:text-slate-100'}`}>
               {qty.toLocaleString()}
             </span>
           );
@@ -254,12 +233,12 @@ export const InventoryTable: React.FC = () => {
           <button
             type="button"
             onClick={() => toggleSort('reorderThreshold')}
-            className="flex items-center gap-1 hover:text-slate-200 transition-colors uppercase"
+            className="flex items-center gap-1 hover:text-slate-900 dark:hover:text-slate-200 transition-colors uppercase"
           >
-            Reorder Point <ArrowUpDown className="w-3 h-3 text-slate-500" />
+            Reorder Point <ArrowUpDown className="w-3 h-3 text-slate-400 dark:text-slate-500" />
           </button>
         ),
-        cell: (info) => <span className="text-slate-400 text-xs">{String(info.getValue())} units</span>,
+        cell: (info) => <span className="text-slate-600 dark:text-slate-400 text-xs">{String(info.getValue())} units</span>,
       },
       {
         accessorKey: 'warehouseLocation',
@@ -267,13 +246,13 @@ export const InventoryTable: React.FC = () => {
           <button
             type="button"
             onClick={() => toggleSort('warehouseLocation')}
-            className="flex items-center gap-1 hover:text-slate-200 transition-colors uppercase"
+            className="flex items-center gap-1 hover:text-slate-900 dark:hover:text-slate-200 transition-colors uppercase"
           >
-            Warehouse Facility <ArrowUpDown className="w-3 h-3 text-slate-500" />
+            Warehouse Facility <ArrowUpDown className="w-3 h-3 text-slate-400 dark:text-slate-500" />
           </button>
         ),
         cell: (info) => (
-          <span className="text-xs px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
+          <span className="text-xs px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-700">
             {String(info.getValue())}
           </span>
         ),
@@ -285,11 +264,11 @@ export const InventoryTable: React.FC = () => {
           const item = info.row.original;
           const isLow = item.quantity <= item.reorderThreshold;
           return isLow ? (
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-amber-400 bg-amber-500/10 border border-amber-500/30 px-2.5 py-0.5 rounded-full">
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-amber-600 dark:text-amber-400 bg-amber-500/10 border border-amber-500/30 px-2.5 py-0.5 rounded-full">
               <AlertTriangle className="w-3 h-3" /> LOW STOCK
             </span>
           ) : (
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-emerald-400 bg-emerald-500/10 border border-emerald-500/30 px-2.5 py-0.5 rounded-full">
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border border-emerald-500/30 px-2.5 py-0.5 rounded-full">
               HEALTHY
             </span>
           );
@@ -302,9 +281,9 @@ export const InventoryTable: React.FC = () => {
           <div className="flex items-center gap-2">
             <button
               onClick={() => setSelectedItemForDrawer(info.row.original)}
-              className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-semibold transition-colors"
+              className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 border border-slate-300 dark:border-slate-700 text-xs font-semibold transition-colors"
             >
-              <Sliders className="w-3.5 h-3.5 text-sky-400" /> Manage
+              <Sliders className="w-3.5 h-3.5 text-sky-500" /> Manage
             </button>
             <button
               onClick={() => {
@@ -312,7 +291,7 @@ export const InventoryTable: React.FC = () => {
                 setReserveQty(1);
                 setReserveMsg(null);
               }}
-              className="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-sky-500/15 text-sky-400 hover:bg-sky-500/25 border border-sky-500/30 text-xs font-semibold transition-colors"
+              className="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-sky-500/15 text-sky-600 dark:text-sky-400 hover:bg-sky-500/25 border border-sky-500/30 text-xs font-semibold transition-colors"
             >
               <ShoppingCart className="w-3.5 h-3.5" /> Reserve
             </button>
@@ -334,10 +313,10 @@ export const InventoryTable: React.FC = () => {
   return (
     <div className="space-y-4">
       {/* Search & Filter Bar */}
-      <div className="p-4 rounded-2xl bg-slate-900/80 border border-slate-800 flex flex-wrap items-center justify-between gap-4">
+      <div className="p-4 rounded-2xl bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 shadow-md flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3 flex-1 min-w-[280px]">
           <div className="relative flex-1">
-            <Search className="w-4 h-4 text-slate-500 absolute left-3 top-3" />
+            <Search className="w-4 h-4 text-slate-400 dark:text-slate-500 absolute left-3 top-3" />
             <input
               type="text"
               value={searchQuery}
@@ -346,7 +325,7 @@ export const InventoryTable: React.FC = () => {
                 setPage(0);
               }}
               placeholder="Filter by SKU Code..."
-              className="w-full pl-9 pr-4 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-100 focus:outline-none focus:border-sky-500"
+              className="w-full pl-9 pr-4 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500"
             />
           </div>
 
@@ -356,7 +335,7 @@ export const InventoryTable: React.FC = () => {
               setWarehouseFilter(e.target.value);
               setPage(0);
             }}
-            className="px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-200 focus:outline-none"
+            className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-xs text-slate-800 dark:text-slate-200 focus:outline-none"
           >
             <option value="ALL">All Warehouses</option>
             {locations.map((loc) => (
@@ -373,8 +352,8 @@ export const InventoryTable: React.FC = () => {
             }}
             className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border transition-all ${
               lowStockOnly
-                ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
-                : 'bg-slate-950 text-slate-400 border-slate-800 hover:text-slate-200'
+                ? 'bg-amber-500/20 text-amber-700 dark:text-amber-300 border-amber-500/40'
+                : 'bg-slate-50 dark:bg-slate-950 text-slate-600 dark:text-slate-400 border-slate-300 dark:border-slate-800 hover:text-slate-900 dark:hover:text-slate-200'
             }`}
           >
             <AlertTriangle className="w-3.5 h-3.5" />
@@ -389,11 +368,11 @@ export const InventoryTable: React.FC = () => {
             title={!canImport ? `Requires Manager or Admin. You are signed in as ${userRole}.` : undefined}
             className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border transition-all focus:outline-none ${
               canImport
-                ? 'bg-slate-950 border-slate-800 hover:border-slate-700 text-slate-300 hover:text-white'
-                : 'bg-slate-900 border-slate-800/50 text-slate-600 cursor-not-allowed opacity-60'
+                ? 'bg-slate-50 dark:bg-slate-950 border-slate-300 dark:border-slate-800 hover:border-slate-400 dark:hover:border-slate-700 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                : 'bg-slate-100 dark:bg-slate-900 border-slate-200 dark:border-slate-800/50 text-slate-400 dark:text-slate-600 cursor-not-allowed opacity-60'
             }`}
           >
-            <Upload className="w-3.5 h-3.5 text-sky-400" />
+            <Upload className="w-3.5 h-3.5 text-sky-500" />
             Import CSV
           </button>
 
@@ -404,7 +383,7 @@ export const InventoryTable: React.FC = () => {
             className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold shadow-md transition-all focus:outline-none ${
               canCreateItem
                 ? 'bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white shadow-sky-500/20'
-                : 'bg-slate-800 border border-slate-700 text-slate-500 cursor-not-allowed opacity-60 shadow-none'
+                : 'bg-slate-200 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-400 dark:text-slate-500 cursor-not-allowed opacity-60 shadow-none'
             }`}
           >
             <Plus className="w-4 h-4" />
@@ -414,20 +393,20 @@ export const InventoryTable: React.FC = () => {
           <button
             onClick={fetchInventory}
             disabled={loading}
-            className="flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-slate-300 hover:text-white text-xs font-medium"
+            className="flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white text-xs font-medium"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`w-3.5 h-3.5 text-sky-500 ${loading ? 'animate-spin' : ''}`} />
             Refresh Table
           </button>
         </div>
       </div>
 
       {/* Main Data Table */}
-      <div className="rounded-2xl bg-slate-900/80 border border-slate-800 overflow-hidden shadow-xl">
+      <div className="rounded-2xl bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 overflow-hidden shadow-xl">
         <table className="w-full text-left border-collapse">
           <thead>
             {table.getHeaderGroups().map((headerGroup) => (
-              <tr key={headerGroup.id} className="bg-slate-950/80 border-b border-slate-800 text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+              <tr key={headerGroup.id} className="bg-slate-100 dark:bg-slate-950/80 border-b border-slate-200 dark:border-slate-800 text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider">
                 {headerGroup.headers.map((header) => (
                   <th key={header.id} className="px-5 py-3.5">
                     {flexRender(header.column.columnDef.header, header.getContext())}
@@ -436,10 +415,10 @@ export const InventoryTable: React.FC = () => {
               </tr>
             ))}
           </thead>
-          <tbody className="divide-y divide-slate-800/60 text-xs text-slate-200">
+          <tbody className="divide-y divide-slate-200 dark:divide-slate-800/60 text-xs text-slate-800 dark:text-slate-200">
             {table.getRowModel().rows.length > 0 ? (
               table.getRowModel().rows.map((row) => (
-                <tr key={row.id} className="hover:bg-sky-500/5 transition-colors">
+                <tr key={row.id} className="hover:bg-slate-50 dark:hover:bg-sky-500/5 transition-colors">
                   {row.getVisibleCells().map((cell) => (
                     <td key={cell.id} className="px-5 py-3">
                       {flexRender(cell.column.columnDef.cell, cell.getContext())}
@@ -449,15 +428,15 @@ export const InventoryTable: React.FC = () => {
               ))
             ) : (
               <tr>
-                <td colSpan={columns.length} className="px-5 py-10 text-center text-slate-400 text-xs">
+                <td colSpan={columns.length} className="px-5 py-10 text-center text-slate-500 dark:text-slate-400 text-xs">
                   {loading ? (
                     'Loading inventory records...'
-                  ) : (searchQuery || (warehouseFilter && warehouseFilter !== 'ALL') || lowStockOnly) ? (
+                  ) : searchQuery || (warehouseFilter && warehouseFilter !== 'ALL') || lowStockOnly ? (
                     'No inventory records match the current filters.'
                   ) : (
                     <div className="space-y-3">
-                      <h4 className="text-base font-bold text-slate-200">No inventory yet</h4>
-                      <p className="text-slate-400 text-xs">Get started by creating your first inventory item or importing a CSV file.</p>
+                      <h4 className="text-base font-bold text-slate-900 dark:text-slate-200">No inventory yet</h4>
+                      <p className="text-slate-600 dark:text-slate-400 text-xs">Get started by creating your first inventory item or importing a CSV file.</p>
                       <div className="flex items-center justify-center gap-3 pt-1">
                         <button
                           onClick={() => canCreateItem && setIsAddModalOpen(true)}
@@ -465,8 +444,8 @@ export const InventoryTable: React.FC = () => {
                           title={!canCreateItem ? `Requires Operator, Manager or Admin. You are signed in as ${userRole}.` : undefined}
                           className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all ${
                             canCreateItem
-                              ? 'bg-sky-500 hover:bg-sky-400 text-slate-950 shadow-md shadow-sky-500/20'
-                              : 'bg-slate-800 text-slate-500 cursor-not-allowed opacity-60'
+                              ? 'bg-sky-500 hover:bg-sky-400 text-white shadow-md shadow-sky-500/20'
+                              : 'bg-slate-200 dark:bg-slate-800 text-slate-400 dark:text-slate-500 cursor-not-allowed opacity-60'
                           }`}
                         >
                           <Plus className="w-4 h-4" /> Add Item
@@ -477,11 +456,11 @@ export const InventoryTable: React.FC = () => {
                           title={!canImport ? `Requires Manager or Admin. You are signed in as ${userRole}.` : undefined}
                           className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold border transition-all ${
                             canImport
-                              ? 'bg-slate-950 border-slate-800 text-slate-300 hover:text-white'
-                              : 'bg-slate-900 border-slate-800/50 text-slate-600 cursor-not-allowed opacity-60'
+                              ? 'bg-slate-50 dark:bg-slate-950 border-slate-300 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                              : 'bg-slate-100 dark:bg-slate-900 border-slate-200 dark:border-slate-800/50 text-slate-400 dark:text-slate-600 cursor-not-allowed opacity-60'
                           }`}
                         >
-                          <Upload className="w-3.5 h-3.5 text-sky-400" /> Import CSV
+                          <Upload className="w-3.5 h-3.5 text-sky-500" /> Import CSV
                         </button>
                       </div>
                     </div>
@@ -493,11 +472,11 @@ export const InventoryTable: React.FC = () => {
         </table>
 
         {/* Server-Side Pagination Controls */}
-        <div className="px-5 py-3.5 bg-slate-950/60 border-t border-slate-800 flex items-center justify-between text-xs text-slate-400">
+        <div className="px-5 py-3.5 bg-slate-100 dark:bg-slate-950/60 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs text-slate-600 dark:text-slate-400">
           <div className="flex items-center gap-4">
             <span>
-              Page <strong className="text-slate-200">{page + 1}</strong> of{' '}
-              <strong className="text-slate-200">{pagedData.totalPages || 1}</strong> ({pagedData.totalElements} records)
+              Page <strong className="text-slate-900 dark:text-slate-200">{page + 1}</strong> of{' '}
+              <strong className="text-slate-900 dark:text-slate-200">{pagedData.totalPages || 1}</strong> ({pagedData.totalElements} records)
             </span>
 
             <div className="flex items-center gap-1.5">
@@ -509,7 +488,7 @@ export const InventoryTable: React.FC = () => {
                   setPageSize(parseInt(e.target.value, 10));
                   setPage(0);
                 }}
-                className="bg-slate-900 border border-slate-800 text-slate-200 text-xs rounded-lg px-2 py-1 focus:outline-none"
+                className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 text-slate-800 dark:text-slate-200 text-xs rounded-lg px-2 py-1 focus:outline-none"
               >
                 <option value={25}>25</option>
                 <option value={50}>50</option>
@@ -522,14 +501,14 @@ export const InventoryTable: React.FC = () => {
             <button
               onClick={() => setPage((p) => Math.max(0, p - 1))}
               disabled={page === 0}
-              className="p-1.5 rounded-lg bg-slate-900 border border-slate-800 text-slate-300 disabled:opacity-40"
+              className="p-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 text-slate-700 dark:text-slate-300 disabled:opacity-40"
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
             <button
               onClick={() => setPage((p) => p + 1)}
               disabled={pagedData.last || page + 1 >= pagedData.totalPages}
-              className="p-1.5 rounded-lg bg-slate-900 border border-slate-800 text-slate-300 disabled:opacity-40"
+              className="p-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 text-slate-700 dark:text-slate-300 disabled:opacity-40"
             >
               <ChevronRight className="w-4 h-4" />
             </button>
@@ -539,44 +518,44 @@ export const InventoryTable: React.FC = () => {
 
       {/* Reservation Modal */}
       {reserveModalItem && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
-          <div className="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-2xl relative">
-            <h3 className="text-base font-bold text-slate-100 mb-1 flex items-center gap-2">
-              <ShoppingCart className="w-4 h-4 text-sky-400" />
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-sm p-4">
+          <div className="w-full max-w-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-2xl relative text-slate-900 dark:text-slate-100">
+            <h3 className="text-base font-bold text-slate-900 dark:text-slate-100 mb-1 flex items-center gap-2">
+              <ShoppingCart className="w-4 h-4 text-sky-500" />
               Flash-Sale Stock Reservation
             </h3>
-            <p className="text-xs text-slate-400 mb-4">
-              Atomic unit-pool reservation (<code className="text-sky-400">FOR UPDATE SKIP LOCKED</code>)
+            <p className="text-xs text-slate-600 dark:text-slate-400 mb-4">
+              Atomic unit-pool reservation (<code className="text-sky-500">FOR UPDATE SKIP LOCKED</code>)
             </p>
 
-            <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 mb-4 text-xs space-y-1">
-              <div>SKU: <strong className="text-sky-400">{reserveModalItem.sku}</strong></div>
-              <div>Available: <strong className="text-slate-200">{reserveModalItem.quantity} units</strong></div>
-              <div>Facility: <strong className="text-slate-200">{reserveModalItem.warehouseLocation}</strong></div>
+            <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 mb-4 text-xs space-y-1">
+              <div>SKU: <strong className="text-sky-600 dark:text-sky-400">{reserveModalItem.sku}</strong></div>
+              <div>Available: <strong className="text-slate-800 dark:text-slate-200">{reserveModalItem.quantity} units</strong></div>
+              <div>Facility: <strong className="text-slate-800 dark:text-slate-200">{reserveModalItem.warehouseLocation}</strong></div>
             </div>
 
             {reserveMsg && (
-              <div className="mb-4 p-3 rounded-xl bg-sky-500/10 border border-sky-500/30 text-sky-300 text-xs">
+              <div className="mb-4 p-3 rounded-xl bg-sky-500/10 border border-sky-500/30 text-sky-700 dark:text-sky-300 text-xs">
                 {reserveMsg}
               </div>
             )}
 
             <div className="mb-4">
-              <label className="block text-xs font-semibold text-slate-300 mb-1.5">Reservation Quantity</label>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Reservation Quantity</label>
               <input
                 type="number"
                 min={1}
                 max={50}
                 value={reserveQty}
                 onChange={(e) => setReserveQty(parseInt(e.target.value, 10) || 1)}
-                className="w-full px-4 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-slate-100 text-sm focus:outline-none focus:border-sky-500"
+                className="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-slate-100 text-sm focus:outline-none focus:border-sky-500"
               />
             </div>
 
             <div className="flex items-center justify-end gap-3">
               <button
                 onClick={() => setReserveModalItem(null)}
-                className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold"
+                className="px-4 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-semibold"
               >
                 Close
               </button>
@@ -614,12 +593,12 @@ export const InventoryTable: React.FC = () => {
         isOpen={isImportWizardOpen}
         onClose={() => setIsImportWizardOpen(false)}
         onSuccess={() => {
-          setToastState({ isOpen: true, message: 'CSV bulk import completed successfully!', type: 'success' });
+          setToastState({ isOpen: true, message: 'Inventory catalogue imported successfully!', type: 'success' });
           fetchInventory();
         }}
       />
 
-      {/* Global Toast */}
+      {/* Toast Notification */}
       <Toast
         isOpen={toastState.isOpen}
         message={toastState.message}

@@ -15,7 +15,6 @@
  */
 
 import React from 'react';
-import { Sun, Moon } from 'lucide-react';
 import { useTheme } from '../../context/ThemeContext';
 
 interface ThemeToggleProps {
@@ -23,57 +22,40 @@ interface ThemeToggleProps {
 }
 
 export const ThemeToggle: React.FC<ThemeToggleProps> = ({ className = '' }) => {
-  const { theme, setTheme, toggleTheme } = useTheme();
+  const { theme, toggleTheme } = useTheme();
   const isDark = theme === 'dark';
 
   return (
-    <div
+    <button
+      id="theme-toggle"
+      type="button"
       onClick={toggleTheme}
-      role="button"
-      tabIndex={0}
       aria-label={`Switch to ${isDark ? 'light' : 'dark'} theme`}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          toggleTheme();
-        }
-      }}
-      className={`relative inline-flex items-center bg-slate-900/90 dark:bg-slate-950/90 border border-slate-700/80 dark:border-slate-800 p-1 rounded-full cursor-pointer transition-all shadow-inner gap-1 hover:border-slate-600 focus:outline-none focus:ring-2 focus:ring-sky-500 ${className}`}
+      className={`theme-switch ${className}`}
     >
-      {/* Sun Icon Button */}
-      <button
-        type="button"
-        onClick={(e) => {
-          e.stopPropagation();
-          setTheme('light');
-        }}
-        aria-label="Light mode"
-        className={`w-7 h-7 rounded-full flex items-center justify-center transition-all duration-200 ${
-          !isDark
-            ? 'bg-amber-500/20 text-amber-400 border border-amber-500/40 shadow-md shadow-amber-500/10'
-            : 'text-slate-400 hover:text-slate-200'
-        }`}
-      >
-        <Sun className="w-4 h-4" />
-      </button>
-
-      {/* Moon Icon Button */}
-      <button
-        type="button"
-        onClick={(e) => {
-          e.stopPropagation();
-          setTheme('dark');
-        }}
-        aria-label="Dark mode"
-        className={`w-7 h-7 rounded-full flex items-center justify-center transition-all duration-200 ${
-          isDark
-            ? 'bg-slate-900 text-sky-400 border border-sky-500/50 shadow-md shadow-sky-500/20'
-            : 'text-slate-400 hover:text-slate-200'
-        }`}
-      >
-        <Moon className="w-4 h-4 fill-sky-400/20" />
-      </button>
-    </div>
+      <span className="switch-track">
+        <span className="track-icon track-sun">
+          <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+          </svg>
+        </span>
+        <span className="track-icon track-moon">
+          <svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+          </svg>
+        </span>
+        <span className="switch-knob">
+          <svg className="icon-sun" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+          </svg>
+          <svg className="icon-moon" viewBox="0 0 24 24" width="13" height="13" fill="currentColor">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+          </svg>
+        </span>
+      </span>
+    </button>
   );
 };
 

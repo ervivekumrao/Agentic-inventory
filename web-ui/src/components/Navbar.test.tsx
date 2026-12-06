@@ -57,9 +57,7 @@ describe('Navbar Component', () => {
     });
   });
 
-  it('does not display version or Enterprise badges directly on navbar and disables + New item for viewer', () => {
-    const onNewItem = vi.fn();
-
+  it('renders navigation tabs including external microservice links and theme toggle', () => {
     render(
       <ThemeProvider>
         <AuthProvider initialUser={{ username: 'viewer', roles: ['ROLE_USER'], permissions: ['inventory:read'] }}>
@@ -67,21 +65,17 @@ describe('Navbar Component', () => {
             activeTab="dashboard"
             setActiveTab={vi.fn()}
             onOpenLogin={vi.fn()}
-            onNewItem={onNewItem}
           />
         </AuthProvider>
       </ThemeProvider>
     );
 
     expect(screen.queryByText(/v1\.0/i)).not.toBeInTheDocument();
-    expect(screen.queryByText(/Enterprise/i)).not.toBeInTheDocument();
-
-    const newItemButton = screen.getByRole('button', { name: /\+ New item/i });
-    expect(newItemButton).toBeDisabled();
-    expect(newItemButton).toHaveAttribute('title', expect.stringMatching(/Requires Operator, Manager or Admin/i));
-
-    fireEvent.click(newItemButton);
-    expect(onNewItem).not.toHaveBeenCalled();
+    expect(screen.getByRole('tab', { name: /Dashboard/i })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /Catalog Service/i })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /Forecasting Service/i })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /Grafana/i })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /Prometheus/i })).toBeInTheDocument();
   });
 
   it('opens closable Project Information modal with build basics only for viewer (no runtime/DB details)', async () => {
@@ -102,7 +96,7 @@ describe('Navbar Component', () => {
 
     await waitFor(() => {
       expect(screen.getByRole('dialog')).toBeInTheDocument();
-      expect(screen.getByText('About Smart Inventory')).toBeInTheDocument();
+      expect(screen.getByText('About Agentic Inventory')).toBeInTheDocument();
       expect(screen.getByText('0.0.1-alpha')).toBeInTheDocument();
       expect(screen.getByText(/#42 \(abc1234\)/)).toBeInTheDocument();
     });
@@ -141,9 +135,7 @@ describe('Navbar Component', () => {
     expect(getAdminSystemRuntime).toHaveBeenCalledTimes(1);
   });
 
-  it('enables + New item for operator and shows role & permissions in avatar menu', () => {
-    const onNewItem = vi.fn();
-
+  it('shows user initial avatar menu and permissions list in dropdown', () => {
     render(
       <ThemeProvider>
         <AuthProvider
@@ -157,20 +149,13 @@ describe('Navbar Component', () => {
             activeTab="dashboard"
             setActiveTab={vi.fn()}
             onOpenLogin={vi.fn()}
-            onNewItem={onNewItem}
           />
         </AuthProvider>
       </ThemeProvider>
     );
 
-    expect(screen.getByText('Operator')).toBeInTheDocument();
-
-    const newItemButton = screen.getByRole('button', { name: /\+ New item/i });
-    expect(newItemButton).toBeEnabled();
-    fireEvent.click(newItemButton);
-    expect(onNewItem).toHaveBeenCalledTimes(1);
-
     fireEvent.click(screen.getByRole('button', { name: /User Account Menu/i }));
+    expect(screen.getByText('Operator')).toBeInTheDocument();
     expect(screen.getByText('Your permissions')).toBeInTheDocument();
     expect(screen.getByText('inventory:create')).toBeInTheDocument();
   });

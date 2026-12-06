@@ -26,6 +26,7 @@ import { ReservationConsoleView } from './components/ReservationConsoleView';
 import { AgenticWorkspace } from './components/AgenticWorkspace';
 import { LoggingAdmin } from './components/LoggingAdmin';
 import { UserManagementView } from './components/UserManagementView';
+import { ExternalServiceView } from './components/ExternalServiceView';
 import { UserProfileModal } from './components/UserProfileModal';
 import { ProjectInfoModal } from './components/ProjectInfoModal';
 import { LoginModal } from './components/LoginModal';
@@ -55,7 +56,7 @@ export const AppContent: React.FC = () => {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-slate-950 text-slate-300 flex items-center justify-center text-sm">
+      <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-700 dark:text-slate-300 flex items-center justify-center text-sm">
         Restoring session...
       </div>
     );
@@ -89,10 +90,14 @@ export const AppContent: React.FC = () => {
     }
   };
 
+  const isExternalServiceTab = ['catalog-service', 'forecasting-service', 'grafana', 'prometheus'].includes(activeTab);
+
   return (
-    <div className={`min-h-screen transition-colors duration-200 ${
-      theme === 'dark' ? 'bg-slate-950 text-slate-100' : 'bg-slate-50 text-slate-900'
-    } flex flex-col`}>
+    <div
+      className={`min-h-screen transition-colors duration-200 ${
+        theme === 'dark' ? 'bg-slate-950 text-slate-100' : 'bg-slate-50 text-slate-900'
+      } flex flex-col`}
+    >
       <Navbar
         activeTab={activeTab}
         setActiveTab={setActiveTab}
@@ -115,6 +120,7 @@ export const AppContent: React.FC = () => {
         {activeTab === 'chat' && <AgenticWorkspace />}
         {activeTab === 'logging' && <LoggingAdmin />}
         {activeTab === 'users' && <UserManagementView />}
+        {isExternalServiceTab && <ExternalServiceView serviceId={activeTab} />}
       </main>
 
       <LoginModal isOpen={isLoginOpen} onClose={() => setIsLoginOpen(false)} />

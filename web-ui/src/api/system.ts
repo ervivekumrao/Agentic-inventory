@@ -51,6 +51,13 @@ export interface SystemRuntimeInfo {
   dependencies?: Record<string, string>;
 }
 
+export interface SystemTool {
+  id: string;
+  label: string;
+  url: string;
+  embed: boolean;
+}
+
 export async function getSystemAbout(): Promise<SystemAboutInfo> {
   const response = await apiClient.get<SystemAboutInfo>('/api/v1/system/about');
   return response.data;
@@ -59,4 +66,18 @@ export async function getSystemAbout(): Promise<SystemAboutInfo> {
 export async function getAdminSystemRuntime(): Promise<SystemRuntimeInfo> {
   const response = await apiClient.get<SystemRuntimeInfo>('/api/v1/admin/system/runtime');
   return response.data;
+}
+
+export async function getSystemTools(): Promise<SystemTool[]> {
+  try {
+    const response = await apiClient.get<SystemTool[]>('/api/v1/system/tools');
+    return response.data;
+  } catch {
+    return [
+      { id: 'catalog-service', label: 'Catalog Service API (Swagger UI)', url: import.meta.env.VITE_CATALOG_SERVICE_URL || 'http://localhost:8082/swagger-ui.html', embed: true },
+      { id: 'forecasting-service', label: 'Forecasting Service (FastAPI Docs)', url: import.meta.env.VITE_FORECASTING_SERVICE_URL || 'http://localhost:8083/docs', embed: true },
+      { id: 'grafana', label: 'Grafana Telemetry Dashboards', url: import.meta.env.VITE_GRAFANA_URL || 'http://localhost:3000', embed: true },
+      { id: 'prometheus', label: 'Prometheus Time-Series Engine', url: import.meta.env.VITE_PROMETHEUS_URL || 'http://localhost:9090', embed: true },
+    ];
+  }
 }

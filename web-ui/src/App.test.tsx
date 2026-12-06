@@ -119,7 +119,7 @@ describe('App', () => {
     expect(screen.getByText('Restoring session...')).toBeInTheDocument();
 
     await waitFor(() => {
-      expect(screen.getByText('Smart Inventory')).toBeInTheDocument();
+      expect(screen.getByText('Agentic Inventory')).toBeInTheDocument();
       expect(screen.queryByText(/Enterprise/i)).not.toBeInTheDocument();
     });
   });
@@ -157,10 +157,10 @@ describe('App', () => {
     fireEvent.click(screen.getByRole('tab', { name: /Users/i }));
     fireEvent.click(screen.getByRole('tab', { name: /Stock Operations/i }));
 
-    // Open and close Project Info modal via SI brand icon
+    // Open and close Project Info modal via AI brand icon
     fireEvent.click(screen.getByRole('button', { name: /Project Information/i }));
     await waitFor(() => {
-      expect(screen.getByText(/About Smart Inventory/i)).toBeInTheDocument();
+      expect(screen.getByText(/About Agentic Inventory/i)).toBeInTheDocument();
       expect(screen.getByText(/1\.0\.0/)).toBeInTheDocument();
     });
     fireEvent.click(screen.getByRole('button', { name: /^Close$/i }));
@@ -173,8 +173,9 @@ describe('App', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: /^Close$/i }));
 
-    // Trigger + New item action on inventory tab
-    fireEvent.click(screen.getByRole('button', { name: /\+ New item/i }));
-    expect(window.location.search).toContain('add=1');
+    // Trigger Add Item modal on inventory tab
+    const addItemButtons = screen.getAllByRole('button', { name: /Add Item/i });
+    fireEvent.click(addItemButtons[0]);
+    expect(screen.getByText('Add New Inventory Item')).toBeInTheDocument();
   });
 });

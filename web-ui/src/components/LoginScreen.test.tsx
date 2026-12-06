@@ -51,7 +51,7 @@ describe('LoginScreen', () => {
       </AuthProvider>
     );
 
-    expect(screen.getByRole('heading', { name: 'Smart Inventory' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Agentic Inventory' })).toBeInTheDocument();
     expect(screen.queryByText(/Enterprise/i)).not.toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText(/Username/i), { target: { value: 'admin' } });

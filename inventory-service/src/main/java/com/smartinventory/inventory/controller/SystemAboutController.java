@@ -20,12 +20,15 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.info.BuildProperties;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
 
 @RestController
 @RequestMapping({"/api/v1/system", "/api/system"})
@@ -51,7 +54,7 @@ public class SystemAboutController {
 
         String appName = (buildProperties != null && buildProperties.getName() != null)
                 ? buildProperties.getName()
-                : "Smart Inventory";
+                : "Agentic Inventory";
         String appVersion = (buildProperties != null && buildProperties.getVersion() != null)
                 ? buildProperties.getVersion()
                 : "0.0.1-alpha";
@@ -79,6 +82,59 @@ public class SystemAboutController {
                         REPO_URL + "/issues"
                 )
         ));
+    }
+
+    @Value("${catalog.service.url:http://localhost:8082}")
+    private String catalogServiceUrl;
+
+    @Value("${forecasting.service.url:http://localhost:8083}")
+    private String forecastingServiceUrl;
+
+    @Value("${grafana.url:http://localhost:3000}")
+    private String grafanaUrl;
+
+    @Value("${prometheus.url:http://localhost:9090}")
+    private String prometheusUrl;
+
+    private String formatPublicUrl(String rawUrl, String defaultPort, String defaultPath) {
+        if (rawUrl == null || rawUrl.isBlank()) {
+            return "http://localhost:" + defaultPort + defaultPath;
+        }
+        String trimmed = rawUrl.trim();
+        trimmed = trimmed
+                .replace("http://catalog-service:", "http://localhost:")
+                .replace("http://forecasting-service:", "http://localhost:")
+                .replace("http://inventory-service:", "http://localhost:")
+                .replace("http://grafana:", "http://localhost:")
+                .replace("http://prometheus:", "http://localhost:");
+
+        if (trimmed.endsWith("/")) {
+            trimmed = trimmed.substring(0, trimmed.length() - 1);
+        }
+        if (trimmed.endsWith("/swagger-ui.html") || trimmed.endsWith("/swagger-ui/index.html") || trimmed.endsWith("/docs")) {
+            return trimmed;
+        }
+        return trimmed + defaultPath;
+    }
+
+    @GetMapping("/tools")
+    @PreAuthorize("isAuthenticated()")
+    @Operation(summary = "Get configured system tools and external service URLs")
+    public ResponseEntity<List<SystemTool>> getSystemTools() {
+        return ResponseEntity.ok(List.of(
+                new SystemTool("catalog-service", "Catalog Service API (Swagger UI)", formatPublicUrl(catalogServiceUrl, "8082", "/swagger-ui/index.html"), true),
+                new SystemTool("forecasting-service", "Forecasting Service (FastAPI Docs)", formatPublicUrl(forecastingServiceUrl, "8083", "/docs"), true),
+                new SystemTool("grafana", "Grafana Telemetry Dashboards", formatPublicUrl(grafanaUrl, "3000", ""), true),
+                new SystemTool("prometheus", "Prometheus Time-Series Engine", formatPublicUrl(prometheusUrl, "9090", ""), true)
+        ));
+    }
+
+    public record SystemTool(
+            String id,
+            String label,
+            String url,
+            boolean embed
+    ) {
     }
 
     public record AboutLinks(

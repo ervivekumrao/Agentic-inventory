@@ -275,6 +275,8 @@ services:
       - GF_SECURITY_ADMIN_USER=admin
       - GF_SECURITY_ADMIN_PASSWORD=admin
       - GF_USERS_ALLOW_SIGN_UP=false
+      - GF_SECURITY_ALLOW_EMBEDDING=true
+      - GF_SECURITY_COOKIE_SAMESITE=disabled
     volumes:
       - ./grafana/provisioning:/etc/grafana/provisioning
     healthcheck:
@@ -414,6 +416,7 @@ services:
     environment:
       - FORECASTING_API_KEY=${FORECASTING_API_KEY:?FORECASTING_API_KEY must be set}
       - ALLOW_INSECURE_DEV=${ALLOW_INSECURE_DEV:-false}
+      - ALLOWED_ORIGINS=${ALLOWED_ORIGINS:-http://localhost:8081,http://localhost:5173,http://localhost:8080,http://localhost:3000}
     depends_on:
       inventory-service:
         condition: service_healthy

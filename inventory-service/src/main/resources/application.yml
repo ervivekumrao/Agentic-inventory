@@ -63,6 +63,12 @@ catalog:
   service:
     url: ${CATALOG_SERVICE_URL:http://localhost:8082}
 
+grafana:
+  url: ${GRAFANA_URL:http://localhost:3000}
+
+prometheus:
+  url: ${PROMETHEUS_URL:http://localhost:9090}
+
 server:
   port: ${SERVER_PORT:8081}
   shutdown: graceful

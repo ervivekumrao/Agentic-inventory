@@ -126,7 +126,7 @@ export const AgenticWorkspace: React.FC = () => {
         {
           children: [
             new Paragraph({
-              children: [new TextRun({ text: 'Smart Inventory - Agentic AI Report', bold: true, size: 28 })],
+              children: [new TextRun({ text: 'Agentic Inventory - Agentic AI Report', bold: true, size: 28 })],
             }),
             new Paragraph({
               children: [new TextRun({ text: text.replace(/<[^>]+>/g, ''), size: 22 })],

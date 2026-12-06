@@ -26,18 +26,32 @@ import {
   LogOut,
   Menu,
   X,
-  ChevronDown,
   Users,
   UserCheck,
-  Plus
+  BookOpen,
+  TrendingUp,
+  BarChart2,
+  Flame,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { useCan } from '../hooks/useCan';
 import { ThemeToggle } from './ui/ThemeToggle';
 import { UserAvatar } from './ui/UserAvatar';
 import { ProjectInfoModal } from './ProjectInfoModal';
 
-export type TabType = 'dashboard' | 'inventory' | 'orders' | 'reservations' | 'chat' | 'logging' | 'users';
+export type TabType =
+  | 'dashboard'
+  | 'inventory'
+  | 'orders'
+  | 'reservations'
+  | 'chat'
+  | 'logging'
+  | 'users'
+  | 'catalog-service'
+  | 'forecasting-service'
+  | 'grafana'
+  | 'prometheus';
 
 interface NavbarProps {
   activeTab: TabType;
@@ -64,13 +78,22 @@ function formatRoleLabel(rawRole?: string): string {
   }
 }
 
-export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenLogin, onOpenProfile, onOpenProjectInfo, onNewItem }) => {
+export const Navbar: React.FC<NavbarProps> = ({
+  activeTab,
+  setActiveTab,
+  onOpenLogin,
+  onOpenProfile,
+  onOpenProjectInfo,
+}) => {
   const { user, logout, isAuthenticated } = useAuth();
-  const canCreateItem = useCan('inventory:create');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [localProjectInfoOpen, setLocalProjectInfoOpen] = useState(false);
   const userMenuRef = useRef<HTMLDivElement>(null);
+  const navRef = useRef<HTMLElement>(null);
+
+  const [canScrollLeft, setCanScrollLeft] = useState(false);
+  const [canScrollRight, setCanScrollRight] = useState(false);
 
   const handleOpenProjectInfo = () => {
     if (onOpenProjectInfo) {
@@ -83,6 +106,44 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenL
   const handleTabClick = (tab: TabType) => {
     setActiveTab(tab);
     setMobileMenuOpen(false);
+  };
+
+  const updateScrollState = () => {
+    const el = navRef.current;
+    if (!el) return;
+    setCanScrollLeft(el.scrollLeft > 2);
+    setCanScrollRight(el.scrollLeft < el.scrollWidth - el.clientWidth - 2);
+  };
+
+  useEffect(() => {
+    const el = navRef.current;
+    if (!el) return;
+
+    updateScrollState();
+
+    const handleWheel = (e: WheelEvent) => {
+      if (e.deltaY !== 0) {
+        e.preventDefault();
+        el.scrollLeft += e.deltaY;
+      }
+    };
+
+    el.addEventListener('wheel', handleWheel, { passive: false });
+    el.addEventListener('scroll', updateScrollState);
+    window.addEventListener('resize', updateScrollState);
+
+    return () => {
+      el.removeEventListener('wheel', handleWheel);
+      el.removeEventListener('scroll', updateScrollState);
+      window.removeEventListener('resize', updateScrollState);
+    };
+  }, []);
+
+  const scrollNav = (direction: 'left' | 'right') => {
+    const el = navRef.current;
+    if (!el) return;
+    const amount = direction === 'left' ? -220 : 220;
+    el.scrollBy({ left: amount, behavior: 'smooth' });
   };
 
   useEffect(() => {
@@ -110,7 +171,7 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenL
 
   const userInitial = user?.username ? user.username.charAt(0).toUpperCase() : 'U';
   const userRoles = user?.roles || [];
-  const isAdminOrManager = userRoles.some(r => {
+  const isAdminOrManager = userRoles.some((r) => {
     const u = String(r).toUpperCase();
     return u.includes('ADMIN') || u.includes('MANAGER');
   });
@@ -119,30 +180,29 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenL
   const permissionsList = user?.permissions || [];
 
   return (
-    <header className="sticky top-0 z-50 bg-slate-900/95 dark:bg-slate-900/95 light:bg-white/95 backdrop-blur-md border-b border-slate-800 dark:border-slate-800 light:border-slate-200 px-4 md:px-6 py-2.5 flex flex-wrap items-center justify-between shadow-xl transition-colors duration-200">
-      {/* Brand & Logo */}
-      <div className="flex items-center gap-3 rounded-lg p-1">
+    <header className="sticky top-0 z-[100] bg-white/90 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-4 md:px-6 py-2.5 flex flex-nowrap items-center justify-between shadow-md transition-colors duration-200 gap-3 w-full">
+      {/* Left Section: Logo & Title (Strictly No Subtitle) */}
+      <div className="flex items-center gap-2.5 shrink-0">
         <button
           type="button"
           onClick={handleOpenProjectInfo}
           aria-label="Project Information"
-          title="About Smart Inventory"
-          className="w-9 h-9 rounded-xl bg-gradient-to-tr from-sky-500 to-indigo-600 flex items-center justify-center font-bold text-white shadow-lg shadow-sky-500/20 hover:ring-2 hover:ring-sky-400 focus:outline-none focus:ring-2 focus:ring-sky-500 transition-all cursor-pointer"
+          title="About Agentic Inventory"
+          className="w-9 h-9 rounded-xl bg-gradient-to-tr from-sky-500 to-indigo-600 flex items-center justify-center font-extrabold text-white shadow-lg shadow-sky-500/20 hover:ring-2 hover:ring-sky-400 focus:outline-none focus:ring-2 focus:ring-sky-500 transition-all cursor-pointer shrink-0 text-sm"
         >
-          SI
+          AI
         </button>
         <div
-          className="cursor-pointer focus:outline-none focus:ring-2 focus:ring-sky-500 rounded-md px-1"
+          className="cursor-pointer focus:outline-none focus:ring-2 focus:ring-sky-500 rounded-md shrink-0"
           onClick={() => handleTabClick('dashboard')}
           tabIndex={0}
           role="button"
-          aria-label="Smart Inventory Home"
+          aria-label="Agentic Inventory Home"
           onKeyDown={(e) => e.key === 'Enter' && handleTabClick('dashboard')}
         >
-          <h1 className="text-base font-bold text-slate-100 dark:text-slate-100 light:text-slate-800 tracking-tight">
-            Smart Inventory
+          <h1 className="text-base font-bold text-slate-900 dark:text-slate-100 tracking-tight whitespace-nowrap">
+            Agentic Inventory
           </h1>
-          <p className="text-xs text-slate-400 dark:text-slate-400 light:text-slate-500 hidden sm:block">High-Scale Telemetry &amp; Agentic AI Hub</p>
         </div>
       </div>
 
@@ -151,136 +211,208 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenL
         onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
         aria-label="Toggle Navigation Menu"
         aria-expanded={mobileMenuOpen}
-        className="md:hidden p-2 rounded-lg text-slate-400 hover:text-slate-100 hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-500"
+        className="md:hidden p-2 rounded-lg text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-500 shrink-0"
       >
         {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
       </button>
 
-      {/* Desktop & Mobile Navigation */}
-      <nav className={`w-full md:w-auto ${mobileMenuOpen ? 'block' : 'hidden'} md:flex items-center gap-1 bg-slate-950/60 dark:bg-slate-950/60 light:bg-slate-100 p-1.5 rounded-xl border border-slate-800 dark:border-slate-800 light:border-slate-200 mt-3 md:mt-0`} role="tablist" aria-label="Main Navigation">
-        <button
-          role="tab"
-          aria-selected={activeTab === 'dashboard'}
-          onClick={() => handleTabClick('dashboard')}
-          className={`w-full md:w-auto flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium transition-all focus:outline-none focus:ring-2 focus:ring-sky-500 ${
-            activeTab === 'dashboard'
-              ? 'bg-sky-500/15 text-sky-400 border border-sky-500/30 shadow-md'
-              : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/50'
-          }`}
-        >
-          <LayoutDashboard className="w-4 h-4" />
-          Dashboard
-        </button>
+      {/* Center Section: Navigation Options (Horizontally Scrollable via wheel & arrows) */}
+      <div className={`relative w-full md:w-auto md:flex-1 ${mobileMenuOpen ? 'block' : 'hidden'} md:flex items-center justify-center min-w-0 overflow-hidden px-2 group`}>
+        {canScrollLeft && (
+          <button
+            type="button"
+            onClick={() => scrollNav('left')}
+            aria-label="Scroll navigation left"
+            className="absolute left-1 z-20 p-1 rounded-full bg-white/90 dark:bg-slate-900/90 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 shadow-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-all shrink-0 cursor-pointer"
+          >
+            <ChevronLeft className="w-3.5 h-3.5" />
+          </button>
+        )}
 
-        <button
-          role="tab"
-          aria-selected={activeTab === 'inventory'}
-          onClick={() => handleTabClick('inventory')}
-          className={`w-full md:w-auto flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium transition-all focus:outline-none focus:ring-2 focus:ring-sky-500 ${
-            activeTab === 'inventory'
-              ? 'bg-sky-500/15 text-sky-400 border border-sky-500/30 shadow-md'
-              : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/50'
-          }`}
+        <nav
+          ref={navRef}
+          className="flex items-center gap-1 bg-slate-100 dark:bg-slate-950/80 p-1.5 rounded-xl border border-slate-200 dark:border-slate-800 overflow-x-auto no-scrollbar max-w-full scroll-smooth"
+          role="tablist"
+          aria-label="Main Navigation"
         >
-          <Package className="w-4 h-4" />
-          Stock Operations
-        </button>
-
-        <button
-          role="tab"
-          aria-selected={activeTab === 'orders'}
-          onClick={() => handleTabClick('orders')}
-          className={`w-full md:w-auto flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium transition-all focus:outline-none focus:ring-2 focus:ring-sky-500 ${
-            activeTab === 'orders'
-              ? 'bg-sky-500/15 text-sky-400 border border-sky-500/30 shadow-md'
-              : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/50'
-          }`}
-        >
-          <ShoppingCart className="w-4 h-4" />
-          Purchase Orders
-        </button>
-
-        <button
-          role="tab"
-          aria-selected={activeTab === 'reservations'}
-          onClick={() => handleTabClick('reservations')}
-          className={`w-full md:w-auto flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium transition-all focus:outline-none focus:ring-2 focus:ring-sky-500 ${
-            activeTab === 'reservations'
-              ? 'bg-sky-500/15 text-sky-400 border border-sky-500/30 shadow-md'
-              : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/50'
-          }`}
-        >
-          <Clock className="w-4 h-4" />
-          Reservations
-        </button>
-
-        <button
-          role="tab"
-          aria-selected={activeTab === 'chat'}
-          onClick={() => handleTabClick('chat')}
-          className={`w-full md:w-auto flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium transition-all focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
-            activeTab === 'chat'
-              ? 'bg-indigo-500/15 text-indigo-400 border border-indigo-500/30 shadow-md'
-              : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/50'
-          }`}
-        >
-          <Bot className="w-4 h-4" />
-          AI Workspace
-        </button>
-
-        <button
-          role="tab"
-          aria-selected={activeTab === 'logging'}
-          onClick={() => handleTabClick('logging')}
-          className={`w-full md:w-auto flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium transition-all focus:outline-none focus:ring-2 focus:ring-amber-500 ${
-            activeTab === 'logging'
-              ? 'bg-amber-500/15 text-amber-400 border border-amber-500/30 shadow-md'
-              : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/50'
-          }`}
-        >
-          <ShieldAlert className="w-4 h-4" />
-          Log Admin
-        </button>
-
-        {isAuthenticated && isAdminOrManager && (
           <button
             role="tab"
-            aria-selected={activeTab === 'users'}
-            onClick={() => handleTabClick('users')}
-            className={`w-full md:w-auto flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium transition-all focus:outline-none focus:ring-2 focus:ring-purple-500 ${
-              activeTab === 'users'
-                ? 'bg-purple-500/15 text-purple-400 border border-purple-500/30 shadow-md'
-                : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/50'
+            aria-selected={activeTab === 'dashboard'}
+            onClick={() => handleTabClick('dashboard')}
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-all focus:outline-none focus:ring-2 focus:ring-sky-500 ${
+              activeTab === 'dashboard'
+                ? 'bg-sky-500/15 text-sky-600 dark:text-sky-400 border border-sky-500/30 shadow-sm'
+                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-800/50'
             }`}
           >
-            <Users className="w-4 h-4" />
-            Users
+            <LayoutDashboard className="w-3.5 h-3.5" />
+            Dashboard
           </button>
-        )}
-      </nav>
 
-      {/* Right Header Bar Actions: + New Item, Theme Toggle & User Initial Account Button */}
-      <div className={`w-full md:w-auto ${mobileMenuOpen ? 'flex' : 'hidden'} md:flex items-center gap-3 mt-3 md:mt-0 justify-end`}>
-        {isAuthenticated && user && (
           <button
-            onClick={() => canCreateItem && onNewItem && onNewItem()}
-            disabled={!canCreateItem}
-            title={!canCreateItem ? `Requires Operator, Manager or Admin. You are signed in as ${displayRoleLabel}.` : 'Add a new inventory item'}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all focus:outline-none focus:ring-2 focus:ring-sky-500 ${
-              canCreateItem
-                ? 'bg-sky-500 hover:bg-sky-400 text-slate-950 shadow-md shadow-sky-500/20'
-                : 'bg-slate-800 border border-slate-700 text-slate-500 cursor-not-allowed opacity-60'
+            role="tab"
+            aria-selected={activeTab === 'inventory'}
+            onClick={() => handleTabClick('inventory')}
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-all focus:outline-none focus:ring-2 focus:ring-sky-500 ${
+              activeTab === 'inventory'
+                ? 'bg-sky-500/15 text-sky-600 dark:text-sky-400 border border-sky-500/30 shadow-sm'
+                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-800/50'
             }`}
           >
-            <Plus className="w-3.5 h-3.5" />
-            <span>+ New item</span>
+            <Package className="w-3.5 h-3.5" />
+            Stock Operations
+          </button>
+
+          <button
+            role="tab"
+            aria-selected={activeTab === 'orders'}
+            onClick={() => handleTabClick('orders')}
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-all focus:outline-none focus:ring-2 focus:ring-sky-500 ${
+              activeTab === 'orders'
+                ? 'bg-sky-500/15 text-sky-600 dark:text-sky-400 border border-sky-500/30 shadow-sm'
+                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-800/50'
+            }`}
+          >
+            <ShoppingCart className="w-3.5 h-3.5" />
+            Purchase Orders
+          </button>
+
+          <button
+            role="tab"
+            aria-selected={activeTab === 'reservations'}
+            onClick={() => handleTabClick('reservations')}
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-all focus:outline-none focus:ring-2 focus:ring-sky-500 ${
+              activeTab === 'reservations'
+                ? 'bg-sky-500/15 text-sky-600 dark:text-sky-400 border border-sky-500/30 shadow-sm'
+                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-800/50'
+            }`}
+          >
+            <Clock className="w-3.5 h-3.5" />
+            Reservations
+          </button>
+
+          <button
+            role="tab"
+            aria-selected={activeTab === 'chat'}
+            onClick={() => handleTabClick('chat')}
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-all focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
+              activeTab === 'chat'
+                ? 'bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 border border-indigo-500/30 shadow-sm'
+                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-800/50'
+            }`}
+          >
+            <Bot className="w-3.5 h-3.5" />
+            AI Workspace
+          </button>
+
+          <button
+            role="tab"
+            aria-selected={activeTab === 'logging'}
+            onClick={() => handleTabClick('logging')}
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-all focus:outline-none focus:ring-2 focus:ring-amber-500 ${
+              activeTab === 'logging'
+                ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30 shadow-sm'
+                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-800/50'
+            }`}
+          >
+            <ShieldAlert className="w-3.5 h-3.5" />
+            Log Admin
+          </button>
+
+          {isAuthenticated && isAdminOrManager && (
+            <button
+              role="tab"
+              aria-selected={activeTab === 'users'}
+              onClick={() => handleTabClick('users')}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-all focus:outline-none focus:ring-2 focus:ring-purple-500 ${
+                activeTab === 'users'
+                  ? 'bg-purple-500/15 text-purple-600 dark:text-purple-400 border border-purple-500/30 shadow-sm'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-800/50'
+              }`}
+            >
+              <Users className="w-3.5 h-3.5" />
+              Users
+            </button>
+          )}
+
+          {/* Additional External Service Tabs */}
+          <div className="h-4 w-[1px] bg-slate-300 dark:bg-slate-800 mx-1 shrink-0" />
+
+          <button
+            role="tab"
+            aria-selected={activeTab === 'catalog-service'}
+            onClick={() => handleTabClick('catalog-service')}
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-all focus:outline-none focus:ring-2 focus:ring-sky-500 ${
+              activeTab === 'catalog-service'
+                ? 'bg-sky-500/15 text-sky-600 dark:text-sky-400 border border-sky-500/30 shadow-sm'
+                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-800/50'
+            }`}
+          >
+            <BookOpen className="w-3.5 h-3.5 text-sky-500" />
+            Catalog Service
+          </button>
+
+          <button
+            role="tab"
+            aria-selected={activeTab === 'forecasting-service'}
+            onClick={() => handleTabClick('forecasting-service')}
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-all focus:outline-none focus:ring-2 focus:ring-emerald-500 ${
+              activeTab === 'forecasting-service'
+                ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 shadow-sm'
+                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-800/50'
+            }`}
+          >
+            <TrendingUp className="w-3.5 h-3.5 text-emerald-500" />
+            Forecasting Service
+          </button>
+
+          <button
+            role="tab"
+            aria-selected={activeTab === 'grafana'}
+            onClick={() => handleTabClick('grafana')}
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-all focus:outline-none focus:ring-2 focus:ring-orange-500 ${
+              activeTab === 'grafana'
+                ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30 shadow-sm'
+                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-800/50'
+            }`}
+          >
+            <BarChart2 className="w-3.5 h-3.5 text-amber-500" />
+            Grafana
+          </button>
+
+          <button
+            role="tab"
+            aria-selected={activeTab === 'prometheus'}
+            onClick={() => handleTabClick('prometheus')}
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-all focus:outline-none focus:ring-2 focus:ring-rose-500 ${
+              activeTab === 'prometheus'
+                ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/30 shadow-sm'
+                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-800/50'
+            }`}
+          >
+            <Flame className="w-3.5 h-3.5 text-rose-500" />
+            Prometheus
+          </button>
+        </nav>
+
+        {canScrollRight && (
+          <button
+            type="button"
+            onClick={() => scrollNav('right')}
+            aria-label="Scroll navigation right"
+            className="absolute right-1 z-20 p-1 rounded-full bg-white/90 dark:bg-slate-900/90 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 shadow-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-all shrink-0 cursor-pointer"
+          >
+            <ChevronRight className="w-3.5 h-3.5" />
           </button>
         )}
+      </div>
 
-        {/* Dark / Light Theme Toggle Switch Pill */}
+      {/* Right Section: Theme Toggle BEFORE Account Avatar Icon */}
+      <div className={`w-full md:w-auto ${mobileMenuOpen ? 'flex' : 'hidden'} md:flex items-center gap-3 justify-end shrink-0`}>
+        {/* Theme Switcher Toggle */}
         <ThemeToggle />
 
-        {/* Account Button (First Letter Circle + Role + Dropdown Chevron) */}
+        {/* Account Button (ONLY Circular Avatar Image) */}
         {isAuthenticated && user ? (
           <div className="relative" ref={userMenuRef}>
             <button
@@ -288,26 +420,15 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenL
               aria-label="User Account Menu"
               aria-expanded={userMenuOpen}
               aria-haspopup="true"
-              className="flex items-center gap-2 p-1 pr-2.5 rounded-full bg-slate-800/80 dark:bg-slate-800/80 light:bg-slate-200/80 hover:bg-slate-800 border border-slate-700/80 dark:border-slate-700/80 light:border-slate-300 transition-all focus:outline-none focus:ring-2 focus:ring-sky-500 hover:border-slate-600 group shadow-sm"
+              className="rounded-full focus:outline-none focus:ring-2 focus:ring-sky-500 hover:ring-2 hover:ring-sky-400 transition-all cursor-pointer p-0.5 shrink-0"
             >
-              {/* User initial avatar circle */}
-              <UserAvatar className="w-8 h-8 text-xs font-bold" userInitial={userInitial} />
-
-              <span className="text-xs font-semibold text-slate-200 dark:text-slate-200 light:text-slate-800 max-w-[100px] truncate hidden sm:inline-block">
-                {user.username}
-              </span>
-
-              <span className="text-[10px] px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-300 border border-sky-500/30 font-semibold hidden sm:inline-block">
-                {displayRoleLabel}
-              </span>
-
-              <ChevronDown className={`w-3.5 h-3.5 text-slate-400 dark:text-slate-400 light:text-slate-600 transition-transform duration-200 ${userMenuOpen ? 'rotate-180' : ''}`} />
+              <UserAvatar className="w-8 h-8 text-xs font-bold shadow-md" userInitial={userInitial} />
             </button>
 
-            {/* Clean User Account Dropdown */}
+            {/* User Account Dropdown Menu */}
             {userMenuOpen && (
               <div
-                className="absolute right-0 mt-2 w-64 rounded-2xl bg-slate-900 dark:bg-slate-900 light:bg-white border border-slate-800 dark:border-slate-800 light:border-slate-200 shadow-2xl p-3 z-50 text-slate-200 dark:text-slate-200 light:text-slate-800 focus:outline-none animate-in fade-in slide-in-from-top-2 duration-150"
+                className="absolute right-0 mt-2 w-64 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl p-3 z-50 text-slate-900 dark:text-slate-100 focus:outline-none animate-in fade-in slide-in-from-top-2 duration-150"
                 role="menu"
                 aria-orientation="vertical"
               >
@@ -321,8 +442,8 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenL
                 </div>
 
                 {/* User Permissions Summary */}
-                <div className="px-2 py-2 mb-2 rounded-xl bg-slate-950/60 border border-slate-800/80">
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">
+                <div className="px-2.5 py-2 mb-2 rounded-xl bg-slate-50 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800/80">
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
                     Your permissions
                   </div>
                   {permissionsList.length > 0 ? (
@@ -330,14 +451,14 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenL
                       {permissionsList.map((perm) => (
                         <span
                           key={perm}
-                          className="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-sky-300 border border-slate-700 font-mono"
+                          className="text-[10px] px-1.5 py-0.5 rounded bg-white dark:bg-slate-800 text-sky-600 dark:text-sky-300 border border-slate-200 dark:border-slate-700 font-mono"
                         >
                           {perm}
                         </span>
                       ))}
                     </div>
                   ) : (
-                    <span className="text-[11px] text-slate-500">Role-based ({displayRole})</span>
+                    <span className="text-[11px] text-slate-500 dark:text-slate-400">Role-based ({displayRole})</span>
                   )}
                 </div>
 
@@ -348,13 +469,13 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenL
                     if (onOpenProfile) onOpenProfile();
                   }}
                   role="menuitem"
-                  className="w-full flex items-center gap-2.5 px-3 py-2.5 text-xs font-semibold text-slate-300 dark:text-slate-300 light:text-slate-700 hover:text-sky-400 hover:bg-sky-500/10 rounded-xl transition-colors group mb-1"
+                  className="w-full flex items-center gap-2.5 px-3 py-2.5 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:text-sky-600 dark:hover:text-sky-400 hover:bg-sky-500/10 rounded-xl transition-colors group mb-1"
                 >
-                  <UserCheck className="w-4 h-4 text-slate-400 group-hover:text-sky-400 transition-colors" />
-                  My Profile & Security
+                  <UserCheck className="w-4 h-4 text-slate-400 group-hover:text-sky-500 transition-colors" />
+                  My Profile &amp; Security
                 </button>
 
-                <div className="my-1 border-t border-slate-800 dark:border-slate-800 light:border-slate-200" />
+                <div className="my-1 border-t border-slate-200 dark:border-slate-800" />
 
                 {/* Sign Out Action */}
                 <button
@@ -363,9 +484,9 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenL
                     logout();
                   }}
                   role="menuitem"
-                  className="w-full flex items-center gap-2.5 px-3 py-2.5 text-xs font-semibold text-slate-300 dark:text-slate-300 light:text-slate-700 hover:text-rose-400 hover:bg-rose-500/10 rounded-xl transition-colors group"
+                  className="w-full flex items-center gap-2.5 px-3 py-2.5 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/10 rounded-xl transition-colors group"
                 >
-                  <LogOut className="w-4 h-4 text-slate-400 group-hover:text-rose-400 transition-colors" />
+                  <LogOut className="w-4 h-4 text-slate-400 group-hover:text-rose-500 transition-colors" />
                   Sign Out
                 </button>
               </div>
@@ -375,13 +496,14 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenL
           <button
             onClick={onOpenLogin}
             aria-label="Sign In"
-            className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white text-xs font-bold transition-all shadow-lg shadow-sky-500/20 focus:outline-none focus:ring-2 focus:ring-sky-400"
+            className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white text-xs font-bold transition-all shadow-lg shadow-sky-500/20 focus:outline-none focus:ring-2 focus:ring-sky-400 shrink-0"
           >
             <LogIn className="w-4 h-4" />
             Sign In / JWT
           </button>
         )}
       </div>
+
       {!onOpenProjectInfo && (
         <ProjectInfoModal isOpen={localProjectInfoOpen} onClose={() => setLocalProjectInfoOpen(false)} />
       )}

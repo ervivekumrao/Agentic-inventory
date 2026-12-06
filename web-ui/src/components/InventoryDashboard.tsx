@@ -1,3 +1,19 @@
+/*
+ * Copyright (c) 2026 Vivek Umrao.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
 import React, { useEffect, useState } from 'react';
 import { apiClient } from '../api/client';
 import { Package, DollarSign, AlertTriangle, Layers, Building2, RefreshCw, Plus, Upload } from 'lucide-react';
@@ -51,12 +67,12 @@ export const InventoryDashboard: React.FC<InventoryDashboardProps> = ({ onOpenAd
           console.warn('Summary API fetch failed:', e);
           return null;
         }),
-        apiClient.get('/api/v1/inventory?page=0&size=100')
+        apiClient.get('/api/v1/inventory?page=0&size=100'),
       ]);
       if (summaryRes?.data) {
         setSummary(summaryRes.data);
       }
-      setItems(Array.isArray(itemsRes.data) ? itemsRes.data : (itemsRes.data?.content || []));
+      setItems(Array.isArray(itemsRes.data) ? itemsRes.data : itemsRes.data?.content || []);
     } catch (err: any) {
       const detail = err.response?.data?.error || err.response?.data?.message || err.message || 'Network or authentication error';
       setError(`Failed to fetch stock telemetry data: ${detail}`);
@@ -74,11 +90,12 @@ export const InventoryDashboard: React.FC<InventoryDashboardProps> = ({ onOpenAd
   const totalSkus = summary?.totalSkus ?? items.length;
   const totalQuantity = summary?.totalQuantity ?? items.reduce((acc, curr) => acc + (curr.quantity || 0), 0);
   const lowStockCount = summary?.lowStockCount ?? items.filter((item) => (item.quantity || 0) <= (item.reorderThreshold || 10)).length;
-  const totalValuation = (summary?.totalValuation !== undefined && summary?.totalValuation !== null)
-    ? summary.totalValuation
-    : (items.some((i) => i.price !== undefined && i.price !== null && i.price > 0)
-        ? items.reduce((acc, curr) => acc + (curr.quantity || 0) * (curr.price || 0), 0)
-        : null);
+  const totalValuation =
+    summary?.totalValuation !== undefined && summary?.totalValuation !== null
+      ? summary.totalValuation
+      : items.some((i) => i.price !== undefined && i.price !== null && i.price > 0)
+      ? items.reduce((acc, curr) => acc + (curr.quantity || 0) * (curr.price || 0), 0)
+      : null;
 
   // Warehouse breakdown aggregation
   const warehouseMap: Record<string, number> = {};
@@ -91,60 +108,61 @@ export const InventoryDashboard: React.FC<InventoryDashboardProps> = ({ onOpenAd
     quantity: warehouseMap[key],
   }));
 
-  // Category valuation aggregation (prefer server-side Catalog join from /summary)
-  const categoryData = (summary?.categoryValuation && summary.categoryValuation.length > 0)
-    ? summary.categoryValuation
-        .map((entry) => ({ name: entry.category || 'General', value: Math.round(entry.value || 0) }))
-        .filter((d) => d.value > 0)
-    : (() => {
-        const categoryMap: Record<string, number> = {};
-        items.forEach((item) => {
-          if (item.price !== undefined && item.price !== null && item.price > 0) {
-            const cat = item.category || 'General';
-            const val = (item.quantity || 0) * item.price;
-            categoryMap[cat] = (categoryMap[cat] || 0) + val;
-          }
-        });
-        return Object.keys(categoryMap)
-          .map((key) => ({
-            name: key,
-            value: Math.round(categoryMap[key]),
-          }))
-          .filter((d) => d.value > 0);
-      })();
+  // Category valuation aggregation
+  const categoryData =
+    summary?.categoryValuation && summary.categoryValuation.length > 0
+      ? summary.categoryValuation
+          .map((entry) => ({ name: entry.category || 'General', value: Math.round(entry.value || 0) }))
+          .filter((d) => d.value > 0)
+      : (() => {
+          const categoryMap: Record<string, number> = {};
+          items.forEach((item) => {
+            if (item.price !== undefined && item.price !== null && item.price > 0) {
+              const cat = item.category || 'General';
+              const val = (item.quantity || 0) * item.price;
+              categoryMap[cat] = (categoryMap[cat] || 0) + val;
+            }
+          });
+          return Object.keys(categoryMap)
+            .map((key) => ({
+              name: key,
+              value: Math.round(categoryMap[key]),
+            }))
+            .filter((d) => d.value > 0);
+        })();
 
   return (
     <div className="space-y-6">
       {/* Top Controls & Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-xl font-bold text-slate-100 flex items-center gap-2">
+          <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
             Operations Telemetry & Stock Overview
           </h2>
-          <p className="text-xs text-slate-400">Real-time telemetry and warehouse distribution metrics</p>
+          <p className="text-xs text-slate-600 dark:text-slate-400">Real-time telemetry and warehouse distribution metrics</p>
         </div>
         <button
           onClick={fetchInventory}
           disabled={loading}
-          className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-800 text-slate-300 hover:text-white text-xs font-medium transition-colors"
+          className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white text-xs font-semibold shadow-sm transition-colors"
         >
-          <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+          <RefreshCw className={`w-3.5 h-3.5 text-sky-500 ${loading ? 'animate-spin' : ''}`} />
           Refresh Metrics
         </button>
       </div>
 
       {error && (
-        <div className="p-4 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-400 text-xs">
+        <div className="p-4 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-600 dark:text-rose-400 text-xs">
           {error}
         </div>
       )}
 
       {/* Empty State Card when total items is 0 */}
       {!loading && !error && totalSkus === 0 && (
-        <div className="p-6 rounded-2xl bg-slate-900/90 border border-sky-500/30 shadow-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        <div className="p-6 rounded-2xl bg-white dark:bg-slate-900/90 border border-sky-500/30 shadow-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div>
-            <h3 className="text-base font-bold text-slate-100">Your inventory is empty</h3>
-            <p className="text-xs text-slate-400 mt-1">
+            <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">Your inventory is empty</h3>
+            <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">
               Add your first stock item or import an existing CSV catalogue to begin tracking telemetry.
             </p>
           </div>
@@ -155,8 +173,8 @@ export const InventoryDashboard: React.FC<InventoryDashboardProps> = ({ onOpenAd
               title={!canCreateItem ? `Requires Operator, Manager or Admin. You are signed in as ${userRole}.` : undefined}
               className={`flex items-center gap-1.5 px-4 py-2 rounded-xl font-bold text-xs transition-all ${
                 canCreateItem
-                  ? 'bg-sky-500 hover:bg-sky-400 text-slate-950 shadow-md shadow-sky-500/20'
-                  : 'bg-slate-800 border border-slate-700 text-slate-500 cursor-not-allowed opacity-60'
+                  ? 'bg-sky-500 hover:bg-sky-400 text-white shadow-md shadow-sky-500/20'
+                  : 'bg-slate-200 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-400 dark:text-slate-500 cursor-not-allowed opacity-60'
               }`}
             >
               <Plus className="w-4 h-4" />
@@ -168,11 +186,11 @@ export const InventoryDashboard: React.FC<InventoryDashboardProps> = ({ onOpenAd
               title={!canImport ? `Requires Manager or Admin. You are signed in as ${userRole}.` : undefined}
               className={`flex items-center gap-1.5 px-4 py-2 rounded-xl font-semibold text-xs border transition-all ${
                 canImport
-                  ? 'bg-slate-950 border-slate-700 hover:border-slate-500 text-slate-200 hover:text-white'
-                  : 'bg-slate-900 border-slate-800/50 text-slate-600 cursor-not-allowed opacity-60'
+                  ? 'bg-slate-100 dark:bg-slate-950 border-slate-300 dark:border-slate-700 hover:border-slate-400 dark:hover:border-slate-500 text-slate-800 dark:text-slate-200'
+                  : 'bg-slate-100 dark:bg-slate-900 border-slate-200 dark:border-slate-800/50 text-slate-400 dark:text-slate-600 cursor-not-allowed opacity-60'
               }`}
             >
-              <Upload className="w-3.5 h-3.5 text-sky-400" />
+              <Upload className="w-3.5 h-3.5 text-sky-500" />
               Import CSV
             </button>
           </div>
@@ -180,10 +198,10 @@ export const InventoryDashboard: React.FC<InventoryDashboardProps> = ({ onOpenAd
       )}
 
       {/* Quick Actions Card */}
-      <div className="p-5 rounded-2xl bg-slate-900/80 border border-slate-800 shadow-lg flex items-center justify-between gap-4">
+      <div className="p-5 rounded-2xl bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 shadow-md flex items-center justify-between gap-4">
         <div>
-          <h3 className="text-sm font-bold text-slate-100">Quick Inventory Management Actions</h3>
-          <p className="text-xs text-slate-400">Add new items directly or manage warehouse stock records</p>
+          <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">Quick Inventory Management Actions</h3>
+          <p className="text-xs text-slate-600 dark:text-slate-400">Add new items directly or manage warehouse stock records</p>
         </div>
         <div className="flex items-center gap-3">
           <button
@@ -192,77 +210,77 @@ export const InventoryDashboard: React.FC<InventoryDashboardProps> = ({ onOpenAd
             title={!canCreateItem ? `Requires Operator, Manager or Admin. You are signed in as ${userRole}.` : undefined}
             className={`flex items-center gap-1.5 px-4 py-2 rounded-xl font-bold text-xs shadow-md transition-all ${
               canCreateItem
-                ? 'bg-sky-500 hover:bg-sky-400 text-slate-950'
-                : 'bg-slate-800 border border-slate-700 text-slate-500 cursor-not-allowed opacity-60 shadow-none'
+                ? 'bg-sky-500 hover:bg-sky-400 text-white shadow-sky-500/20'
+                : 'bg-slate-200 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-400 dark:text-slate-500 cursor-not-allowed opacity-60 shadow-none'
             }`}
           >
-            <Package className="w-4 h-4" /> Add Item Modal
+            <Package className="w-4 h-4" /> + Add Item Modal
           </button>
         </div>
       </div>
 
       {/* KPI Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="p-5 rounded-2xl bg-slate-900/80 border border-slate-800/80 shadow-lg relative overflow-hidden group">
+        <div className="p-5 rounded-2xl bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800/80 shadow-md relative overflow-hidden group">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-400">Total Distinct SKUs</span>
-            <div className="w-9 h-9 rounded-xl bg-sky-500/10 border border-sky-500/20 flex items-center justify-center text-sky-400">
+            <span className="text-xs font-semibold text-slate-600 dark:text-slate-400">Total Distinct SKUs</span>
+            <div className="w-9 h-9 rounded-xl bg-sky-500/10 border border-sky-500/20 flex items-center justify-center text-sky-500">
               <Package className="w-4 h-4" />
             </div>
           </div>
           <div className="mt-3">
-            <span className="text-2xl font-extrabold text-slate-100">{totalSkus}</span>
-            <span className="text-xs text-slate-400 ml-2">Active SKUs</span>
+            <span className="text-2xl font-extrabold text-slate-900 dark:text-slate-100">{totalSkus}</span>
+            <span className="text-xs text-slate-500 dark:text-slate-400 ml-2">Active SKUs</span>
           </div>
         </div>
 
-        <div className="p-5 rounded-2xl bg-slate-900/80 border border-slate-800/80 shadow-lg relative overflow-hidden group">
+        <div className="p-5 rounded-2xl bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800/80 shadow-md relative overflow-hidden group">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-400">Total Physical Units</span>
-            <div className="w-9 h-9 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400">
+            <span className="text-xs font-semibold text-slate-600 dark:text-slate-400">Total Physical Units</span>
+            <div className="w-9 h-9 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-500">
               <Layers className="w-4 h-4" />
             </div>
           </div>
           <div className="mt-3">
-            <span className="text-2xl font-extrabold text-slate-100">{totalQuantity.toLocaleString()}</span>
-            <span className="text-xs text-emerald-400 ml-2 font-medium">In Stock</span>
+            <span className="text-2xl font-extrabold text-slate-900 dark:text-slate-100">{totalQuantity.toLocaleString()}</span>
+            <span className="text-xs text-emerald-600 dark:text-emerald-400 ml-2 font-medium">In Stock</span>
           </div>
         </div>
 
-        <div className="p-5 rounded-2xl bg-slate-900/80 border border-slate-800/80 shadow-lg relative overflow-hidden group">
+        <div className="p-5 rounded-2xl bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800/80 shadow-md relative overflow-hidden group">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-400">Low Stock Reorders</span>
-            <div className="w-9 h-9 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400">
+            <span className="text-xs font-semibold text-slate-600 dark:text-slate-400">Low Stock Reorders</span>
+            <div className="w-9 h-9 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-500">
               <AlertTriangle className="w-4 h-4" />
             </div>
           </div>
           <div className="mt-3">
-            <span className="text-2xl font-extrabold text-amber-400">{lowStockCount}</span>
-            <span className="text-xs text-slate-400 ml-2">Items Below Reorder Point</span>
+            <span className="text-2xl font-extrabold text-amber-600 dark:text-amber-400">{lowStockCount}</span>
+            <span className="text-xs text-slate-500 dark:text-slate-400 ml-2">Items Below Reorder Point</span>
           </div>
         </div>
 
-        <div className="p-5 rounded-2xl bg-slate-900/80 border border-slate-800/80 shadow-lg relative overflow-hidden group">
+        <div className="p-5 rounded-2xl bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800/80 shadow-md relative overflow-hidden group">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-400">Est. Holding Valuation</span>
-            <div className="w-9 h-9 rounded-xl bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-indigo-400">
+            <span className="text-xs font-semibold text-slate-600 dark:text-slate-400">Est. Holding Valuation</span>
+            <div className="w-9 h-9 rounded-xl bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-indigo-500">
               <DollarSign className="w-4 h-4" />
             </div>
           </div>
           <div className="mt-3">
             {totalValuation !== null && totalValuation !== undefined && totalValuation > 0 ? (
               <div className="flex flex-wrap items-baseline gap-2">
-                <span className="text-2xl font-extrabold text-slate-100">${totalValuation.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
-                <span className="text-xs text-indigo-400 font-medium">Asset Valuation</span>
+                <span className="text-2xl font-extrabold text-slate-900 dark:text-slate-100">${totalValuation.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+                <span className="text-xs text-indigo-600 dark:text-indigo-400 font-medium">Asset Valuation</span>
                 {summary?.valuationStale && (
-                  <span className="px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/30 text-amber-300 text-[10px] font-semibold">
+                  <span className="px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/30 text-amber-600 dark:text-amber-300 text-[10px] font-semibold">
                     Cached / Catalog Offline
                   </span>
                 )}
               </div>
             ) : (
               <>
-                <span className="text-2xl font-extrabold text-slate-400">Unavailable</span>
+                <span className="text-2xl font-extrabold text-slate-400 dark:text-slate-400">Unavailable</span>
                 <span className="text-xs text-slate-500 ml-2 font-medium">
                   {summary?.valuationStale ? 'Catalog Offline' : 'Pricing Pending'}
                 </span>
@@ -275,12 +293,12 @@ export const InventoryDashboard: React.FC<InventoryDashboardProps> = ({ onOpenAd
       {/* Visual Charts Row */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Warehouse Unit Distribution Bar Chart */}
-        <div className="p-6 rounded-2xl bg-slate-900/80 border border-slate-800/80 shadow-xl">
-          <h3 className="text-sm font-bold text-slate-200 mb-1 flex items-center gap-2">
-            <Building2 className="w-4 h-4 text-sky-400" />
+        <div className="p-6 rounded-2xl bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800/80 shadow-lg">
+          <h3 className="text-sm font-bold text-slate-900 dark:text-slate-200 mb-1 flex items-center gap-2">
+            <Building2 className="w-4 h-4 text-sky-500" />
             Physical Unit Volume per Storage Facility
           </h3>
-          <p className="text-xs text-slate-400 mb-6">Stock unit distribution across warehouses</p>
+          <p className="text-xs text-slate-600 dark:text-slate-400 mb-6">Stock unit distribution across warehouses</p>
           <div className="h-64">
             {warehouseData.length > 0 ? (
               <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
@@ -298,8 +316,8 @@ export const InventoryDashboard: React.FC<InventoryDashboardProps> = ({ onOpenAd
                 </BarChart>
               </ResponsiveContainer>
             ) : (
-              <div className="h-full flex flex-col items-center justify-center text-slate-500 border border-dashed border-slate-800 rounded-xl bg-slate-950/40">
-                <Building2 className="w-8 h-8 mb-2 text-slate-600" />
+              <div className="h-full flex flex-col items-center justify-center text-slate-500 border border-dashed border-slate-200 dark:border-slate-800 rounded-xl bg-slate-50 dark:bg-slate-950/40">
+                <Building2 className="w-8 h-8 mb-2 text-slate-400 dark:text-slate-600" />
                 <span className="text-xs">{loading ? 'Loading warehouse distribution...' : 'No warehouse stock telemetry available'}</span>
               </div>
             )}
@@ -307,12 +325,12 @@ export const InventoryDashboard: React.FC<InventoryDashboardProps> = ({ onOpenAd
         </div>
 
         {/* Category Valuation Pie Chart */}
-        <div className="p-6 rounded-2xl bg-slate-900/80 border border-slate-800/80 shadow-xl">
-          <h3 className="text-sm font-bold text-slate-200 mb-1 flex items-center gap-2">
-            <DollarSign className="w-4 h-4 text-indigo-400" />
+        <div className="p-6 rounded-2xl bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800/80 shadow-lg">
+          <h3 className="text-sm font-bold text-slate-900 dark:text-slate-200 mb-1 flex items-center gap-2">
+            <DollarSign className="w-4 h-4 text-indigo-500" />
             Holding Valuation by Product Category ($)
           </h3>
-          <p className="text-xs text-slate-400 mb-6">Capital allocation across inventory categories</p>
+          <p className="text-xs text-slate-600 dark:text-slate-400 mb-6">Capital allocation across inventory categories</p>
           <div className="h-64 flex items-center justify-center">
             {categoryData.length > 0 ? (
               <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
@@ -339,8 +357,8 @@ export const InventoryDashboard: React.FC<InventoryDashboardProps> = ({ onOpenAd
                 </PieChart>
               </ResponsiveContainer>
             ) : (
-              <div className="w-full h-full flex flex-col items-center justify-center text-slate-500 border border-dashed border-slate-800 rounded-xl bg-slate-950/40">
-                <DollarSign className="w-8 h-8 mb-2 text-slate-600" />
+              <div className="w-full h-full flex flex-col items-center justify-center text-slate-500 border border-dashed border-slate-200 dark:border-slate-800 rounded-xl bg-slate-50 dark:bg-slate-950/40">
+                <DollarSign className="w-8 h-8 mb-2 text-slate-400 dark:text-slate-600" />
                 <span className="text-xs">{loading ? 'Loading category valuation...' : 'No category valuation telemetry available'}</span>
               </div>
             )}

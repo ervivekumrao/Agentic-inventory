@@ -80,7 +80,7 @@ def on_shutdown():
     stop_grpc_server(_grpc_server)
 
 # Enable CORS for web dashboard access securely without wildcard origins (CWE-942)
-allowed_origins_env = os.getenv("ALLOWED_ORIGINS", "http://localhost:8080,http://127.0.0.1:8080,http://localhost:3000")
+allowed_origins_env = os.getenv("ALLOWED_ORIGINS", "http://localhost:8081,http://localhost:8080,http://127.0.0.1:8081,http://localhost:5173,http://localhost:3000")
 allowed_origins = [origin.strip() for origin in allowed_origins_env.split(",") if origin.strip()]
 
 app.add_middleware(

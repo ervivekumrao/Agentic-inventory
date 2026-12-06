@@ -147,13 +147,13 @@ fi
 case "$SERVICE_NAME" in
     inventory-service)
         echo "🔄 Rebuilding & applying changes to [inventory-service] via $DOCKER_COMPOSE..."
-        ./gradlew :inventory-service:build -x test
+        ./gradlew :inventory-service:bootJar -x test
         $DOCKER_COMPOSE $ENV_ARG -f $COMPOSE_FILE up -d --build inventory-service
         echo "✅ [inventory-service] updated and running!"
         ;;
     catalog-service)
         echo "🔄 Rebuilding & applying changes to [catalog-service] via $DOCKER_COMPOSE..."
-        ./gradlew :catalog-service:build -x test
+        ./gradlew :catalog-service:bootJar -x test
         $DOCKER_COMPOSE $ENV_ARG -f $COMPOSE_FILE up -d --build catalog-service
         echo "✅ [catalog-service] updated and running!"
         ;;
@@ -164,7 +164,7 @@ case "$SERVICE_NAME" in
         ;;
     all)
         echo "🔄 Rebuilding & applying changes to ALL microservices via $DOCKER_COMPOSE..."
-        ./gradlew :inventory-service:build :catalog-service:build -x test
+        ./gradlew :inventory-service:bootJar :catalog-service:bootJar -x test
         $DOCKER_COMPOSE $ENV_ARG -f $COMPOSE_FILE up -d --build
         echo "✅ All microservices updated and running!"
         ;;

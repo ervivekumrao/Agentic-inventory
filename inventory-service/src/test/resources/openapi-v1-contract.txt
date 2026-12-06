@@ -25,6 +25,7 @@ GET /api/v1/inventory/{sku}
 GET /api/v1/inventory/{sku}/locations
 GET /api/v1/inventory/{sku}/transactions
 GET /api/v1/system/about
+GET /api/v1/system/tools
 GET /api/v1/user/profile
 POST /api/v1/admin/config
 POST /api/v1/admin/multi-loggers/{serviceId}/{loggerName}

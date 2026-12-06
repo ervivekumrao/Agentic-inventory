@@ -49,7 +49,7 @@ export const LoginScreen: React.FC = () => {
           <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-gradient-to-tr from-sky-500 to-indigo-600 text-white shadow-lg shadow-sky-500/25 mb-4">
             <Cpu className="w-8 h-8" />
           </div>
-          <h1 className="text-2xl font-black text-slate-100 tracking-tight">Smart Inventory</h1>
+          <h1 className="text-2xl font-black text-slate-100 tracking-tight">Agentic Inventory</h1>
           <p className="text-xs text-sky-400 font-semibold tracking-wider uppercase mt-1">High-Scale Telemetry & Agentic AI Hub</p>
         </div>
 
