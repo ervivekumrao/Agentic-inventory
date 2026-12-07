@@ -123,11 +123,15 @@ def run_tests():
     assert s == 200 and b.get("concurrentCheckoutsAttempted") == 50
 
     print("\n--- 12. Delete Inventory Item (DELETE /api/inventory/{sku}) ---")
-    s, b = req(f"http://127.0.0.1:8081/api/inventory/{sku}", method="DELETE")
+    sku_del = f"SKU-DEL-{int(time.time())}"
+    s_create, _ = req("http://127.0.0.1:8081/api/inventory", method="POST", data={"sku": sku_del, "quantity": 10, "reorderThreshold": 5, "warehouseLocation": "Warehouse-West"})
+    assert s_create in (200, 201)
+
+    s, b = req(f"http://127.0.0.1:8081/api/inventory/{sku_del}", method="DELETE")
     print(f"Delete SKU status: {s}")
     assert s == 204
 
-    s, b = req(f"http://127.0.0.1:8081/api/inventory/{sku}")
+    s, b = req(f"http://127.0.0.1:8081/api/inventory/{sku_del}")
     print(f"Verify deleted from DB: status={s}")
     assert s == 404
 
