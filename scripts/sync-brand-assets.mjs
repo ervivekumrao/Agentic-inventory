@@ -39,7 +39,6 @@ const filesToCopy = [
   'logo-symbol.svg',
   'logo-light.svg',
   'logo-dark.svg',
-  'site.webmanifest',
   'apple-touch-icon.png',
   'android-chrome-192x192.png',
   'android-chrome-512x512.png',

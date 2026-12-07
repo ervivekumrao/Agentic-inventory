@@ -119,3 +119,15 @@ security:
   grpcInternalAuthToken: "change-me-grpc-internal-token"
   # Required at install/template time (min 32 bytes; no default)
   webhookHmacSecret: ""
+
+branding:
+  productName: "Agentic Inventory"
+  shortName: ""
+  tagline: ""
+  organization: ""
+  supportUrl: ""
+  emailDomain: "example.com"
+  seedEmailDomain: ""
+  allowedEmailDomains: ""
+  logoDir: ""
+  mcpServerName: "AgenticInventory"

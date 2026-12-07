@@ -95,6 +95,24 @@ spec:
                 secretKeyRef:
                   name: {{ include "smart-inventory.fullname" . }}-secrets
                   key: WEBHOOK_HMAC_SECRET
+            - name: APP_PRODUCT_NAME
+              value: {{ .Values.branding.productName | default "Agentic Inventory" | quote }}
+            - name: APP_PRODUCT_SHORT_NAME
+              value: {{ .Values.branding.shortName | default "" | quote }}
+            - name: APP_PRODUCT_TAGLINE
+              value: {{ .Values.branding.tagline | default "" | quote }}
+            - name: APP_ORGANIZATION_NAME
+              value: {{ .Values.branding.organization | default "" | quote }}
+            - name: APP_SUPPORT_URL
+              value: {{ .Values.branding.supportUrl | default "" | quote }}
+            - name: APP_EMAIL_DOMAIN
+              value: {{ .Values.branding.emailDomain | default "example.com" | quote }}
+            - name: APP_SEED_EMAIL_DOMAIN
+              value: {{ .Values.branding.seedEmailDomain | default "" | quote }}
+            - name: APP_ALLOWED_EMAIL_DOMAINS
+              value: {{ .Values.branding.allowedEmailDomains | default "" | quote }}
+            - name: APP_BRANDING_LOGO_DIR
+              value: {{ .Values.branding.logoDir | default "" | quote }}
           resources:
             {{- toYaml .Values.inventoryService.resources | nindent 12 }}
           startupProbe:

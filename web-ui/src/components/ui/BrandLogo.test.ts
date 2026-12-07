@@ -28,7 +28,6 @@ describe('Brand Logo Asset Parity Test (F9)', () => {
     'logo-symbol.svg',
     'logo-light.svg',
     'logo-dark.svg',
-    'site.webmanifest',
   ];
 
   it('verifies public/assets/logo/ files exist and match master docs/assets/logo/', () => {

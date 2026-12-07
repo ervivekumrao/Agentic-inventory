@@ -163,8 +163,6 @@ app:
       email-domain: ${APP_SEED_EMAIL_DOMAIN:}
     users:
       allowed-email-domains: ${APP_ALLOWED_EMAIL_DOMAINS:}
-  product-name: ${APP_PRODUCT_NAME:Agentic Inventory}
-  email-domain: ${APP_EMAIL_DOMAIN:example.com}
   cors:
     allowed-origins: ${ALLOWED_ORIGINS:http://localhost:5173,http://localhost:8081}
   jwt:

@@ -71,6 +71,24 @@ spec:
           value: http://127.0.0.1:8083
         - name: CATALOG_SERVICE_URL
           value: http://127.0.0.1:8082
+        - name: APP_PRODUCT_NAME
+          value: "Agentic Inventory"
+        - name: APP_PRODUCT_SHORT_NAME
+          value: ""
+        - name: APP_PRODUCT_TAGLINE
+          value: ""
+        - name: APP_ORGANIZATION_NAME
+          value: ""
+        - name: APP_SUPPORT_URL
+          value: ""
+        - name: APP_EMAIL_DOMAIN
+          value: "example.com"
+        - name: APP_SEED_EMAIL_DOMAIN
+          value: ""
+        - name: APP_ALLOWED_EMAIL_DOMAINS
+          value: ""
+        - name: APP_BRANDING_LOGO_DIR
+          value: ""
       ports:
         - containerPort: 8081
           hostPort: 8081
@@ -92,6 +110,11 @@ spec:
 
     - name: forecasting-service
       image: localhost/forecasting-service:latest
+      env:
+        - name: APP_PRODUCT_NAME
+          value: "Agentic Inventory"
+        - name: MCP_SERVER_NAME
+          value: "AgenticInventory"
       ports:
         - containerPort: 8083
           hostPort: 8083

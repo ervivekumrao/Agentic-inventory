@@ -19,6 +19,7 @@ import numpy as np
 import pandas as pd
 from typing import List, Dict, Any, Optional
 from app.agent import InventoryAIAgent
+from app.branding import MCP_SERVER_NAME
 
 logger = logging.getLogger("app.mcp_server")
 
@@ -303,7 +304,7 @@ try:
         """Processes a natural language query using intent classification and local synthesis."""
         return query_inventory_agent(query, inventory_context)
 
-    logger.info("FastMCP AgenticInventoryAgent initialized with 5 tools.")
+    logger.info(f"FastMCP {MCP_SERVER_NAME} initialized with 5 tools.")
 
 except ImportError:
     logger.info("MCP SDK not installed. Native tool functions active.")

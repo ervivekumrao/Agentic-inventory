@@ -16,6 +16,8 @@
 
 import { test, expect } from '@playwright/test';
 
+const productName = process.env.E2E_PRODUCT_NAME ?? 'Agentic Inventory';
+
 test.describe('Inventory Management E2E Flow', () => {
   test('viewer sees disabled Add Item and Import CSV buttons with role tooltip', async ({ page }) => {
     await page.goto('/');
@@ -43,7 +45,7 @@ test.describe('Inventory Management E2E Flow', () => {
 
     // R4-3: Viewer opens About dialog and sees version/build only (no Runtime section)
     await page.getByRole('button', { name: /Project Information/i }).click();
-    await expect(page.getByText(/About Agentic Inventory/i)).toBeVisible();
+    await expect(page.getByRole('dialog').getByText(new RegExp(`About ${productName}`, 'i'))).toBeVisible();
     await expect(page.getByText(/Application & Build/i)).toBeVisible();
     await expect(page.getByText(/Runtime & JVM/i)).toHaveCount(0);
     await page.getByRole('button', { name: /^Close$/i }).click();
@@ -59,7 +61,7 @@ test.describe('Inventory Management E2E Flow', () => {
     await expect(page.getByText(/Operations Telemetry/i)).toBeVisible();
 
     await page.getByRole('button', { name: /Project Information/i }).click();
-    await expect(page.getByText(/About Agentic Inventory/i)).toBeVisible();
+    await expect(page.getByRole('dialog').getByText(new RegExp(`About ${productName}`, 'i'))).toBeVisible();
     await expect(page.getByText(/Runtime & JVM/i)).toBeVisible();
     await expect(page.getByText(/Database & Reservation Engine/i)).toBeVisible();
     await page.getByRole('button', { name: /^Close$/i }).click();
@@ -89,7 +91,7 @@ test.describe('Inventory Management E2E Flow', () => {
     // 2. Sign out
     await page.getByRole('button', { name: /User Account Menu/i }).click();
     await page.getByRole('menuitem', { name: /Sign Out/i }).click();
-    await expect(page.getByText(/Agentic Inventory/i)).toBeVisible();
+    await expect(page.getByRole('heading', { name: productName, level: 1 })).toBeVisible();
 
     // 3. Viewer login
     await page.getByLabel(/username/i).fill('viewer');
@@ -215,5 +217,11 @@ test.describe('Inventory Management E2E Flow', () => {
 
     expect(apiErrors, `Unexpected API errors: ${apiErrors.join('; ')}`).toEqual([]);
     expect(pageErrors, `Unexpected page/console errors: ${pageErrors.join('; ')}`).toEqual([]);
+  });
+
+  test('custom product name display on login heading when E2E_PRODUCT_NAME is configured', async ({ page }) => {
+    test.skip(!process.env.E2E_PRODUCT_NAME, 'E2E_PRODUCT_NAME environment variable is not set');
+    await page.goto('/');
+    await expect(page.getByRole('heading', { name: process.env.E2E_PRODUCT_NAME!, level: 1 })).toBeVisible();
   });
 });

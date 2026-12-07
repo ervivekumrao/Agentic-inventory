@@ -81,3 +81,61 @@ This page documents all environment variables recognized by Agentic Inventory mi
 | `VITE_FORECASTING_SERVICE_URL` | Web UI | `http://localhost:8083` | No | Web UI forecasting service URL |
 | `VITE_GRAFANA_URL` | Web UI | `http://localhost:3000` | No | Web UI Grafana URL |
 | `VITE_PROMETHEUS_URL` | Web UI | `http://localhost:9090` | No | Web UI Prometheus URL |
+
+## Branding Configuration
+
+Branding parameters allow customization of display names, taglines, support links, email domains, and logo assets across services and UIs.
+
+### Spring Boot YAML Mapping (`config/application.yml`)
+The canonical property keys in Spring Boot are nested under `app.branding`:
+
+```yaml
+app:
+  branding:
+    product-name: ${APP_PRODUCT_NAME:Agentic Inventory}
+    short-name: ${APP_PRODUCT_SHORT_NAME:}
+    tagline: ${APP_PRODUCT_TAGLINE:}
+    organization: ${APP_ORGANIZATION_NAME:}
+    support-url: ${APP_SUPPORT_URL:}
+    email-domain: ${APP_EMAIL_DOMAIN:example.com}
+    logo-dir: ${APP_BRANDING_LOGO_DIR:}
+    seed:
+      email-domain: ${APP_SEED_EMAIL_DOMAIN:}
+    users:
+      allowed-email-domains: ${APP_ALLOWED_EMAIL_DOMAINS:}
+```
+
+### Environment File Example (`.env`)
+
+```env
+APP_PRODUCT_NAME="Acme Inventory"
+APP_PRODUCT_SHORT_NAME="Acme"
+APP_PRODUCT_TAGLINE="Real-Time Supply Chain Hub"
+APP_ORGANIZATION_NAME="Acme Corp"
+APP_SUPPORT_URL="https://support.acme.example"
+APP_EMAIL_DOMAIN="acme.example"
+APP_SEED_EMAIL_DOMAIN="acme.example"
+APP_ALLOWED_EMAIL_DOMAINS="acme.example,subsidiary.example"
+APP_BRANDING_LOGO_DIR="/app/branding"
+MCP_SERVER_NAME="AcmeMCPServer"
+```
+
+### Helm Values Example (`values.yaml`)
+
+```yaml
+branding:
+  productName: "Acme Inventory"
+  shortName: "Acme"
+  tagline: "Real-Time Supply Chain Hub"
+  organization: "Acme Corp"
+  supportUrl: "https://support.acme.example"
+  emailDomain: "acme.example"
+  seedEmailDomain: "acme.example"
+  allowedEmailDomains: "acme.example,subsidiary.example"
+  logoDir: "/app/branding"
+  mcpServerName: "AcmeMCPServer"
+```
+
+### Database Migration Notice
+
+Migration `V14__update_user_email_domain.sql` rewrites old `@smartinventory.com` addresses to `@agenticinventory.com` on existing databases; it changes nothing on a new install. Do not edit it.

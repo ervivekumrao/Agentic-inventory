@@ -45,7 +45,7 @@ All microservices and tools support environment variable overrides with sensible
 
 ## ⛵ 2. Helm Chart Architecture (`infra/helm/smart-inventory`)
 
-A production-ready Helm chart is provided at [`infra/helm/smart-inventory`](file:///home/user/work/Agentic-inventory/infra/helm/smart-inventory):
+A production-ready Helm chart is provided at [`infra/helm/smart-inventory`](../infra/helm/smart-inventory):
 
 ### Chart Structure:
 ```text
@@ -79,8 +79,15 @@ infra/helm/smart-inventory/
 | `security.jwtSecret` | *(required)* | JWT signing key (min 32 bytes; no default) |
 | `security.forecastingApiKey` | *(required)* | Shared secret for forecasting-service (`FORECASTING_API_KEY`; no default) |
 | `security.webhookHmacSecret` | *(required)* | HMAC-SHA256 secret for inbound webhooks (`WEBHOOK_HMAC_SECRET`, min 32 bytes; no default) |
+| `branding.productName` | `Agentic Inventory` | Custom product name |
+| `branding.logoDir` | `""` | Optional path inside inventory-service container for custom logo assets |
 | `ingress.enabled` | `false` | Enable Kubernetes Ingress controller |
 | `ingress.host` | `inventory.local` | Ingress hostname |
+
+### Custom Branding Logo Volume
+To mount custom branding logos into `inventory-service`:
+1. Mount a ConfigMap (`binaryData`) or a PersistentVolumeClaim at `/app/branding`.
+2. Set `--set branding.logoDir=/app/branding`.
 
 ---
 

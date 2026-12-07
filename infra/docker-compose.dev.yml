@@ -318,6 +318,17 @@ services:
       - SPRING_DATA_REDIS_HOST=redis
       - SPRING_DATA_REDIS_PORT=6379
       - SPRING_DATA_REDIS_PASSWORD=${REDIS_PASSWORD:-redispassword}
+      - "APP_PRODUCT_NAME=${APP_PRODUCT_NAME:-Agentic Inventory}"
+      - "APP_PRODUCT_SHORT_NAME=${APP_PRODUCT_SHORT_NAME:-}"
+      - "APP_PRODUCT_TAGLINE=${APP_PRODUCT_TAGLINE:-}"
+      - "APP_ORGANIZATION_NAME=${APP_ORGANIZATION_NAME:-}"
+      - "APP_SUPPORT_URL=${APP_SUPPORT_URL:-}"
+      - "APP_EMAIL_DOMAIN=${APP_EMAIL_DOMAIN:-example.com}"
+      - "APP_SEED_EMAIL_DOMAIN=${APP_SEED_EMAIL_DOMAIN:-}"
+      - "APP_ALLOWED_EMAIL_DOMAINS=${APP_ALLOWED_EMAIL_DOMAINS:-}"
+      - "APP_BRANDING_LOGO_DIR=${APP_BRANDING_LOGO_DIR:-}"
+    # volumes:
+    #   - ./branding:/app/branding:ro # Optional logo volume: APP_BRANDING_LOGO_DIR=/app/branding
     depends_on:
       kafka:
         condition: service_healthy
@@ -418,6 +429,8 @@ services:
       - FORECASTING_API_KEY=${FORECASTING_API_KEY:?FORECASTING_API_KEY must be set}
       - ALLOW_INSECURE_DEV=${ALLOW_INSECURE_DEV:-false}
       - ALLOWED_ORIGINS=${ALLOWED_ORIGINS:-http://localhost:8081,http://localhost:5173,http://localhost:8080,http://localhost:3000}
+      - "APP_PRODUCT_NAME=${APP_PRODUCT_NAME:-Agentic Inventory}"
+      - "MCP_SERVER_NAME=${MCP_SERVER_NAME:-AgenticInventory}"
     depends_on:
       inventory-service:
         condition: service_healthy

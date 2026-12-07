@@ -15,16 +15,31 @@
 import os
 import importlib
 
-def test_branding_defaults():
+def test_branding_defaults(monkeypatch):
+    monkeypatch.delenv("APP_PRODUCT_NAME", raising=False)
+    monkeypatch.delenv("MCP_SERVER_NAME", raising=False)
     import app.branding as branding
     importlib.reload(branding)
-    assert branding.PRODUCT_NAME == "Agentic Inventory" or len(branding.PRODUCT_NAME) > 0
-    assert branding.MCP_SERVER_NAME == "AgenticInventory" or len(branding.MCP_SERVER_NAME) > 0
+    assert branding.PRODUCT_NAME == "Agentic Inventory"
+    assert branding.MCP_SERVER_NAME == "AgenticInventory"
+
+def test_branding_blank_fallback(monkeypatch):
+    monkeypatch.setenv("APP_PRODUCT_NAME", "   ")
+    monkeypatch.setenv("MCP_SERVER_NAME", "   ")
+    import app.branding as branding
+    importlib.reload(branding)
+    assert branding.PRODUCT_NAME == "Agentic Inventory"
+    assert branding.MCP_SERVER_NAME == "AgenticInventory"
 
 def test_branding_env_overrides(monkeypatch):
-    monkeypatch.setenv("APP_PRODUCT_NAME", "Acme Stock System")
-    monkeypatch.setenv("MCP_SERVER_NAME", "AcmeMCPServer")
-    import app.branding as branding
-    importlib.reload(branding)
-    assert branding.PRODUCT_NAME == "Acme Stock System"
-    assert branding.MCP_SERVER_NAME == "AcmeMCPServer"
+    try:
+        monkeypatch.setenv("APP_PRODUCT_NAME", "Acme Stock System")
+        monkeypatch.setenv("MCP_SERVER_NAME", "AcmeMCPServer")
+        import app.branding as branding
+        importlib.reload(branding)
+        assert branding.PRODUCT_NAME == "Acme Stock System"
+        assert branding.MCP_SERVER_NAME == "AcmeMCPServer"
+    finally:
+        monkeypatch.undo()
+        import app.branding as branding
+        importlib.reload(branding)

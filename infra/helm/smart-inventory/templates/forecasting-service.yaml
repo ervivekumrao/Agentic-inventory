@@ -75,6 +75,10 @@ spec:
                 secretKeyRef:
                   name: {{ include "smart-inventory.fullname" . }}-secrets
                   key: GRPC_INTERNAL_AUTH_TOKEN
+            - name: APP_PRODUCT_NAME
+              value: {{ .Values.branding.productName | default "Agentic Inventory" | quote }}
+            - name: MCP_SERVER_NAME
+              value: {{ .Values.branding.mcpServerName | default "AgenticInventory" | quote }}
           resources:
             {{- toYaml .Values.forecastingService.resources | nindent 12 }}
           startupProbe:
