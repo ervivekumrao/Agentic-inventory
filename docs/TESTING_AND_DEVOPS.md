@@ -23,7 +23,7 @@ This document outlines the testing architecture, code coverage verification, Pod
 ## ⚡ 0. Skipping CI Workflows (GitHub & Local Machine)
 
 ### 1. Bypassing Local Machine Pre-Commit CI Tests
-When committing changes locally, the Git pre-commit hook ([`.git/hooks/pre-commit`](../.git/hooks/pre-commit)) automatically triggers local verification tests via `./scripts/ci_test_local.sh`.
+When committing changes locally, the Git pre-commit hook (`.git/hooks/pre-commit`) automatically triggers local verification tests via [`./scripts/ci_test_local.sh`](../scripts/ci_test_local.sh).
 
 To skip local tests during `git commit`, use any of the following methods:
 
