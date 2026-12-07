@@ -164,17 +164,24 @@ flowchart TB
         INVS["inventory-service<br/>:8081"]:::core
     end
 
-    subgraph COMP["Companion<br/>services"]
+    subgraph COMP[" "]
         CAT["catalog-service<br/>:8082"]:::svc
         FC["forecasting-<br/>service :8083"]:::ai
         MG[("MongoDB")]:::data
+        COMP_LBL["Companion services"]:::lbl
         CAT --> MG
+        CAT ~~~ COMP_LBL
+        FC ~~~ COMP_LBL
     end
 
-    subgraph DATA["Data and<br/>platform"]
+    subgraph DATA[" "]
         RDB[("Relational DB")]:::data
         KF[["Kafka"]]:::data
         PR["Prometheus<br/>+ Grafana"]:::data
+        DATA_LBL["Data and platform"]:::lbl
+        RDB ~~~ DATA_LBL
+        KF ~~~ DATA_LBL
+        PR ~~~ DATA_LBL
     end
 
     CLIENTS -->|"REST + JWT"| INVS
@@ -189,6 +196,7 @@ flowchart TB
     classDef ai fill:#8B5CF626,stroke:#7C3AED,stroke-width:2px
     classDef svc fill:#14B8A626,stroke:#0D9488,stroke-width:2px
     classDef data fill:#64748B1A,stroke:#64748B,stroke-width:2px
+    classDef lbl fill:none,stroke:none,color:#94A3B8,font-weight:bold
     style CLIENTS fill:#94A3B812,stroke:#64748B,stroke-width:1px
     style INV fill:#94A3B812,stroke:#64748B,stroke-width:1px
     style COMP fill:#94A3B812,stroke:#64748B,stroke-width:1px
