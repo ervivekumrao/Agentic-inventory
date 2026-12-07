@@ -115,6 +115,7 @@ async def trace_context_middleware(request: Request, call_next):
     try:
         response = await call_next(request)
         response.headers["X-Correlation-ID"] = correlation_id
+        response.headers["Content-Security-Policy"] = "frame-ancestors 'self' http://localhost:* http://127.0.0.1:*;"
         if traceparent:
             response.headers["traceparent"] = traceparent
         return response

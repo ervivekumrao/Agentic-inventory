@@ -277,6 +277,7 @@ services:
       - GF_USERS_ALLOW_SIGN_UP=false
       - GF_SECURITY_ALLOW_EMBEDDING=true
       - GF_SECURITY_COOKIE_SAMESITE=disabled
+      - GF_SECURITY_FRAME_ANCESTORS=http://localhost:* http://127.0.0.1:* 'self'
     volumes:
       - ./grafana/provisioning:/etc/grafana/provisioning
     healthcheck:
