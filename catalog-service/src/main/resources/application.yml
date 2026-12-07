@@ -81,6 +81,8 @@ logging:
     com.smartinventory.catalog: INFO
 
 app:
+  cors:
+    allowed-origins: ${ALLOWED_ORIGINS:http://localhost:5173,http://localhost:8081}
   security:
     admin-password: ${APP_SECURITY_ADMIN_PASSWORD:admin123}
     manager-password: ${APP_SECURITY_MANAGER_PASSWORD:manager123}

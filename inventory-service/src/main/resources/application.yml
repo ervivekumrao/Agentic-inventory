@@ -153,6 +153,8 @@ logging:
 app:
   product-name: ${APP_PRODUCT_NAME:Agentic Inventory}
   email-domain: ${APP_EMAIL_DOMAIN:agenticinventory.com}
+  cors:
+    allowed-origins: ${ALLOWED_ORIGINS:http://localhost:5173,http://localhost:8081}
   jwt:
     secret: ${APP_JWT_SECRET:}
   security:
