@@ -37,6 +37,8 @@ class ProdSecurityValidatorTest {
         env.setProperty("app.security.default-operator-password", "StrongOps#99");
         env.setProperty("app.security.default-viewer-password", "StrongView#99");
         env.setProperty("inventory.webhook.secret", VALID_WEBHOOK);
+        env.setProperty("catalog.service.url", "http://catalog-service:8082");
+        env.setProperty("forecasting.service.url", "http://forecasting-service:8083");
         return env;
     }
 

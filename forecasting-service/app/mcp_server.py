@@ -23,7 +23,7 @@ from app.agent import InventoryAIAgent
 logger = logging.getLogger("app.mcp_server")
 
 agent = InventoryAIAgent()
-INVENTORY_SERVICE_URL = os.getenv("INVENTORY_SERVICE_URL", "http://localhost:8080")
+INVENTORY_SERVICE_URL = os.getenv("INVENTORY_SERVICE_URL", "http://localhost:8081")
 INVENTORY_SERVICE_TOKEN = os.getenv("INVENTORY_SERVICE_TOKEN", "")
 
 def _fetch_live_inventory_context() -> List[Dict[str, Any]]:

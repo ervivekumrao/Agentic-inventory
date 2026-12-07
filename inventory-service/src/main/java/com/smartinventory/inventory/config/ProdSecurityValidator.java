@@ -24,14 +24,16 @@ import org.springframework.core.env.Profiles;
 import org.springframework.stereotype.Component;
 
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
  * T4.1 / R4-1: Fail-fast guard for the {@code prod} profile. Refuses startup when insecure
  * defaults (public seed passwords, blank/short JWT secret, default/short webhook HMAC secret,
- * or wildcard CORS) are present.
+ * missing service URLs, or wildcard/localhost CORS) are present.
  */
 @Component
 public class ProdSecurityValidator implements InitializingBean {
@@ -72,7 +74,7 @@ public class ProdSecurityValidator implements InitializingBean {
     public ProdSecurityValidator(
             Environment environment,
             @Value("${app.jwt.secret:}") String jwtSecret,
-            @Value("${ALLOWED_ORIGINS:${app.cors.allowed-origins:}}") String appCorsOrigins,
+            @Value("${ALLOWED_ORIGINS:${app.cors.allowed-origins:${inventory.cors.allowed-origins:}}}") String appCorsOrigins,
             @Value("${management.endpoints.web.cors.allowed-origins:}") String managementCorsOrigins,
             @Value("${inventory.webhook.secret:${WEBHOOK_HMAC_SECRET:" + DEV_WEBHOOK_SECRET + "}}") String webhookSecret,
             @Value("${inventory.webhook.enabled:true}") boolean webhookEnabled) {
@@ -106,35 +108,48 @@ public class ProdSecurityValidator implements InitializingBean {
             return;
         }
 
+        List<String> errors = new ArrayList<>();
+
         for (Map.Entry<String, String> entry : PUBLIC_DEFAULT_PASSWORDS.entrySet()) {
             String property = entry.getKey();
             String forbiddenDefault = entry.getValue();
             String configured = environment.getProperty(property, forbiddenDefault);
             if (forbiddenDefault.equals(configured)) {
-                throw new IllegalStateException("Refusing to start in 'prod' profile: " + property
-                        + " must not use the public default password.");
+                errors.add(property + " must not use the public default password.");
             }
         }
 
         if (jwtSecret == null || jwtSecret.isBlank()
                 || jwtSecret.getBytes(StandardCharsets.UTF_8).length < 32) {
-            throw new IllegalStateException("Refusing to start in 'prod' profile: APP_JWT_SECRET (app.jwt.secret) "
-                    + "must be non-blank and at least 32 bytes.");
+            errors.add("APP_JWT_SECRET (app.jwt.secret) must be non-blank and at least 32 bytes.");
         }
 
         if (webhookEnabled && (webhookSecret == null || webhookSecret.isBlank()
                 || DEV_WEBHOOK_SECRET.equals(webhookSecret)
                 || webhookSecret.getBytes(StandardCharsets.UTF_8).length < 32)) {
-            throw new IllegalStateException("Refusing to start in 'prod' profile: inventory.webhook.secret "
-                    + "(WEBHOOK_HMAC_SECRET) must be non-blank, must not use the dev default, and must be at least 32 bytes.");
+            errors.add("inventory.webhook.secret (WEBHOOK_HMAC_SECRET) must be non-blank, must not use the dev default, and must be at least 32 bytes.");
         }
 
-        if (containsWildcardOrigin(appCorsOrigins) || containsWildcardOrigin(System.getenv("ALLOWED_ORIGINS"))) {
-            throw new IllegalStateException("Refusing to start in 'prod' profile: CORS allowed-origins must not be '*'.");
+        if (appCorsOrigins == null || appCorsOrigins.isBlank() || containsWildcardOrigin(appCorsOrigins) || containsWildcardOrigin(System.getenv("ALLOWED_ORIGINS"))) {
+            errors.add("CORS allowed-origins must be non-empty and must not be '*'.");
         }
 
         if (containsWildcardOrigin(managementCorsOrigins)) {
-            throw new IllegalStateException("Refusing to start in 'prod' profile: management.endpoints.web.cors.allowed-origins must not be '*'.");
+            errors.add("management.endpoints.web.cors.allowed-origins must not be '*'.");
+        }
+
+        String catalogUrl = environment.getProperty("catalog.service.url");
+        if (catalogUrl == null || catalogUrl.isBlank() || catalogUrl.contains("localhost") || catalogUrl.contains("127.0.0.1")) {
+            errors.add("CATALOG_SERVICE_URL (catalog.service.url) is required in prod and must not be localhost.");
+        }
+
+        String forecastingUrl = environment.getProperty("forecasting.service.url");
+        if (forecastingUrl == null || forecastingUrl.isBlank() || forecastingUrl.contains("localhost") || forecastingUrl.contains("127.0.0.1")) {
+            errors.add("FORECASTING_SERVICE_URL (forecasting.service.url) is required in prod and must not be localhost.");
+        }
+
+        if (!errors.isEmpty()) {
+            throw new IllegalStateException("Refusing to start in 'prod' profile:\n- " + String.join("\n- ", errors));
         }
     }
 

@@ -21,27 +21,17 @@ metadata:
 spec:
   ingressClassName: {{ .Values.ingress.className | default "nginx" | quote }}
   rules:
-    - host: smart-inventory.local
+    {{- range .Values.ingress.hosts }}
+    - host: {{ .host | quote }}
       http:
         paths:
-          - path: /
-            pathType: Prefix
+          {{- range .paths }}
+          - path: {{ .path }}
+            pathType: {{ .pathType | default "Prefix" }}
             backend:
               service:
-                name: inventory-service
+                name: {{ .service }}
                 port:
-                  number: 8081
-          - path: /api/catalog
-            pathType: Prefix
-            backend:
-              service:
-                name: catalog-service
-                port:
-                  number: 8082
-          - path: /docs
-            pathType: Prefix
-            backend:
-              service:
-                name: forecasting-service
-                port:
-                  number: 8083
+                  number: {{ .port }}
+          {{- end }}
+    {{- end }}

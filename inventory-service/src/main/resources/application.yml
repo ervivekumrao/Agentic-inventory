@@ -13,6 +13,8 @@
 # limitations under the License.
 
 spring:
+  profiles:
+    default: dev
   lifecycle:
     timeout-per-shutdown-phase: 30s
   autoconfigure:
@@ -149,6 +151,8 @@ logging:
     com.smartinventory.inventory: INFO
 
 app:
+  product-name: ${APP_PRODUCT_NAME:Agentic Inventory}
+  email-domain: ${APP_EMAIL_DOMAIN:agenticinventory.com}
   jwt:
     secret: ${APP_JWT_SECRET:}
   security:

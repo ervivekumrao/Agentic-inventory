@@ -45,7 +45,8 @@ class AnthropicProvider(LlmProvider):
             logger.warning("Anthropic API key missing. Skipping completion.")
             return None
 
-        url = "https://api.anthropic.com/v1/messages"
+        base_url = os.getenv("ANTHROPIC_BASE_URL", "https://api.anthropic.com").rstrip("/")
+        url = f"{base_url}/v1/messages"
         headers = {
             "x-api-key": self.api_key,
             "anthropic-version": "2023-06-01",
