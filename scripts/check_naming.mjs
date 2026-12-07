@@ -24,6 +24,7 @@ const ROOT = path.resolve(__dirname, '..');
 // Reviewed allowlist for applied migrations, package names, legacy localStorage keys in tests, and external chart names
 const ALLOWLIST_PATHS = [
   'db/migration',
+  'V14__update_user_email_domain',
   'smart_inventory_jwt',
   'smart_inventory_user',
   'com.smartinventory',
@@ -32,11 +33,11 @@ const ALLOWLIST_PATHS = [
   'com/ai',
   'smart-inventory',
   'SmartInventoryAgent',
-  'AgenticInventoryAgent',
 ];
 
 const DISALLOWED_PATTERNS = [
   /Smart Inventory/i,
+  /@smartinventory\.com/,
 ];
 
 let violations = [];
@@ -93,7 +94,7 @@ function scanDir(dir) {
 scanDir(ROOT);
 
 if (violations.length > 0) {
-  console.error('ERROR: Legacy display name "Agentic Inventory" found in user-visible files:');
+  console.error('ERROR: Retired display name "Smart Inventory" found:');
   violations.forEach((v) => console.error(` - ${v}`));
   process.exit(1);
 } else {

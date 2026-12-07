@@ -23,7 +23,7 @@ This guide details how to build, run, and test the **Agentic Inventory Managemen
 ## 1. Overview & Architecture
 
 Both Docker and Podman implement the **Open Container Initiative (OCI)** image and runtime specifications. Consequently:
-* **Zero Application Code Changes**: Controllers ([`UserManagementController.java`](../inventory-service/src/main/java/com/smartinventory/inventory/controller/UserManagementController.java)), models, repositories, and services run identically inside JVM/Python runtimes.
+* **Zero Application Code Changes**: Controllers ([`UserManagementController.java`](../inventory-service/src/main/java/com/ai/inventory/controller/UserManagementController.java)), models, repositories, and services run identically inside JVM/Python runtimes.
 * **Reusable Dockerfiles**: Existing Dockerfiles ([`inventory-service/Dockerfile`](../inventory-service/Dockerfile), [`catalog-service/Dockerfile`](../catalog-service/Dockerfile), [`forecasting-service/Dockerfile`](../forecasting-service/Dockerfile)) build natively with `podman build`.
 * **Rootless Security**: Podman operates without a background root daemon. Containers run in user namespaces where the in-container `appuser` (UID 10001) maps securely to unprivileged user permissions on the host system.
 

@@ -52,4 +52,4 @@ Startup fails fast (or is unsupported by architecture) for the following databas
 
 ## Keeping Code and Documentation Equal
 
-[`SupportedDatabase.java`](../inventory-service/src/main/java/com/smartinventory/inventory/db/SupportedDatabase.java) is the single source of truth for engine names, CI-tested versions, minimum accepted versions, tiers, and conditions. `DbCapabilityProbe` reads its minimums directly from `SupportedDatabase`, and `SupportedDatabaseDocParityTest` fails `:inventory-service:test` if any enum entry's engine name, tested version, or minimum version is missing from this document.
+[`SupportedDatabase.java`](../inventory-service/src/main/java/com/ai/inventory/db/SupportedDatabase.java) is the single source of truth for engine names, CI-tested versions, minimum accepted versions, tiers, and conditions. `DbCapabilityProbe` reads its minimums directly from `SupportedDatabase`, and `SupportedDatabaseDocParityTest` fails `:inventory-service:test` if any enum entry's engine name, tested version, or minimum version is missing from this document.

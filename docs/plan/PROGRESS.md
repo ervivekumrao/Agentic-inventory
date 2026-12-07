@@ -31,8 +31,8 @@ Grep checks for rows F1 to F5:
 grep -n "localStorage" web-ui/src/api/client.ts web-ui/src/context/AuthContext.tsx
   (0 matches - all JWT token storage moved to HttpOnly SameSite=Lax cookies)
 
-grep -n "csrf" inventory-service/src/main/java/com/smartinventory/inventory/config/SecurityConfig.java
-  inventory-service/src/main/java/com/smartinventory/inventory/config/SecurityConfig.java: Enforces CookieCsrfTokenRepository
+grep -n "csrf" inventory-service/src/main/java/com/ai/inventory/config/SecurityConfig.java
+  inventory-service/src/main/java/com/ai/inventory/config/SecurityConfig.java: Enforces CookieCsrfTokenRepository
 ```
 
 ---
@@ -252,7 +252,7 @@ UnitPoolSkipLockedAllocator.java:197: if (!lockDao.claimUnitIfAvailable(candidat
 
 | Claimed Card / Area | Proving File or Automated Test | CI Job Running It | Audit Status |
 |---|---|---|---|
-| Resilience & circuit breakers (`T5.1`) | `inventory-service/src/main/java/com/smartinventory/inventory/config/DownstreamResilienceConfig.java`, `DownstreamResilienceTest.java`, `ChaosResilienceTest.java` | `build-and-test` (`./gradlew check assemble -PskipWebUi --stacktrace`) | VERIFIED |
+| Resilience & circuit breakers (`T5.1`) | `inventory-service/src/main/java/com/ai/inventory/config/DownstreamResilienceConfig.java`, `DownstreamResilienceTest.java`, `ChaosResilienceTest.java` | `build-and-test` (`./gradlew check assemble -PskipWebUi --stacktrace`) | VERIFIED |
 | Kafka consumer deduplication & DLQ replay (`T5.3`, `T5.4`) | `OutboxAdminController.java`, `InventoryEventConsumer.java`, `OutboxDlqAndConsumerIdempotencyTest.java`, `OutboxAdminControllerTest.java`, `OutboxClaimTest.java`, `OutboxRelayServiceTest.java` | `build-and-test` (`./gradlew check assemble -PskipWebUi --stacktrace`) | VERIFIED |
 | `/api/v1` mapping, OpenAPI parity & deprecation filter (`T6.1`) | `ApiDeprecationFilter.java`, `ApiVersioningAndProblemDetailTest.java`, `inventory-service/src/test/resources/openapi-v1-contract.txt` | `build-and-test` (`./gradlew check assemble -PskipWebUi --stacktrace`) | VERIFIED |
 | Inbound HMAC webhooks (`T6.3`, `R4-1`) | `WebhookController.java`, `WebhookControllerTest.java`, `ProdSecurityValidatorTest.java` | `build-and-test` (`./gradlew check assemble -PskipWebUi --stacktrace`) | VERIFIED |
@@ -260,4 +260,22 @@ UnitPoolSkipLockedAllocator.java:197: if (!lockDao.claimUnitIfAvailable(candidat
 | OpenTelemetry (`infra/otel` collector & Tempo, `T5.2`) | App header propagation tested in `DownstreamResilienceTest.java` & `forecasting-service/app/test_main.py::test_traceparent_and_correlation_id_propagation`; `infra/otel/otel-collector-config.yaml` & `infra/otel/tempo.yaml` exist, **but no CI job validates the collector/Tempo configs** | None for `infra/otel/*` | UNVERIFIED (Test Card `R4-11a`: add `docker compose --profile otel config -q` + OTel collector `--validate` check in CI `build-and-test`) |
 | Operational runbooks (`T5.5`, `docs/runbooks/*`) | 6 Markdown runbooks exist (`backup-and-restore.md`, `cold-start-snapshots.md`, `flyway-vendor-migration.md`, `hikari-pool-sizing.md`, `jwt-secret-rotation.md`, `outbox-relay-scaling.md`), **but no automated check verifies commands/links** | None | UNVERIFIED (Test Card `R4-11b`: add link/command validation check for `docs/runbooks/*` in CI) |
 | Signed release workflow (`T7.3`, `.github/workflows/release.yml`) | `.github/workflows/release.yml` (`sigstore/cosign-installer@v3`, `cosign sign`, `cosign sign-blob`, Trivy CycloneDX SBOM), triggered only on `v*` tags; **no tag release run executed yet** | `Release Pipeline` (`push` tag `v*`, not yet executed) | UNVERIFIED (Test Card `R4-11c`: run a pre-release `v*` tag build and record the passing `Release Pipeline` run URL) |
+
+---
+
+## Round 7 Execution Log
+
+| Card / Task | Command / Action | Verification / Output | Status |
+|---|---|---|---|
+| R0 (Agent Rules & Podman Enforce) | `write_file` rules.md to `.gemini/rules.md` and `.antigravity/rules.md`; update `README.md` & local scripts (`setup.sh`, `ci_test_local.sh`) | Rules installed; Docker fallback removed from local scripts | COMPLETED (uncommitted) |
+| C2 (E2E Test Product Name Independence) | `replace_file_content` `web-ui/e2e/inventory.spec.ts` | Uses `E2E_PRODUCT_NAME` and role-based heading/dialog queries | COMPLETED (uncommitted) |
+| C3 (Align `scripts/check_naming.mjs`) | `replace_file_content` `scripts/check_naming.mjs` | `node scripts/check_naming.mjs` PASSED (exit code 0) | COMPLETED (uncommitted) |
+| F1 (Diagram Label Lint Script) | Add `scripts/check_diagrams.mjs`, update `ci.yml` and `ci_test_local.sh` | Verified initial failure output (119 errors) | COMPLETED (uncommitted) |
+| F2 & F3 (Mermaid Sources & README Sync) | Replace 5 `.mmd` files, update README inline diagrams & `docs/README.md` diagram rules | All 5 diagrams updated & compliant with diagram rules | COMPLETED (uncommitted) |
+| F4 (Diagram Lint Verification) | `node scripts/check_diagrams.mjs` | `SUCCESS: all flowchart labels are within the diagram rules.` (exit code 0) | COMPLETED (uncommitted) |
+| B6a (Compose & Podman Branding Enforce) | Update `infra/docker-compose.dev.yml` & `infra/podman/smart-inventory-pod.yaml` | Branding env vars wired with defaults; logo volume documented | COMPLETED (uncommitted) |
+| B6b (Helm Branding Values & Templates) | Update `infra/helm/smart-inventory/values.yaml`, templates & `ci.yml` | `branding` block added; Python YAML assertion added to `ci.yml` | COMPLETED (uncommitted) |
+| B6c & B-clean (Branding Documentation & Cleanup) | Update `docs/CONFIGURATION.md`, `application.yml`, `test_branding.py`, `mcp_server.py`, `sync-brand-assets.mjs` | `node scripts/check_config_docs.mjs` PASSED (68 vars verified) | COMPLETED (uncommitted) |
+| D1 (Fix Doc Links & Add Link Checker) | Add `scripts/check_doc_links.mjs`, update `gradle.properties` group=com.ai, fix markdown links | `node scripts/check_doc_links.mjs` PASSED (51 markdown files verified) | COMPLETED (uncommitted) |
+| C4 (Full Guard & Local Test Suite Verification) | Guard checks, `./gradlew check assemble -PskipWebUi`, pytest, Vitest & Vite build | All 5 guard scripts PASSED; Gradle build PASSED; pytest PASSED (74.32% cov); Vitest PASSED (76.06% cov); Vite build PASSED | COMPLETED (uncommitted) |
 

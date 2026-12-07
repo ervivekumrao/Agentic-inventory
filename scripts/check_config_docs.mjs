@@ -55,6 +55,7 @@ const ALLOWLIST = new Set([
   'KW',
   'DP',
   'XW',
+  'VP',
 ]);
 
 const envVarRegex = /\$\{([A-Z][A-Z0-9_]{1,})[^}]*\}|os\.getenv\(["']([A-Z][A-Z0-9_]{1,})["']\)|import\.meta\.env\.([A-Z0-9_]{2,})/g;

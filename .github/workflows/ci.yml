@@ -67,6 +67,12 @@ jobs:
       - name: Validate Display Naming Compliance
         run: node scripts/check_naming.mjs
 
+      - name: Validate Diagram Label Limits
+        run: node scripts/check_diagrams.mjs
+
+      - name: Validate Documentation Link Integrity
+        run: node scripts/check_doc_links.mjs
+
       - name: Build & Test Java Microservices (Gradle + JaCoCo 70% Gate)
         run: ./gradlew check assemble -PskipWebUi --stacktrace
 
@@ -545,7 +551,8 @@ jobs:
           helm template smart-inventory infra/helm/smart-inventory \
             --set security.jwtSecret=ci-validation-jwt-secret-min-32-chars \
             --set security.forecastingApiKey=ci-validation-forecasting-key \
-            --set security.webhookHmacSecret=ci-validation-webhook-hmac-secret-32b > /tmp/rendered-helm.yaml
+            --set security.webhookHmacSecret=ci-validation-webhook-hmac-secret-32b \
+            --set branding.productName="Acme Stock" > /tmp/rendered-helm.yaml
 
           python - << 'EOF'
           import pathlib, yaml
@@ -578,8 +585,10 @@ jobs:
               if 'inventory-service' in name:
                   assert c_sec.get('readOnlyRootFilesystem') is True
                   env_names = {e['name'] for e in container['env']}
+                  env_map = {e['name']: e.get('value') for e in container['env']}
                   assert 'INVENTORY_DB_TYPE' in env_names, 'INVENTORY_DB_TYPE missing'
                   assert 'WEBHOOK_HMAC_SECRET' in env_names, 'WEBHOOK_HMAC_SECRET missing'
+                  assert env_map.get('APP_PRODUCT_NAME') == 'Acme Stock', f"Expected Acme Stock, got {env_map.get('APP_PRODUCT_NAME')}"
               if 'catalog-service' in name:
                   assert any(p['containerPort'] == 9082 for p in container['ports'])
               if 'forecasting-service' in name:

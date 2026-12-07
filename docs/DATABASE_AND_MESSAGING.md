@@ -175,7 +175,7 @@ Stores active learning feedback, user intent corrections, and 384-D vector embed
 | **`V4__reservation_ownership.sql`** | Security & ownership authorization | `reserved_by_user`, `owner_service_id`, `reserved_at` |
 | **`V5__pgvector_feedback.sql`** | pgvector active learning feedback | `user_feedback_vectors` table and indexes |
 
-`inventory-service` supports 5 relational database engines via the [`QueryDialect`](file:///home/user/work/Agentic-inventory/inventory-service/src/main/java/com/smartinventory/inventory/db/dialect/QueryDialect.java) polymorphic framework:
+`inventory-service` supports 5 relational database engines via the [`QueryDialect`](../inventory-service/src/main/java/com/ai/inventory/db/dialect/QueryDialect.java) polymorphic framework:
 
 ### Dialect Pagination Syntax Variations
 | Database Engine | Dialect Implementation | Pagination Syntax | Driver & Notes |
@@ -192,7 +192,7 @@ Stores active learning feedback, user intent corrections, and 384-D vector embed
 
 - **Database**: `catalog`
 - **Collection**: `products`
-- **Spring Data Mongo Repository**: [`ProductRepository.java`](file:///home/user/work/Agentic-inventory/catalog-service/src/main/java/com/smartinventory/catalog/repository/ProductRepository.java)
+- **Spring Data Mongo Repository**: [`ProductRepository.java`](../catalog-service/src/main/java/com/ai/catalog/repository/ProductRepository.java)
 
 ### Sample Document Structure:
 ```json
@@ -226,7 +226,7 @@ Stores active learning feedback, user intent corrections, and 384-D vector embed
 - **Broker**: `localhost:9092` (Container service `kafka:9092`)
 - **Topic Name**: `inventory-stock-events`
 - **Partitions**: Configured with partition key = `sku` to guarantee FIFO ordering per SKU.
-- **Producer Class**: [`KafkaProducerService.java`](file:///home/user/work/Agentic-inventory/inventory-service/src/main/java/com/smartinventory/inventory/kafka/KafkaProducerService.java) in `inventory-service``.
+- **Producer Class**: [`KafkaProducerService.java`](../inventory-service/src/main/java/com/ai/inventory/kafka/KafkaProducerService.java) in `inventory-service``.
 
 ### Event Payload Schema (`StockUpdateEvent`):
 ```json
@@ -250,9 +250,9 @@ Stores active learning feedback, user intent corrections, and 384-D vector embed
 
 Database migration (Flyway DDL) and initial reference data seeding are decoupled into a standalone tool that can be executed independently from a external configuration file (`config/seeder-migration.properties`) or environment variables:
 
-- **Class**: [`MigrationSeederTool.java`](file:///H:/GitHubProjects/AgenticInventory/inventory-service/src/main/java/com/smartinventory/inventory/tool/MigrationSeederTool.java)
-- **Config File**: [`config/seeder-migration.properties`](file:///H:/GitHubProjects/AgenticInventory/config/seeder-migration.properties)
-- **Runner Scripts**: [`scripts/run_migration_seeder.sh`](file:///H:/GitHubProjects/AgenticInventory/scripts/run_migration_seeder.sh) & [`scripts/run_migration_seeder.bat`](file:///H:/GitHubProjects/AgenticInventory/scripts/run_migration_seeder.bat)
+- **Class**: [`MigrationSeederTool.java`](../inventory-service/src/main/java/com/ai/inventory/tool/MigrationSeederTool.java)
+- **Config File**: [`config/seeder-migration.properties`](../config/seeder-migration.properties)
+- **Runner Scripts**: [`scripts/run_migration_seeder.sh`](../scripts/run_migration_seeder.sh) & [`scripts/run_migration_seeder.bat`](../scripts/run_migration_seeder.bat)
 
 ### Execution Modes (`--mode`):
 - `migrate`: Runs Flyway schema DDL migrations against the target database.

@@ -12,7 +12,7 @@ We implement a **pgvector Active Learning Feedback Loop**:
 1. **PostgreSQL Feedback Persistence (`user_feedback_logs`)**: Persist raw user queries, user corrections, ratings (`THUMBS_UP` / `THUMBS_DOWN`), and target intent mappings in PostgreSQL table `user_feedback_logs`.
 2. **Dense Vector Embeddings & Similarity Matching (`pgvector`)**: Store $384\text{-D}$ semantic vector embeddings (`query_embeddings`). Incoming queries perform cosine similarity lookup (`1 - (embedding <=> query_vector)`). If similarity exceeds $0.85$ to a previously corrected query, the system automatically overrides the classifier prediction with the user's ground-truth correction.
 3. **Container Restart Learning Survival**: Database rows and vector tables are saved to mounted host volumes (`postgres_data`). Serialized model artifacts (`intent_classifier.joblib`) are updated on disk. Container restarts or reboot events preserve 100% of learned feedback.
-4. **Interactive UI Affordances**: Add "👍 Helpful" and "👎 Correct" buttons to Chat UI answer cards ([`chat.html`](file:///H:/GitHubProjects/AgenticInventory/inventory-service/src/main/resources/static/chat.html)) allowing operators to submit corrections on-the-fly via `/api/ai/feedback`.
+4. **Interactive UI Affordances**: Add "👍 Helpful" and "👎 Correct" buttons to Chat UI answer cards allowing operators to submit corrections on-the-fly via `/api/ai/feedback`.
 
 ## Consequences
 ### Positive

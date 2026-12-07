@@ -16,7 +16,7 @@ Maintaining a separate non-skip-locked allocation path introduced dual state-mac
 
 2. **Automatic SQL & Hibernate Dialect Resolution:**
    - `inventory.database.type` (`INVENTORY_DB_TYPE`) defaults to `AUTO`.
-   - At startup, [`DbCapabilityProbe`](../../inventory-service/src/main/java/com/smartinventory/inventory/db/DbCapabilityProbe.java) inspects JDBC `DatabaseMetaData`, resolves the matching `DatabaseType` (`POSTGRESQL`, `MYSQL`, `MSSQL`, `ORACLE`, `DB2`), configures [`DatabaseQueryGenerator`](../../inventory-service/src/main/java/com/smartinventory/inventory/db/DatabaseQueryGenerator.java) / `QueryDialectFactory`, and selects the Hibernate 6.6 dialect in [`HibernateDialectCustomizerConfig`](../../inventory-service/src/main/java/com/smartinventory/inventory/config/HibernateDialectCustomizerConfig.java) (including `MariaDBDialect` when MariaDB is detected and `H2Dialect` for H2).
+   - At startup, [`DbCapabilityProbe`](../../inventory-service/src/main/java/com/ai/inventory/db/DbCapabilityProbe.java) inspects JDBC `DatabaseMetaData`, resolves the matching `DatabaseType` (`POSTGRESQL`, `MYSQL`, `MSSQL`, `ORACLE`, `DB2`), configures [`DatabaseQueryGenerator`](../../inventory-service/src/main/java/com/ai/inventory/db/DatabaseQueryGenerator.java) / `QueryDialectFactory`, and selects the Hibernate 6.6 dialect in [`HibernateDialectCustomizerConfig`](../../inventory-service/src/main/java/com/ai/inventory/config/HibernateDialectCustomizerConfig.java) (including `MariaDBDialect` when MariaDB is detected and `H2Dialect` for H2).
    - `DbCapabilityProbe` also executes a rolled-back skip-locked query against the live connection (`inventory.reservation.probe=execute`) to verify runtime engine support.
 
 3. **Fail-Fast on Unsupported or Outdated Databases:**
@@ -24,7 +24,7 @@ Maintaining a separate non-skip-locked allocation path introduced dual state-mac
    - `H2` (`>= 2.2.220`) is classified as `DbMaturity.TEST_ONLY` for local tests and CI only; `DbCapabilityInitializer` and `CapabilityReadinessHealthIndicator` refuse `TEST_ONLY` databases when the `prod` Spring profile is active.
 
 ## Minimum Supported Database Matrix & Conditions
-See [`docs/DATABASE_SUPPORT.md`](../DATABASE_SUPPORT.md) and [`SupportedDatabase.java`](../../inventory-service/src/main/java/com/smartinventory/inventory/db/SupportedDatabase.java) for the authoritative matrix of CI-tested versions, minimum accepted (untested floor) versions, engine conditions (InnoDB, MySQL `@@binlog_format`, SQL Server/Db2 isolation levels, Db2 conditional claim check), tiers, and driver packaging.
+See [`docs/DATABASE_SUPPORT.md`](../DATABASE_SUPPORT.md) and [`SupportedDatabase.java`](../../inventory-service/src/main/java/com/ai/inventory/db/SupportedDatabase.java) for the authoritative matrix of CI-tested versions, minimum accepted (untested floor) versions, engine conditions (InnoDB, MySQL `@@binlog_format`, SQL Server/Db2 isolation levels, Db2 conditional claim check), tiers, and driver packaging.
 
 | Engine | Minimum Version | Tier | Skip-Locked Syntax | Required Conditions & Driver Notes |
 | :--- | :---: | :---: | :--- | :--- |

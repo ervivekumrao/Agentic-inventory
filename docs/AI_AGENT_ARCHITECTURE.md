@@ -109,7 +109,7 @@ The `/forecast` endpoint calculates:
 
 ## 💻 6. Web Chat UI & Multi-Format Document Exporters
 
-The frontend is served from `inventory-service` static resources ([`index.html`](file:///home/user/work/Agentic-inventory/inventory-service/src/main/resources/static/index.html) and [`chat.html`](file:///home/user/work/Agentic-inventory/inventory-service/src/main/resources/static/chat.html)).
+The frontend is served from `web-ui` static React resources (`web-ui/src/`).
 - **`marked.js` Integration**: Formats tabular markdown, status badges (`🟢 Healthy`, `🟡 Low Stock`, `🔴 Out of Stock`), and actionable recommendations.
 - **Document Exporters**:
   - **SheetJS (`xlsx.full.min.js`)**: Converts markdown tables into genuine Microsoft Excel OpenXML (`.xlsx`) workbooks.
