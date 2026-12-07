@@ -338,8 +338,8 @@ case "$COMMAND" in
         echo "🔄 Destroying existing environment (including volumes) and creating fresh [DB: $DB_TYPE]..."
         configure_env "$DB_TYPE"
         $DOCKER_COMPOSE --profile "*" --env-file $ENV_FILE -f $COMPOSE_FILE down -v --remove-orphans 2>/dev/null || true
-        echo "🔨 Building Java microservices..."
-        ./gradlew :inventory-service:build :catalog-service:build -x test
+        echo "🔨 Building Java microservice JARs..."
+        ./gradlew :inventory-service:bootJar :catalog-service:bootJar -x test
         echo "🚀 Starting containers..."
         $DOCKER_COMPOSE --profile "$DB_TYPE" --env-file $ENV_FILE -f $COMPOSE_FILE up --build -d
         echo "🌱 Seeding initial sample data for new environment..."

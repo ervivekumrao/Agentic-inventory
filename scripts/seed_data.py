@@ -27,6 +27,17 @@ import time
 import sys
 import os
 
+# Theme-aware, high-contrast terminal ANSI color palette (readable in both Dark & Light themes)
+if os.getenv("NO_COLOR") or not sys.stdout.isatty():
+    CYAN = GREEN = RED = YELLOW = BOLD = NC = ""
+else:
+    CYAN = "\033[1;36m"     # High-contrast Cyan (replaces low-contrast dark blue)
+    GREEN = "\033[1;32m"    # Vibrant Green
+    RED = "\033[1;31m"      # High-contrast Red
+    YELLOW = "\033[1;33m"   # High-contrast Amber
+    BOLD = "\033[1m"        # Bold
+    NC = "\033[0m"          # Reset to default terminal theme color
+
 CATALOG_HEALTH_URL = os.getenv("CATALOG_HEALTH_URL", "http://127.0.0.1:8082/actuator/health")
 INVENTORY_HEALTH_URL = os.getenv("INVENTORY_HEALTH_URL", "http://127.0.0.1:8081/actuator/health")
 
