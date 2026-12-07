@@ -46,6 +46,15 @@ echo -e "${CYAN}================================================================
 echo -e "${CYAN} 🧪 Agentic Inventory System - Local CI Pre-Commit Test Suite ${NC}"
 echo -e "${CYAN}======================================================================${NC}"
 
+# 0. Fast Guard Checks
+echo -e "\n${YELLOW}0/4 Running Guard Checks (Docs, Naming, Diagrams, Links)...${NC}"
+node scripts/check_config_docs.mjs
+node scripts/check_naming.mjs
+node scripts/check_diagrams.mjs
+node scripts/check_doc_links.mjs
+python3 scripts/check_proto_parity.py
+echo -e "${GREEN}✓ Guard checks passed.${NC}"
+
 # 1. Build and Test Java Microservices (Gradle)
 echo -e "\n${YELLOW}1/4 Building and Testing Java Microservices (Gradle)...${NC}"
 ./gradlew test assemble --stacktrace
@@ -60,8 +69,6 @@ echo -e "${GREEN}✓ Integration tests passed.${NC}"
 echo -e "\n${YELLOW}3/4 Testing Python Forecasting Service...${NC}"
 if command -v podman &> /dev/null && podman ps --format "{{.Names}}" | grep -q "forecasting-service"; then
     podman exec -e PYTHONPATH=. forecasting-service python -m pytest app/
-elif command -v docker &> /dev/null && docker ps --format "{{.Names}}" | grep -q "forecasting-service"; then
-    docker exec -e PYTHONPATH=. forecasting-service python -m pytest app/
 elif command -v pytest &> /dev/null; then
     (cd forecasting-service && PYTHONPATH=. python3 -m pytest app/)
 else
