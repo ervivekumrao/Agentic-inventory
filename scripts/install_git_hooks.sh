@@ -31,6 +31,11 @@ cat << 'EOF' > "$PRE_COMMIT_FILE"
 #!/usr/bin/env bash
 # Git Pre-commit Hook - Smart Inventory System
 
+if [ "$SKIP_LOCAL_CI" = "1" ] || [ "$SKIP_TESTS" = "1" ]; then
+    echo "⚠️ SKIP_LOCAL_CI flag detected. Skipping pre-commit local CI tests."
+    exit 0
+fi
+
 echo "🔍 Running pre-commit CI verification tests..."
 ./scripts/ci_test_local.sh
 

@@ -18,15 +18,33 @@
 
 set -e
 
-GREEN='\033[0;32m'
-RED='\033[0;31m'
-YELLOW='\033[1;33m'
-BLUE='\033[0;34m'
-NC='\033[0m' # No Color
+# Theme-aware, high-contrast terminal ANSI color palette (readable in both Dark & Light themes)
+if [ -n "${NO_COLOR:-}" ] || [ ! -t 1 ]; then
+    CYAN=""
+    GREEN=""
+    RED=""
+    YELLOW=""
+    MAGENTA=""
+    BOLD=""
+    NC=""
+else
+    CYAN='\033[1;36m'     # High contrast Cyan (replaces low-contrast dark blue on dark themes)
+    GREEN='\033[1;32m'    # Vibrant Green
+    RED='\033[1;31m'      # Vibrant Red
+    YELLOW='\033[1;33m'   # Vibrant Amber/Yellow
+    MAGENTA='\033[1;35m'  # Vibrant Magenta
+    BOLD='\033[1m'        # Bold text
+    NC='\033[0m'          # Reset to default terminal theme color
+fi
 
-echo -e "${BLUE}======================================================================${NC}"
-echo -e "${BLUE} 🧪 Smart Inventory System - Local CI Pre-Commit Test Suite ${NC}"
-echo -e "${BLUE}======================================================================${NC}"
+if [ "$SKIP_LOCAL_CI" = "1" ] || [ "$SKIP_TESTS" = "1" ]; then
+    echo -e "${YELLOW}⚠️ SKIP_LOCAL_CI / SKIP_TESTS flag detected. Skipping local CI tests!${NC}"
+    exit 0
+fi
+
+echo -e "${CYAN}======================================================================${NC}"
+echo -e "${CYAN} 🧪 Smart Inventory System - Local CI Pre-Commit Test Suite ${NC}"
+echo -e "${CYAN}======================================================================${NC}"
 
 # 1. Build and Test Java Microservices (Gradle)
 echo -e "\n${YELLOW}1/4 Building and Testing Java Microservices (Gradle)...${NC}"

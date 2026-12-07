@@ -15,7 +15,7 @@
  */
 
 import React from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import { UserManagementView } from './UserManagementView';
 import * as usersApi from '../api/users';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
@@ -31,7 +31,7 @@ describe('UserManagementView Component', () => {
       email: 'admin@agenticinventory.com',
       enabled: true,
       roles: ['ROLE_ADMIN'],
-      createdAt: '2026-01-01T00:00:00Z'
+      createdAt: '2026-01-01T00:00:00Z',
     },
     {
       id: 2,
@@ -40,8 +40,17 @@ describe('UserManagementView Component', () => {
       email: 'manager@agenticinventory.com',
       enabled: true,
       roles: ['ROLE_MANAGER'],
-      createdAt: '2026-01-01T00:00:00Z'
-    }
+      createdAt: '2026-01-01T00:00:00Z',
+    },
+    {
+      id: 3,
+      username: 'operator',
+      fullName: 'Data Operator',
+      email: 'op@agenticinventory.com',
+      enabled: false,
+      roles: ['ROLE_ENTRY_OPERATOR'],
+      createdAt: '2026-01-01T00:00:00Z',
+    },
   ];
 
   beforeEach(() => {
@@ -58,6 +67,77 @@ describe('UserManagementView Component', () => {
       expect(screen.getByText('Administrator')).toBeInTheDocument();
       expect(screen.getByText('Inventory Manager')).toBeInTheDocument();
       expect(screen.getByText('admin@agenticinventory.com')).toBeInTheDocument();
+    });
+  });
+
+  it('filters users by search query', async () => {
+    render(<UserManagementView />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Administrator')).toBeInTheDocument();
+    });
+
+    const searchInput = screen.getByPlaceholderText('Search by username, name, or email...');
+    fireEvent.change(searchInput, { target: { value: 'operator' } });
+
+    expect(screen.queryByText('Administrator')).not.toBeInTheDocument();
+    expect(screen.getByText('Data Operator')).toBeInTheDocument();
+  });
+
+  it('filters users by role and status select inputs', async () => {
+    render(<UserManagementView />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Administrator')).toBeInTheDocument();
+    });
+
+    const selects = screen.getAllByRole('combobox');
+    const roleSelect = selects[0];
+    const statusSelect = selects[1];
+
+    fireEvent.change(roleSelect, { target: { value: 'ADMIN' } });
+    expect(screen.getByText('Administrator')).toBeInTheDocument();
+    expect(screen.queryByText('Inventory Manager')).not.toBeInTheDocument();
+
+    fireEvent.change(roleSelect, { target: { value: 'ALL' } });
+    fireEvent.change(statusSelect, { target: { value: 'DISABLED' } });
+    expect(screen.getByText('Data Operator')).toBeInTheDocument();
+    expect(screen.queryByText('Administrator')).not.toBeInTheDocument();
+  });
+
+  it('toggles account status successfully', async () => {
+    (usersApi.updateUserStatus as any).mockResolvedValue({});
+
+    render(<UserManagementView />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Administrator')).toBeInTheDocument();
+    });
+
+    const statusBtns = screen.getAllByRole('button', { name: /Enabled|Disabled/i });
+    fireEvent.click(statusBtns[0]);
+
+    await waitFor(() => {
+      expect(usersApi.updateUserStatus).toHaveBeenCalledWith(1, false);
+    });
+  });
+
+  it('handles last admin status toggle error (409 Conflict)', async () => {
+    const error409 = new Error('Conflict') as any;
+    error409.status = 409;
+    (usersApi.updateUserStatus as any).mockRejectedValue(error409);
+
+    render(<UserManagementView />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Administrator')).toBeInTheDocument();
+    });
+
+    const statusBtns = screen.getAllByRole('button', { name: /Enabled|Disabled/i });
+    fireEvent.click(statusBtns[0]);
+
+    await waitFor(() => {
+      expect(screen.getByText('Cannot disable the last active administrator account.')).toBeInTheDocument();
     });
   });
 });

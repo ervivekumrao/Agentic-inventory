@@ -16,7 +16,76 @@
 
 # Testing Strategy, JaCoCo Coverage & DevOps Guide
 
-This document outlines the testing architecture, code coverage verification, Podman & Docker container builds, and DevOps workflows for the Agentic Inventory Management System.
+This document outlines the testing architecture, code coverage verification, Podman & Docker container builds, CI skip flags, and DevOps workflows for the Agentic Inventory Management System.
+
+---
+
+## ⚡ 0. Skipping CI Workflows (GitHub & Local Machine)
+
+### 1. Bypassing Local Machine Pre-Commit CI Tests
+When committing changes locally, the Git pre-commit hook ([`.git/hooks/pre-commit`](../.git/hooks/pre-commit)) automatically triggers local verification tests via `./scripts/ci_test_local.sh`.
+
+To skip local tests during `git commit`, use any of the following methods:
+
+#### **Method A: Use Git `--no-verify` Flag (Shorthand: `-n`)**
+```bash
+git commit --no-verify -m "your commit message"
+# or
+git commit -n -m "your commit message"
+```
+
+#### **Method B: Use Environment Variable Flag**
+```bash
+# Git Bash / Linux / macOS:
+SKIP_LOCAL_CI=1 git commit -m "your commit message"
+
+# PowerShell:
+$env:SKIP_LOCAL_CI="1"; git commit -m "your commit message"
+
+# Windows CMD:
+set SKIP_LOCAL_CI=1 && git commit -m "your commit message"
+```
+
+#### **Method C: Disable/Remove Local Pre-Commit Hook**
+```bash
+rm .git/hooks/pre-commit
+```
+
+#### **Method D: Skip Tests in Local Gradle Builds**
+```bash
+# Skip Java unit tests
+./gradlew build -x test
+
+# Skip Web UI build & tests
+./gradlew build -PskipWebUi
+
+# Skip all tests
+./gradlew assemble -x test -PskipWebUi
+```
+
+---
+
+### 2. Skipping Remote GitHub Actions CI
+To skip remote GitHub Actions workflows on `git push` or Pull Requests:
+
+#### **A. Commit Message Flags**
+Add any of the following tags to your commit message (case-insensitive):
+- `[skip ci]` or `[ci skip]`
+- `[no ci]`
+- `[skip actions]` or `[actions skip]`
+
+**Example Commands**:
+```bash
+git commit -m "docs: update API endpoints [skip ci]"
+git commit -m "chore: formatting tweak [ci skip]"
+```
+
+#### **B. Path-based Automatic Exclusions**
+The GitHub Actions workflow ([`.github/workflows/ci.yml`](../.github/workflows/ci.yml)) automatically bypasses triggers when commits only modify ignored paths:
+- `docs/**`
+- `**/*.md`
+- `.gitignore`
+- `LICENSE`
 
 ---
 

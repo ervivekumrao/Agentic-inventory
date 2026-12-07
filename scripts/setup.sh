@@ -17,6 +17,25 @@
 
 set -e
 
+# Theme-aware, high-contrast terminal ANSI color palette (readable in both Dark & Light themes)
+if [ -n "${NO_COLOR:-}" ] || [ ! -t 1 ]; then
+    CYAN=""
+    GREEN=""
+    RED=""
+    YELLOW=""
+    MAGENTA=""
+    BOLD=""
+    NC=""
+else
+    CYAN='\033[1;36m'     # High contrast Cyan (replaces low-contrast dark blue on dark themes)
+    GREEN='\033[1;32m'    # Vibrant Green
+    RED='\033[1;31m'      # High contrast Red
+    YELLOW='\033[1;33m'   # Vibrant Amber/Yellow
+    MAGENTA='\033[1;35m'  # Vibrant Magenta
+    BOLD='\033[1m'        # Bold text
+    NC='\033[0m'          # Reset to default terminal theme color
+fi
+
 COMPOSE_FILE="infra/docker-compose.dev.yml"
 ENV_FILE=".env"
 
@@ -129,12 +148,12 @@ REG_EOF
 detect_container_engine
 
 usage() {
-    echo "=================================================="
-    echo " Smart Inventory Management System - Setup Utility"
-    echo "=================================================="
-    echo "Usage: ./scripts/setup.sh [command] [db_type] [options]"
+    echo -e "${CYAN}==================================================${NC}"
+    echo -e "${CYAN} Smart Inventory Management System - Setup Utility${NC}"
+    echo -e "${CYAN}==================================================${NC}"
+    echo -e "Usage: ${BOLD}./scripts/setup.sh [command] [db_type] [options]${NC}"
     echo ""
-    echo "Commands:"
+    echo -e "${YELLOW}Commands:${NC}"
     echo "  fresh [db_type]        Destroy existing env (including volumes) and create fresh (seeds data)"
     echo "  up [db_type]           Start environment (does not re-seed by default)"
     echo "  stop                   Gracefully stop all running containers (preserves volumes & state)"
@@ -146,17 +165,17 @@ usage() {
     echo "  train                  Generate dataset & retrain ML intent classifier"
     echo "  test                   Run complete pre-commit local CI test suite"
     echo ""
-    echo "Supported DB Types:"
+    echo -e "${YELLOW}Supported DB Types:${NC}"
     echo "  postgres (default), mssql, mysql, oracle, db2"
     echo ""
-    echo "Supported Container Engines:"
+    echo -e "${YELLOW}Supported Container Engines:${NC}"
     echo "  Podman (default). Falls back to Docker with notification if Podman is not found."
     echo "  Override with CONTAINER_ENGINE=podman|docker or COMPOSE_CMD=\"...\""
     echo ""
-    echo "Custom Environment Variables (optional):"
+    echo -e "${YELLOW}Custom Environment Variables (optional):${NC}"
     echo "  DB_PORT, DB_USER, DB_PASSWORD, CONTAINER_ENGINE, COMPOSE_CMD"
     echo ""
-    echo "Examples:"
+    echo -e "${YELLOW}Examples:${NC}"
     echo "  ./scripts/setup.sh fresh postgres"
     echo "  ./scripts/setup.sh fresh mssql"
     echo "  ./scripts/setup.sh reload inventory-service"

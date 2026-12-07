@@ -28,11 +28,24 @@ if [ ! -f "${CSV_FILE}" ]; then
   echo "run_id,variant,jvm_start_sec,time_to_ready_sec,time_to_first_res_sec,p50_latency_ms,p95_latency_ms,p99_latency_ms,classes_loaded,rss_mb" > "${CSV_FILE}"
 fi
 
+# Theme-aware, high-contrast terminal ANSI color palette
+if [ -n "${NO_COLOR:-}" ] || [ ! -t 1 ]; then
+    CYAN=""
+    GREEN=""
+    YELLOW=""
+    NC=""
+else
+    CYAN='\033[1;36m'
+    GREEN='\033[1;32m'
+    YELLOW='\033[1;33m'
+    NC='\033[0m'
+fi
+
 VARIANT=${2:-"baseline"}
 
-echo "================================================================="
-echo "   COLD-START BENCHMARK HARNESS (Runs: ${RUNS}, Variant: ${VARIANT})"
-echo "================================================================="
+echo -e "${CYAN}=================================================================${NC}"
+echo -e "${CYAN}   COLD-START BENCHMARK HARNESS (Runs: ${RUNS}, Variant: ${VARIANT})${NC}"
+echo -e "${CYAN}=================================================================${NC}"
 
 for i in $(seq 1 "${RUNS}"); do
   echo "🚀 [Run ${i}/${RUNS}] Recreating inventory-service container..."
@@ -142,6 +155,6 @@ else:
   echo "run-${i},${VARIANT},${JVM_START_SEC},${TIME_TO_READY_SEC},${TIME_TO_FIRST_RES_SEC},${P50_LATENCY},${P95_LATENCY},${P99_LATENCY},${CLASSES_LOADED},${RSS_MB}" >> "${CSV_FILE}"
 done
 
-echo "================================================================="
-echo "   BENCHMARK RUN COMPLETE. Results saved to ${CSV_FILE}"
-echo "================================================================="
+echo -e "${GREEN}=================================================================${NC}"
+echo -e "${GREEN} 🎉 BENCHMARK RUN COMPLETE! Results saved to ${CSV_FILE}${NC}"
+echo -e "${GREEN}=================================================================${NC}"
