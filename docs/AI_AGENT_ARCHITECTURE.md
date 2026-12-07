@@ -122,7 +122,7 @@ The frontend is served from `inventory-service` static resources ([`index.html`]
 
 ## 🔌 7. Model Context Protocol (MCP) Server Adapter
 
-The `forecasting-service` exposes an **MCP Server (`SmartInventoryAgent`)** via the official FastMCP specification. This allows external AI clients (Claude Desktop, Cursor, IDE assistants, or custom LLM agent networks) to dynamically discover and call inventory intelligence tools:
+The `forecasting-service` exposes an **MCP Server (`AgenticInventoryAgent`)** via the official FastMCP specification. This allows external AI clients (Claude Desktop, Cursor, IDE assistants, or custom LLM agent networks) to dynamically discover and call inventory intelligence tools:
 
 ### Exposed MCP Tools
 

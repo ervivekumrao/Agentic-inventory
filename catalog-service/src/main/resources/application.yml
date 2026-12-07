@@ -78,7 +78,7 @@ logging:
     console: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] [%X{correlationId},%X{traceId},%X{spanId}] %-5level %logger{36} - %msg%n"
   level:
     root: INFO
-    com.smartinventory.catalog: INFO
+    com.ai.catalog: INFO
 
 app:
   cors:

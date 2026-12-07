@@ -63,6 +63,8 @@ management:
         allowed-headers: Authorization,Content-Type,X-XSRF-TOKEN,X-Correlation-ID
 
 app:
+  messaging:
+    provider: kafka
   cors:
     allowed-origins: ${ALLOWED_ORIGINS:http://localhost:5173,http://localhost:8081}
   shedlock:

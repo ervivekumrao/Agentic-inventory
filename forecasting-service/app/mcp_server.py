@@ -275,7 +275,7 @@ def create_purchase_order_draft(
 mcp = None
 try:
     from mcp.server.fastmcp import FastMCP
-    mcp = FastMCP("SmartInventoryAgent")
+    mcp = FastMCP("AgenticInventoryAgent")
 
     @mcp.tool()
     def mcp_get_low_stock(inventory_context: List[Dict[str, Any]], deficit_multiplier: float = 2.0) -> Dict[str, Any]:
@@ -302,7 +302,7 @@ try:
         """Processes a natural language query using intent classification and local synthesis."""
         return query_inventory_agent(query, inventory_context)
 
-    logger.info("FastMCP SmartInventoryAgent initialized with 5 tools.")
+    logger.info("FastMCP AgenticInventoryAgent initialized with 5 tools.")
 
 except ImportError:
     logger.info("MCP SDK not installed. Native tool functions active.")

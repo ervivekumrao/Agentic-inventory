@@ -484,7 +484,7 @@ def get_mcp_info():
     Returns MCP server metadata and available tool declarations.
     """
     return {
-        "mcp_server_name": "SmartInventoryAgent",
+        "mcp_server_name": "AgenticInventoryAgent",
         "status": "active",
         "tools": [
             {

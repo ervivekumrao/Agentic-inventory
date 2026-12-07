@@ -98,7 +98,7 @@ def test_mcp_info_endpoint():
     response = client.get("/mcp/info")
     assert response.status_code == 200
     data = response.json()
-    assert data["mcp_server_name"] == "SmartInventoryAgent"
+    assert data["mcp_server_name"] == "AgenticInventoryAgent"
     assert data["status"] == "active"
     assert len(data["tools"]) == 5
 

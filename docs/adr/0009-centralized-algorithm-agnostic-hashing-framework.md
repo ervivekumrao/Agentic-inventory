@@ -7,7 +7,7 @@ Approved
 Previously, hashing operations across microservices were fragmented or directly invoked `java.security.MessageDigest.getInstance("SHA-256")`. This tight coupling prevented upgrading hash algorithms (e.g., from SHA-256 to SHA-512) without code changes across multiple packages. Furthermore, raw string comparison of hash digests exposed the system to side-channel timing attacks.
 
 ## Decision
-We implement a **Centralized Algorithm-Agnostic Hashing Framework** in `com.smartinventory.inventory.security.hash` (modeled after the `JitForge` architecture):
+We implement a **Centralized Algorithm-Agnostic Hashing Framework** in `com.ai.security.hash` (modeled after the `JitForge` architecture):
 
 1. **Algorithm Enum (`HashAlgorithm`)**: Standardizes supported cryptographic hashing algorithms (`SHA-256`, `SHA-512`, `SHA-384`, and `MD5` deprecated for legacy compatibility).
 2. **Algorithm-Agnostic Utility (`Hashing`)**: Centralized helper class providing `hash(String)`, `hash(byte[])`, `hashHex(String)`, `hashComposite(prefix, content)`, and `hashMulti(delimiter, parts...)`. Callers remain algorithm-agnostic.

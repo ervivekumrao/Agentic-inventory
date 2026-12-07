@@ -7,7 +7,7 @@ Approved; superseded in part by ADR 0021
 The `inventory-service` must support enterprise deployments across five major relational database engines: PostgreSQL, MySQL, Microsoft SQL Server, Oracle, and IBM DB2. Each database engine uses distinct vendor-specific SQL syntax for pagination, locking, and string manipulation (e.g., PostgreSQL `LIMIT/OFFSET`, Oracle `FETCH NEXT`, DB2 `FETCH FIRST`, SQL Server `OFFSET FETCH`). Relying exclusively on standard Hibernate JPA forces generic SQL generation that lacks database-specific performance optimizations and creates commercial licensing lock-in concerns.
 
 ## Decision
-We implemented a 100% permissively licensed (Apache 2.0) polymorphic **Database Query Dialect Abstraction Engine** under `com.smartinventory.inventory.db.dialect`:
+We implemented a 100% permissively licensed (Apache 2.0) polymorphic **Database Query Dialect Abstraction Engine** under `com.ai.db.dialect`:
 
 1. **Dialect Interface Contract (`QueryDialect`)**: Defines vendor-agnostic methods for SQL query generation, pagination wrapping, and database metadata inspection.
 2. **Abstract Base Implementation (`AbstractQueryDialect`)**: Handles common Spring JDBC `JdbcTemplate` and QueryDSL SQL abstractions.

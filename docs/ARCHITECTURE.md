@@ -67,7 +67,7 @@ graph TD
 `inventory-service` decouples transactional business logic from underlying database engines via an extensible, 100% permissively licensed (**Apache License 2.0**) database access framework:
 
 ```text
-com.smartinventory.inventory.db/
+com.ai.db/
 ├── DatabaseType.java                 # Enum representing supported engines (POSTGRESQL, MYSQL, ORACLE, MSSQL, DB2)
 ├── DatabaseQueryGenerator.java       # High-level facade for query generation & JdbcTemplate execution
 ├── DatabaseTransactionManager.java   # Programmatic transaction boundary controller
@@ -204,8 +204,8 @@ sequenceDiagram
     LogUI->>Sec: GET /actuator/loggers (Basic Auth admin:password)
     Sec-->>LogUI: Authorized (HTTP 200 with all loggers)
     LogUI-->>Admin: Renders active loggers with configured levels
-    Admin->>LogUI: Changes 'com.smartinventory' to DEBUG
-    LogUI->>Actuator: POST /actuator/loggers/com.smartinventory {"configuredLevel": "DEBUG"}
+    Admin->>LogUI: Changes 'com.ai' to DEBUG
+    LogUI->>Actuator: POST /actuator/loggers/com.ai {"configuredLevel": "DEBUG"}
     Actuator-->>LogUI: HTTP 204 No Content
     LogUI-->>Admin: Confirms updated log level without restarting application
 ```
@@ -215,7 +215,7 @@ sequenceDiagram
 ## 🏛️ 7. SOLID & Clean Architecture Compliance
 
 ```text
-com.smartinventory.inventory/
+com.ai/
 ├── config/             # Configuration Layer (Spring Security, Correlation ID, Beans)
 ├── controller/         # Presentation Layer (REST Endpoints & Swagger Annotations)
 ├── db/                 # Database Persistence Layer & Transaction Control
@@ -229,7 +229,7 @@ com.smartinventory.inventory/
 ```
 
 1. **Single Responsibility Principle (SRP)**: Controllers strictly route HTTP requests; Services encapsulate business logic; Repositories manage data access; Dialect components manage vendor-specific SQL generation.
-2. **Open/Closed Principle (OCP)**: Database dialects (`com.smartinventory.inventory.db.dialect`) are open for extension without modifying existing dialect logic. DTO mappings utilize Jackson property alias annotations without breaking contracts.
+2. **Open/Closed Principle (OCP)**: Database dialects (`com.ai.db.dialect`) are open for extension without modifying existing dialect logic. DTO mappings utilize Jackson property alias annotations without breaking contracts.
 3. **Liskov Substitution Principle (LSP)**: All dialect strategies extend `AbstractQueryDialect` and implement `QueryDialect` predictably.
 4. **Interface Segregation Principle (ISP)**: Focused interfaces (`QueryDialect`, `InventoryRepository`, `ProductRepository`, `UserRepository`).
 5. **Dependency Inversion Principle (DIP)**: Strict Spring Constructor Dependency Injection across all services, controllers, and dialect factories.

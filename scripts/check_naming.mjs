@@ -28,8 +28,11 @@ const ALLOWLIST_PATHS = [
   'smart_inventory_user',
   'com.smartinventory',
   'com/smartinventory',
+  'com.ai',
+  'com/ai',
   'smart-inventory',
   'SmartInventoryAgent',
+  'AgenticInventoryAgent',
 ];
 
 const DISALLOWED_PATTERNS = [

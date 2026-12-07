@@ -148,7 +148,7 @@ logging:
     console: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] [%X{correlationId},%X{traceId},%X{spanId}] %-5level %logger{36} - %msg%n"
   level:
     root: INFO
-    com.smartinventory.inventory: INFO
+    com.ai: INFO
 
 app:
   product-name: ${APP_PRODUCT_NAME:Agentic Inventory}

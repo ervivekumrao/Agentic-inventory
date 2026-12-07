@@ -95,8 +95,8 @@ tasks.named<JacocoCoverageVerification>("jacocoTestCoverageVerification") {
         files(classDirectories.files.map {
             fileTree(it) {
                 include(
-                    "com/smartinventory/catalog/service/**",
-                    "com/smartinventory/catalog/controller/**"
+                    "com/ai/catalog/service/**",
+                    "com/ai/catalog/controller/**"
                 )
             }
         })

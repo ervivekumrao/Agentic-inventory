@@ -68,7 +68,7 @@ The `inventory-service` features a multi-database access framework supporting 5 
 4. **Microsoft SQL Server** (`MSSQL`)
 5. **IBM DB2** (`DB2`)
 
-### Dialect Architecture (`com.smartinventory.inventory.db`)
+### Dialect Architecture (`com.ai.db`)
 - [`DatabaseType`](file:///home/user/work/Agentic-inventory/inventory-service/src/main/java/com/smartinventory/inventory/db/DatabaseType.java): Enumeration identifying the active database vendor.
 - [`QueryDialect`](file:///home/user/work/Agentic-inventory/inventory-service/src/main/java/com/smartinventory/inventory/db/dialect/QueryDialect.java): Core dialect contract declaring vendor SQL formatting methods (`buildSelectQuery`, `buildInsertQuery`, `buildUpdateQuery`, `buildDeleteQuery`, `formatPagination`, `getDatabaseInfo`).
 - [`QueryDialectFactory`](file:///home/user/work/Agentic-inventory/inventory-service/src/main/java/com/smartinventory/inventory/db/dialect/QueryDialectFactory.java): Polymorphic dialect resolver instantiating the appropriate dialect based on configuration.

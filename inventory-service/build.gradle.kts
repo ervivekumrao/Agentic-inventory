@@ -135,7 +135,7 @@ tasks.register<JavaExec>("runMigrationSeeder") {
     group = "application"
     description = "Runs the standalone Database Migration & Data Seeding Tool independently."
     classpath = sourceSets["main"].runtimeClasspath
-    mainClass.set("com.smartinventory.inventory.tool.MigrationSeederTool")
+    mainClass.set("com.ai.tool.MigrationSeederTool")
     args = listOf("--config=config/seeder-migration.properties", "--mode=all")
 }
 
@@ -147,7 +147,7 @@ tasks.register<Jar>("buildSeederJar") {
 
     manifest {
         attributes(
-            "Main-Class" to "com.smartinventory.inventory.tool.MigrationSeederTool"
+            "Main-Class" to "com.ai.tool.MigrationSeederTool"
         )
     }
 
@@ -246,9 +246,9 @@ tasks.named<JacocoCoverageVerification>("jacocoTestCoverageVerification") {
         files(classDirectories.files.map {
             fileTree(it) {
                 include(
-                    "com/smartinventory/inventory/service/**",
-                    "com/smartinventory/inventory/controller/**",
-                    "com/smartinventory/inventory/db/**"
+                    "com/ai/service/**",
+                    "com/ai/controller/**",
+                    "com/ai/db/**"
                 )
             }
         })
