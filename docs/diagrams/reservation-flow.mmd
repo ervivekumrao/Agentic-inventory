@@ -8,7 +8,7 @@ sequenceDiagram
     participant K as Kafka
 
     Note over C,DB: Reserve (idempotent on reservationId)
-    C->>A: POST /api/inventory/reservations/reserve
+    C->>A: POST .../reservations/reserve
     A-->>C: 429 + Retry-After when congested
     A->>S: admitted
     S->>L: allocate(sku, qty)

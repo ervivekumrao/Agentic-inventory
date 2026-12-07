@@ -1,5 +1,5 @@
 flowchart TB
-    D["DONE IN CODE (Phases 0-3)<br/>Portable reservations, CSRF,<br/>reconciliation, OTel, DLQ,<br/>API v1"]:::done --> V["CI &amp; SOAK VERIFICATION<br/>Testcontainers matrix,<br/>Playwright, k6 burst,<br/>Trivy/Cosign, Oracle/DB2"]:::now --> L["FUTURE ENTERPRISE<br/>OIDC/SSO, payment-event<br/>claim, multi-tenancy<br/>(ADR 0028)"]:::later
+    D["Done in code<br/>Portable reservations,<br/>CSRF, OTel,<br/>API v1"]:::done --> V["Verification<br/>Testcontainers<br/>matrix, Playwright,<br/>k6, Trivy, Cosign"]:::now --> L["Future<br/>OIDC and SSO,<br/>payment-event claim,<br/>multi-tenancy"]:::later
 
     classDef done fill:#10B98126,stroke:#059669,stroke-width:2px
     classDef now fill:#F59E0B26,stroke:#D97706,stroke-width:2px

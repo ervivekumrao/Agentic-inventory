@@ -35,10 +35,10 @@ graph TD
     InventoryService -->|Kafka Stock Events| Kafka[Apache Kafka Broker]
     InventoryService -->|HTTP Context Hydration Delegation| ForecastingService
 
-    subgraph Observability_Governance ["Observability & Governance"]
-        InventoryService --- CorrelationFilter["CorrelationIdFilter<br/>X-Correlation-ID & MDC"]
-        CatalogService --- CorrelationFilterCat[CorrelationIdFilter<br/>X-Correlation-ID & MDC]
-        InventoryService --- MultiLogAdmin[MultiLoggerController<br/>Multi-Service Logging Admin]
+    subgraph Observability_Governance ["Observability and<br/>Governance"]
+        InventoryService --- CorrelationFilter["CorrelationIdFilter<br/>X-Correlation-ID<br/>and MDC"]
+        CatalogService --- CorrelationFilterCat["CorrelationIdFilter<br/>X-Correlation-ID<br/>and MDC"]
+        InventoryService --- MultiLogAdmin["MultiLoggerController<br/>Multi-Service<br/>Logging Admin"]
     end
 
     subgraph Infrastructure Layer
@@ -85,7 +85,7 @@ com.ai.db/
 ### Key Engineering Features
 - **Zero Proprietary Lock-In**: Avoids non-free libraries, employing QueryDSL SQL and Spring JDBC for 100% Apache 2.0 commercial licensing compliance.
 - **Dynamic Dialect Selection**: Configured via `inventory.database.type` (or `INVENTORY_DB_TYPE` environment variable) with PostgreSQL as the sensible default.
-- **Programmatic Transaction Management**: [`DatabaseTransactionManager`](file:///home/user/work/Agentic-inventory/inventory-service/src/main/java/com/smartinventory/inventory/db/DatabaseTransactionManager.java) enables fine-grained programmatic transaction definitions with configurable isolation levels and `REQUIRES_NEW` propagation.
+- **Programmatic Transaction Management**: [`DatabaseTransactionManager`](../inventory-service/src/main/java/com/ai/inventory/db/DatabaseTransactionManager.java) enables fine-grained programmatic transaction definitions with configurable isolation levels and `REQUIRES_NEW` propagation.
 
 ---
 
@@ -131,7 +131,7 @@ erDiagram
 
 ## 🔍 5. Distributed Observability & Correlation ID Tracing
 
-Both Java microservices deploy a high-precedence servlet filter ([`CorrelationIdFilter`](file:///home/user/work/Agentic-inventory/inventory-service/src/main/java/com/smartinventory/inventory/config/CorrelationIdFilter.java)):
+Both Java microservices deploy a high-precedence servlet filter ([`CorrelationIdFilter`](../inventory-service/src/main/java/com/ai/inventory/config/CorrelationIdFilter.java)):
 - Captures or generates the `X-Correlation-ID` header.
 - Propagates the identifier to SLF4J MDC (`Mapped Diagnostic Context`).
 - Ensures all log messages across the distributed landscape carry the same trace ID.

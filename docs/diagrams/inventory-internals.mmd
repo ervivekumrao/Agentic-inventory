@@ -1,0 +1,16 @@
+flowchart TB
+    EDGE["JWT auth, RBAC,<br/>CORS, admission<br/>control"]:::edge --> CORE["REST controllers<br/>and services"]:::core
+    CORE --> POOL["UNIT_POOL_<br/>SKIP_LOCKED<br/>strict mode"]:::pool
+    POOL --> DBL["Auto QueryDialect<br/>+ Flyway vendor<br/>folders"]:::db
+    CORE --> OUT["Outbox relay"]:::core
+    CORE --> AIO["AI orchestration"]:::ai
+    DBL -->|"JDBC"| RDB[("Relational DB")]:::data
+    OUT -->|"events"| KF[["Kafka"]]:::data
+    AIO -->|"gRPC or HTTP"| FC["forecasting-<br/>service"]:::ai
+
+    classDef edge fill:#F59E0B26,stroke:#D97706,stroke-width:2px
+    classDef core fill:#0EA5E926,stroke:#0284C7,stroke-width:2px
+    classDef pool fill:#10B98126,stroke:#059669,stroke-width:2px
+    classDef db fill:#3B82F626,stroke:#2563EB,stroke-width:2px
+    classDef ai fill:#8B5CF626,stroke:#7C3AED,stroke-width:2px
+    classDef data fill:#64748B1A,stroke:#64748B,stroke-width:2px

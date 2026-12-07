@@ -1,15 +1,15 @@
 flowchart TB
-    START(["Application start"]):::start --> PROBE["DbCapabilityProbe<br/>metadata + executable<br/>skip-locked query"]:::probe
-    PROBE --> Q{"Supported version<br/>+ SKIP LOCKED OK?"}:::dec
-    Q -->|"CERTIFIED / SUPPORTED"| UP["UNIT_POOL_SKIP_LOCKED<br/>auto SQL &amp; Hibernate<br/>dialect"]:::pool
-    Q -->|"EXPERIMENTAL (Oracle 19c+ / DB2 11.5.4+)"| UPX["UNIT_POOL_SKIP_LOCKED<br/>warn: experimental"]:::exp
-    Q -->|"TEST_ONLY (H2 2.2.220+)"| PROD{"prod profile<br/>active?"}:::dec
-    Q -->|"Old / Unsupported / Probe failed"| FAIL["Fail startup fast<br/>upgrade DB required"]:::fail
+    START(["Application<br/>start"]):::start --> PROBE["DbCapabilityProbe<br/>version check and<br/>live skip-locked<br/>query"]:::probe
+    PROBE --> Q{"Version and<br/>SKIP LOCKED<br/>supported?"}:::dec
+    Q -->|"CERTIFIED"| UP["UNIT_POOL_<br/>SKIP_LOCKED<br/>auto dialect"]:::pool
+    Q -->|"EXPERIMENTAL"| UPX["UNIT_POOL_<br/>SKIP_LOCKED<br/>warn: experimental"]:::exp
+    Q -->|"TEST_ONLY"| PROD{"prod profile<br/>active?"}:::dec
+    Q -->|"Unsupported"| FAIL["Fail startup<br/>upgrade the DB"]:::fail
     PROD -->|"yes"| FAIL
-    PROD -->|"no (dev / test)"| UP
-    UP --> HDR["Reservation header stores<br/>allocation_strategy"]:::hdr
+    PROD -->|"no"| UP
+    UP --> HDR["Reservation stores<br/>allocation_strategy"]:::hdr
     UPX --> HDR
-    HDR --> REL["claim / release / expire"]:::hdr
+    HDR --> REL["claim, release<br/>or expire"]:::hdr
 
     classDef start fill:#64748B24,stroke:#64748B,stroke-width:2px
     classDef probe fill:#0EA5E926,stroke:#0284C7,stroke-width:2px

@@ -53,7 +53,8 @@ Welcome to the **Agentic Inventory Management System** developer guide and techn
 The system adopts a **polyglot microservices architecture** built on solid object-oriented design and enterprise SOLID principles:
 - **Single Responsibility Principle (SRP)**: Controllers strictly route HTTP requests; Services encapsulate domain business rules; Repositories manage data persistence; Dialect classes generate vendor-specific SQL queries.
 - **Open/Closed Principle (OCP)**: Microservice components, DTO mappings, and database dialect strategies are open for extension without modifying existing core logic.
-- **Liskov Substitution Principle (LSP)**: All dialect strategies extend [`AbstractQueryDialect`](file:///home/user/work/Agentic-inventory/inventory-service/src/main/java/com/smartinventory/inventory/db/dialect/AbstractQueryDialect.java) and implement [`QueryDialect`](file:///home/user/work/Agentic-inventory/inventory-service/src/main/java/com/smartinventory/inventory/db/dialect/QueryDialect.java) consistently. JPA repositories extend `JpaRepository` and Mongo repositories extend `MongoRepository`.\n- **Interface Segregation Principle (ISP)**: Focused domain repositories ([`InventoryRepository`](file:///home/user/work/Agentic-inventory/inventory-service/src/main/java/com/smartinventory/inventory/repository/InventoryRepository.java), [`StockTransactionRepository`](file:///home/user/work/Agentic-inventory/inventory-service/src/main/java/com/smartinventory/inventory/repository/StockTransactionRepository.java), [`ProductRepository`](file:///home/user/work/Agentic-inventory/catalog-service/src/main/java/com/smartinventory/catalog/repository/ProductRepository.java)).
+- **Liskov Substitution Principle (LSP)**: All dialect strategies extend [`AbstractQueryDialect`](../inventory-service/src/main/java/com/ai/inventory/db/dialect/AbstractQueryDialect.java) and implement [`QueryDialect`](../inventory-service/src/main/java/com/ai/inventory/db/dialect/QueryDialect.java) consistently. JPA repositories extend `JpaRepository` and Mongo repositories extend `MongoRepository`.
+- **Interface Segregation Principle (ISP)**: Focused domain repositories ([`InventoryRepository`](../inventory-service/src/main/java/com/ai/inventory/repository/InventoryRepository.java), [`StockTransactionRepository`](../inventory-service/src/main/java/com/ai/inventory/repository/StockTransactionRepository.java), [`ProductRepository`](../catalog-service/src/main/java/com/ai/catalog/repository/ProductRepository.java)).
 - **Dependency Inversion Principle (DIP)**: Strict Spring Constructor Dependency Injection across all services, controllers, and dialect factories.
 - **Twelve-Factor App Configuration**: Externalized configuration via `application.yml` and environment variable overrides (`DB_HOST`, `DB_PORT`, `FORECASTING_SERVICE_URL`, `CATALOG_SERVICE_URL`, `KAFKA_HOST`).
 
@@ -69,11 +70,11 @@ The `inventory-service` features a multi-database access framework supporting 5 
 5. **IBM DB2** (`DB2`)
 
 ### Dialect Architecture (`com.ai.db`)
-- [`DatabaseType`](file:///home/user/work/Agentic-inventory/inventory-service/src/main/java/com/smartinventory/inventory/db/DatabaseType.java): Enumeration identifying the active database vendor.
-- [`QueryDialect`](file:///home/user/work/Agentic-inventory/inventory-service/src/main/java/com/smartinventory/inventory/db/dialect/QueryDialect.java): Core dialect contract declaring vendor SQL formatting methods (`buildSelectQuery`, `buildInsertQuery`, `buildUpdateQuery`, `buildDeleteQuery`, `formatPagination`, `getDatabaseInfo`).
-- [`QueryDialectFactory`](file:///home/user/work/Agentic-inventory/inventory-service/src/main/java/com/smartinventory/inventory/db/dialect/QueryDialectFactory.java): Polymorphic dialect resolver instantiating the appropriate dialect based on configuration.
-- [`DatabaseQueryGenerator`](file:///home/user/work/Agentic-inventory/inventory-service/src/main/java/com/smartinventory/inventory/db/DatabaseQueryGenerator.java): Facade executing custom SQL statements via Spring's `JdbcTemplate`.
-- [`DatabaseTransactionManager`](file:///home/user/work/Agentic-inventory/inventory-service/src/main/java/com/smartinventory/inventory/db/DatabaseTransactionManager.java): Programmatic transaction controller supporting custom isolation levels and `REQUIRES_NEW` propagation.
+- [`DatabaseType`](../inventory-service/src/main/java/com/ai/inventory/db/DatabaseType.java): Enumeration identifying the active database vendor.
+- [`QueryDialect`](../inventory-service/src/main/java/com/ai/inventory/db/dialect/QueryDialect.java): Core dialect contract declaring vendor SQL formatting methods (`buildSelectQuery`, `buildInsertQuery`, `buildUpdateQuery`, `buildDeleteQuery`, `formatPagination`, `getDatabaseInfo`).
+- [`QueryDialectFactory`](../inventory-service/src/main/java/com/ai/inventory/db/dialect/QueryDialectFactory.java): Polymorphic dialect resolver instantiating the appropriate dialect based on configuration.
+- [`DatabaseQueryGenerator`](../inventory-service/src/main/java/com/ai/inventory/db/DatabaseQueryGenerator.java): Facade executing custom SQL statements via Spring's `JdbcTemplate`.
+- [`DatabaseTransactionManager`](../inventory-service/src/main/java/com/ai/inventory/db/DatabaseTransactionManager.java): Programmatic transaction controller supporting custom isolation levels and `REQUIRES_NEW` propagation.
 
 ### Core Relational Tables
 1. **`inventory_items`**:
@@ -98,7 +99,7 @@ The `inventory-service` features a multi-database access framework supporting 5 
 The `catalog-service` manages dynamic product definitions in **MongoDB**:
 - **Database**: `catalog`
 - **Collection**: `products`
-- **Document Model ([`Product.java`](file:///home/user/work/Agentic-inventory/catalog-service/src/main/java/com/smartinventory/catalog/model/Product.java))**:
+- **Document Model ([`Product.java`](../catalog-service/src/main/java/com/ai/catalog/model/Product.java))**:
   ```json
   {
     "id": "65a000000000000000000001",
@@ -126,11 +127,11 @@ The `catalog-service` manages dynamic product definitions in **MongoDB**:
 The system implements Role-Based Access Control (RBAC) via Spring Security, supporting both **HTTP Basic** and **JWT Bearer Authentication**:
 
 ### Domain Model & Authentication Mechanism
-- [`UserEntity`](file:///H:/GitHubProjects/AgenticInventory/inventory-service/src/main/java/com/smartinventory/inventory/model/UserEntity.java): Username, BCrypt-hashed password, enabled flag, created/updated timestamps, many-to-many relationship with roles.
-- [`RoleEntity`](file:///H:/GitHubProjects/AgenticInventory/inventory-service/src/main/java/com/smartinventory/inventory/model/RoleEntity.java): Role name (e.g., `ROLE_ADMIN`, `ROLE_MANAGER`, `ROLE_ENTRY_OPERATOR`, `ROLE_USER`), description, many-to-many relationship with permissions.
-- [`PermissionEntity`](file:///H:/GitHubProjects/AgenticInventory/inventory-service/src/main/java/com/smartinventory/inventory/model/PermissionEntity.java): Fine-grained permission strings (e.g., `READ_INVENTORY`, `WRITE_INVENTORY`, `ADJUST_STOCK`, `ADMIN_USERS`).
-- [`JwtTokenProvider`](file:///H:/GitHubProjects/AgenticInventory/inventory-service/src/main/java/com/smartinventory/inventory/security/jwt/JwtTokenProvider.java) & [`JwtAuthenticationFilter`](file:///H:/GitHubProjects/AgenticInventory/inventory-service/src/main/java/com/smartinventory/inventory/security/jwt/JwtAuthenticationFilter.java): Generates and validates signed JWT tokens for statelessly authorizing API calls.
-- [`AuthController`](file:///H:/GitHubProjects/AgenticInventory/inventory-service/src/main/java/com/smartinventory/inventory/controller/AuthController.java): Exposes `POST /api/auth/login` for user authentication, issuing JWT tokens to clients.
+- [`UserEntity`](../inventory-service/src/main/java/com/ai/inventory/model/UserEntity.java): Username, BCrypt-hashed password, enabled flag, created/updated timestamps, many-to-many relationship with roles.
+- [`RoleEntity`](../inventory-service/src/main/java/com/ai/inventory/model/RoleEntity.java): Role name (e.g., `ROLE_ADMIN`, `ROLE_MANAGER`, `ROLE_ENTRY_OPERATOR`, `ROLE_USER`), description, many-to-many relationship with permissions.
+- [`PermissionEntity`](../inventory-service/src/main/java/com/ai/inventory/model/PermissionEntity.java): Fine-grained permission strings (e.g., `READ_INVENTORY`, `WRITE_INVENTORY`, `ADJUST_STOCK`, `ADMIN_USERS`).
+- [`JwtTokenProvider`](../inventory-service/src/main/java/com/ai/inventory/security/jwt/JwtTokenProvider.java) & [`JwtAuthenticationFilter`](../inventory-service/src/main/java/com/ai/inventory/security/jwt/JwtAuthenticationFilter.java): Generates and validates signed JWT tokens for statelessly authorizing API calls.
+- [`AuthController`](../inventory-service/src/main/java/com/ai/inventory/controller/AuthController.java): Exposes `POST /api/auth/login` for user authentication, issuing JWT tokens to clients.
 
 ### Default Seeded Credentials
 | Username | Password | Assigned Role | Capabilities |
@@ -152,7 +153,7 @@ The system implements Role-Based Access Control (RBAC) via Spring Security, supp
 
 ## 5. Distributed Tracing & Correlation ID Architecture
 
-To facilitate seamless request tracking across distributed microservices, both Java services incorporate [`CorrelationIdFilter`](file:///home/user/work/Agentic-inventory/inventory-service/src/main/java/com/smartinventory/inventory/config/CorrelationIdFilter.java):
+To facilitate seamless request tracking across distributed microservices, both Java services incorporate [`CorrelationIdFilter`](../inventory-service/src/main/java/com/ai/inventory/config/CorrelationIdFilter.java):
 1. Reads `X-Correlation-ID` HTTP header if provided by client or upstream gateway.
 2. Generates a new random UUID if the header is absent.
 3. Injects the correlation ID into the SLF4J **MDC** (`Mapped Diagnostic Context`) under key `correlationId`.
@@ -161,16 +162,11 @@ To facilitate seamless request tracking across distributed microservices, both J
 
 ---
 
-## 6. Dynamic Observability & Logging Admin UI
-
-The system includes a dedicated web-based logging control center at **[`http://localhost:8081/logging-admin.html`](http://localhost:8081/logging-admin.html)**:
-- **Secured Access**: Protected by Spring Security, requiring `ROLE_ADMIN` credentials.
-- **Real-Time Log Level Inspection**: Interacts with Spring Boot Actuator (`/actuator/loggers`) to display current configured and effective log levels for all system loggers and root packages.
 ## 6. Dynamic Observability & Multi-Service Logging Governance
 
 The system includes a centralized multi-service logging governance center at **[`http://localhost:8081/logging-admin.html`](http://localhost:8081/logging-admin.html)** and React UI (`LoggingAdmin.tsx`):
 - **Secured Access**: Protected by Spring Security, requiring `ROLE_ADMIN` credentials.
-- **Multi-Service Log Level Aggregation**: [`MultiLoggerController`](file:///H:/GitHubProjects/AgenticInventory/inventory-service/src/main/java/com/smartinventory/inventory/controller/MultiLoggerController.java) aggregates runtime logger configurations across all 3 microservices (`inventory-service`, `catalog-service`, and `forecasting-service`).
+- **Multi-Service Log Level Aggregation**: [`MultiLoggerController`](../inventory-service/src/main/java/com/ai/inventory/controller/MultiLoggerController.java) aggregates runtime logger configurations across all 3 microservices (`inventory-service`, `catalog-service`, and `forecasting-service`).
 - **Real-Time Cross-Service Log Level Modifications**: Dynamically toggle log levels (`TRACE`, `DEBUG`, `INFO`, `WARN`, `ERROR`) across Java Spring Boot and Python FastAPI services (`POST /api/admin/multi-loggers/{serviceId}/{loggerName}`) without requiring container restarts.
 - **Search & Filtering**: Instant client-side search to locate specific logger packages across all services.
 
@@ -181,8 +177,8 @@ The system includes a centralized multi-service logging governance center at **[
 Stock adjustment events are published asynchronously to Apache Kafka for downstream consumers:
 - **Broker**: `localhost:9092` (Container service `kafka:9092`)
 - **Topic**: `inventory-stock-events`
-- **Producer Class**: [`KafkaProducerService.java`](file:///H:/GitHubProjects/AgenticInventory/inventory-service/src/main/java/com/smartinventory/inventory/kafka/KafkaProducerService.java)
-- **Event Schema ([`StockUpdateEvent`](file:///H:/GitHubProjects/AgenticInventory/inventory-service/src/main/java/com/smartinventory/inventory/kafka/StockUpdateEvent.java))**:
+- **Producer Class**: [`KafkaProducerService.java`](../inventory-service/src/main/java/com/ai/inventory/kafka/KafkaProducerService.java)
+- **Event Schema ([`StockUpdateEvent`](../inventory-service/src/main/java/com/ai/inventory/kafka/StockUpdateEvent.java))**:
   ```json
   {
     "sku": "LAPTOP-PRO-15",
@@ -201,7 +197,7 @@ The `forecasting-service` runs an intelligent supply chain assistant that acts a
 ### Processing Pipeline
 1. **Text Preprocessor**: Normalizes user query text and extracts semantic tokens.
 2. **Context Analytics Calculator**: Calculates portfolio metrics (total SKUs, total units, gross holding valuation, stockout risk deficits, warehouse allocations).
-3. **ML Intent Classifier**: Employs a trained Scikit-Learn TF-IDF vectorizer + Calibrated Logistic Regression model ([`models/intent_classifier.joblib`](file:///H:/GitHubProjects/AgenticInventory/forecasting-service/app/models/intent_classifier.joblib)) to classify user queries into 15 operational intents.
+3. **ML Intent Classifier**: Employs a trained Scikit-Learn TF-IDF vectorizer + Calibrated Logistic Regression model ([`models/intent_classifier.joblib`](../forecasting-service/app/models/intent_classifier.joblib)) to classify user queries into 15 operational intents.
 4. **Named Entity Recognition (NER)**: Extracts SKUs (e.g., `LAPTOP-PRO-15`), warehouses (`Warehouse-North`), categories (`Electronics`), and numeric filters.
 5. **pgvector Active Learning Feedback Loop**: Stores 384-D dense vector embeddings in PostgreSQL `user_feedback_vectors` table (`V5__pgvector_feedback.sql`). Incoming query vector cosine similarity check overrides intent classifications dynamically when operator corrections match with $\ge 0.85$ similarity.
 6. **Human Synthesis Engine**: Generates comprehensive responses formatted with markdown tables, risk indicators (`CRITICAL`, `HIGH`, `MEDIUM`, `LOW`), financial valuations, and actionable next steps.
@@ -298,7 +294,7 @@ Run all tests:
 ## 12. Podman, Docker & Kubernetes Helm Deployment
 
 ### Podman (Default Container Engine)
-Podman is the default container engine. Automation scripts ([`scripts/setup.sh`](file:///home/user/work/Agentic-inventory/scripts/setup.sh) and [`scripts/reload_service.sh`](file:///home/user/work/Agentic-inventory/scripts/reload_service.sh)) auto-detect `podman compose`, activate the rootless socket (`podman.socket`), and fall back gracefully to Docker if Podman is not found.
+Podman is the default container engine. Automation scripts ([`scripts/setup.sh`](../scripts/setup.sh) and [`scripts/reload_service.sh`](../scripts/reload_service.sh)) auto-detect `podman compose`, activate the rootless socket (`podman.socket`), and fall back gracefully to Docker if Podman is not found.
 
 For in-depth details on rootless setup, Testcontainers socket bridging, and Kubernetes YAML generation, see **[Podman Migration Guide](PODMAN_MIGRATION.md)**.
 
@@ -354,7 +350,7 @@ Verify that `forecasting-service` is running on port `8083`. If `inventory-servi
 
 ### 4. Podman Registry Resolution & Health Checks
 - **Short Name Resolution**: Podman resolves short image names using `~/.config/containers/registries.conf` (`unqualified-search-registries = ["docker.io"]`), which is automatically created by `./scripts/setup.sh`.
-- **Health Checks**: Microservices implement clean standalone healthcheck commands (e.g. [`forecasting-service/healthcheck.py`](file:///home/user/work/Agentic-inventory/forecasting-service/healthcheck.py) and Spring Actuator curl endpoints) preventing whitespace-tokenization syntax errors in container runtimes.
+- **Health Checks**: Microservices implement clean standalone healthcheck commands (e.g. [`forecasting-service/healthcheck.py`](../forecasting-service/healthcheck.py) and Spring Actuator curl endpoints) preventing whitespace-tokenization syntax errors in container runtimes.
 
 ---
 
@@ -367,8 +363,9 @@ All Mermaid diagrams in `docs/diagrams/*.mmd` and markdown files must follow the
 3. Every `subgraph` gets an explicit `style ID fill:#94A3B812,stroke:#64748B,stroke-width:1px` line (subtle translucent neutral fill, no hardcoded `color`), so subgraph titles remain legible in both light and dark themes.
 4. No `rect rgba(...)` in sequence diagrams. Use `Note over` only.
 5. No `direction` line inside a subgraph that has edges to the outside.
-6. Labels: max about 28 characters per line; break with `<br/>`; edge labels max 3 words, no commas.
-7. At most about 12 nodes per diagram. Split bigger ones.
+6. Labels: max 22 characters per `<br/>` line (16 if the line is mostly upper case); max 4 lines per node; no `&` or HTML entities (write "and"); edge labels max 3 words, no commas, no parentheses.
+7. At most 12 nodes per diagram. Split bigger ones.
+8. `node scripts/check_diagrams.mjs` enforces rules 1, 6, and 7 and runs in CI.
 
 Regenerate SVG renders in WSL with `./scripts/render_diagrams.sh`.
 

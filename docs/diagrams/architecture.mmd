@@ -2,46 +2,35 @@ flowchart TB
     subgraph CLIENTS["Clients"]
         UI["React web UI"]:::client
         MCPC["MCP clients"]:::client
-        OPS["Operators and CI"]:::client
+        OPS["Operators<br/>and CI"]:::client
     end
 
-    subgraph INV["inventory-service :8081"]
-        EDGE["JWT auth, RBAC, CORS<br/>admission control"]:::edge
-        CORE["REST controllers<br/>and services"]:::core
-        POOL["UNIT_POOL_SKIP_LOCKED<br/>strict skip-locked"]:::pool
-        DBL["Auto QueryDialect +<br/>Flyway vendor folders"]:::db
-        OUT["Outbox relay"]:::core
-        AIO["AI orchestration"]:::ai
-        EDGE --> CORE --> POOL --> DBL
-        CORE --> OUT
-        CORE --> AIO
+    subgraph INV["Core"]
+        INVS["inventory-service<br/>:8081"]:::core
     end
 
-    subgraph COMP["Companion services"]
-        CAT["catalog-service :8082"]:::svc
-        FC["forecasting-service :8083"]:::ai
+    subgraph COMP["Companion<br/>services"]
+        CAT["catalog-service<br/>:8082"]:::svc
+        FC["forecasting-<br/>service :8083"]:::ai
         MG[("MongoDB")]:::data
         CAT --> MG
     end
 
-    subgraph DATA["Data and platform"]
+    subgraph DATA["Data and<br/>platform"]
         RDB[("Relational DB")]:::data
         KF[["Kafka"]]:::data
-        PR["Prometheus + Grafana"]:::data
+        PR["Prometheus<br/>+ Grafana"]:::data
     end
 
-    CLIENTS -->|"REST + JWT"| EDGE
-    DBL -->|"JDBC"| RDB
-    OUT -->|"events"| KF
-    CORE -->|"metrics"| PR
-    AIO -->|"gRPC / HTTP"| FC
-    CORE -->|"gRPC"| CAT
+    CLIENTS -->|"REST + JWT"| INVS
+    INVS -->|"JDBC"| RDB
+    INVS -->|"events"| KF
+    INVS -->|"metrics"| PR
+    INVS -->|"gRPC or HTTP"| FC
+    INVS -->|"gRPC"| CAT
 
     classDef client fill:#64748B24,stroke:#64748B,stroke-width:2px
-    classDef edge fill:#F59E0B26,stroke:#D97706,stroke-width:2px
     classDef core fill:#0EA5E926,stroke:#0284C7,stroke-width:2px
-    classDef pool fill:#10B98126,stroke:#059669,stroke-width:2px
-    classDef db fill:#3B82F626,stroke:#2563EB,stroke-width:2px
     classDef ai fill:#8B5CF626,stroke:#7C3AED,stroke-width:2px
     classDef svc fill:#14B8A626,stroke:#0D9488,stroke-width:2px
     classDef data fill:#64748B1A,stroke:#64748B,stroke-width:2px

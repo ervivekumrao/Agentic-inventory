@@ -1,13 +1,17 @@
 flowchart TB
-    PUSH(["Push or pull request"]):::start --> B1["build-and-test<br/>Gradle, JaCoCo, pytest,<br/>Vitest, proto parity"]:::job
-    B1 --> B2["test-certified-databases<br/>PostgreSQL, MySQL,<br/>MariaDB"]:::job
-    B1 --> E2E["e2e-playwright<br/>Chromium E2E"]:::job
-    PUSH --> SEC["supply-chain &amp; codeql<br/>Trivy, SBOM, CodeQL,<br/>helm-validate"]:::job
-    CRON(["Nightly schedule"]):::start --> B3["test-supported-databases<br/>SQL Server, Oracle, DB2"]:::exp
-    CRON --> K6["flash-sale-load-test<br/>k6 2,000-VU burst"]:::exp
-    B2 --> OK(["Merge checks complete"]):::ok
+    PUSH(["Push or<br/>pull request"]):::start --> B1["build-and-test<br/>Gradle, pytest,<br/>Vitest, JaCoCo"]:::job
+    PUSH --> CQL["codeql-analysis<br/>CodeQL SAST"]:::job
+    PUSH --> HLM["helm-validate<br/>lint and render"]:::job
+    B1 --> B2["test-certified-<br/>databases<br/>PostgreSQL, MySQL,<br/>MariaDB"]:::job
+    B1 --> E2E["e2e-playwright<br/>Chromium"]:::job
+    B1 --> SEC["supply-chain-<br/>security<br/>Trivy and SBOM"]:::job
+    B1 -->|"nightly"| B3["test-supported-<br/>databases<br/>SQL Server,<br/>Oracle, DB2"]:::exp
+    B1 -->|"nightly"| K6["flash-sale-<br/>load-test<br/>k6 burst"]:::exp
+    B2 --> OK(["Checks<br/>complete"]):::ok
     E2E --> OK
     SEC --> OK
+    CQL --> OK
+    HLM --> OK
 
     classDef start fill:#64748B24,stroke:#64748B,stroke-width:2px
     classDef job fill:#0EA5E926,stroke:#0284C7,stroke-width:2px

@@ -150,51 +150,42 @@ Progress and audit status for all tasks are tracked in [`docs/plan/PROGRESS.md`]
 
 ## Architecture
 
+**System context**
+
 ```mermaid
 flowchart TB
     subgraph CLIENTS["Clients"]
         UI["React web UI"]:::client
         MCPC["MCP clients"]:::client
-        OPS["Operators and CI"]:::client
+        OPS["Operators<br/>and CI"]:::client
     end
 
-    subgraph INV["inventory-service :8081"]
-        EDGE["JWT auth, RBAC, CORS<br/>admission control"]:::edge
-        CORE["REST controllers<br/>and services"]:::core
-        POOL["UNIT_POOL_SKIP_LOCKED<br/>strict skip-locked"]:::pool
-        DBL["Auto QueryDialect +<br/>Flyway vendor folders"]:::db
-        OUT["Outbox relay"]:::core
-        AIO["AI orchestration"]:::ai
-        EDGE --> CORE --> POOL --> DBL
-        CORE --> OUT
-        CORE --> AIO
+    subgraph INV["Core"]
+        INVS["inventory-service<br/>:8081"]:::core
     end
 
-    subgraph COMP["Companion services"]
-        CAT["catalog-service :8082"]:::svc
-        FC["forecasting-service :8083"]:::ai
+    subgraph COMP["Companion<br/>services"]
+        CAT["catalog-service<br/>:8082"]:::svc
+        FC["forecasting-<br/>service :8083"]:::ai
         MG[("MongoDB")]:::data
         CAT --> MG
     end
 
-    subgraph DATA["Data and platform"]
+    subgraph DATA["Data and<br/>platform"]
         RDB[("Relational DB")]:::data
         KF[["Kafka"]]:::data
-        PR["Prometheus + Grafana"]:::data
+        PR["Prometheus<br/>+ Grafana"]:::data
     end
 
-    CLIENTS -->|"REST + JWT"| EDGE
-    DBL -->|"JDBC"| RDB
-    OUT -->|"events"| KF
-    CORE -->|"metrics"| PR
-    AIO -->|"gRPC / HTTP"| FC
-    CORE -->|"gRPC"| CAT
+    CLIENTS -->|"REST + JWT"| INVS
+    INVS -->|"JDBC"| RDB
+    INVS -->|"events"| KF
+    INVS -->|"metrics"| PR
+    INVS -->|"gRPC or HTTP"| FC
+    INVS -->|"gRPC"| CAT
 
     classDef client fill:#64748B24,stroke:#64748B,stroke-width:2px
-    classDef edge fill:#F59E0B26,stroke:#D97706,stroke-width:2px
     classDef core fill:#0EA5E926,stroke:#0284C7,stroke-width:2px
-    classDef pool fill:#10B98126,stroke:#059669,stroke-width:2px
-    classDef db fill:#3B82F626,stroke:#2563EB,stroke-width:2px
     classDef ai fill:#8B5CF626,stroke:#7C3AED,stroke-width:2px
     classDef svc fill:#14B8A626,stroke:#0D9488,stroke-width:2px
     classDef data fill:#64748B1A,stroke:#64748B,stroke-width:2px
@@ -202,6 +193,27 @@ flowchart TB
     style INV fill:#94A3B812,stroke:#64748B,stroke-width:1px
     style COMP fill:#94A3B812,stroke:#64748B,stroke-width:1px
     style DATA fill:#94A3B812,stroke:#64748B,stroke-width:1px
+```
+
+**Inside inventory-service**
+
+```mermaid
+flowchart TB
+    EDGE["JWT auth, RBAC,<br/>CORS, admission<br/>control"]:::edge --> CORE["REST controllers<br/>and services"]:::core
+    CORE --> POOL["UNIT_POOL_<br/>SKIP_LOCKED<br/>strict mode"]:::pool
+    POOL --> DBL["Auto QueryDialect<br/>+ Flyway vendor<br/>folders"]:::db
+    CORE --> OUT["Outbox relay"]:::core
+    CORE --> AIO["AI orchestration"]:::ai
+    DBL -->|"JDBC"| RDB[("Relational DB")]:::data
+    OUT -->|"events"| KF[["Kafka"]]:::data
+    AIO -->|"gRPC or HTTP"| FC["forecasting-<br/>service"]:::ai
+
+    classDef edge fill:#F59E0B26,stroke:#D97706,stroke-width:2px
+    classDef core fill:#0EA5E926,stroke:#0284C7,stroke-width:2px
+    classDef pool fill:#10B98126,stroke:#059669,stroke-width:2px
+    classDef db fill:#3B82F626,stroke:#2563EB,stroke-width:2px
+    classDef ai fill:#8B5CF626,stroke:#7C3AED,stroke-width:2px
+    classDef data fill:#64748B1A,stroke:#64748B,stroke-width:2px
 ```
 
 ### Reservation flow
@@ -217,7 +229,7 @@ sequenceDiagram
     participant K as Kafka
 
     Note over C,DB: Reserve (idempotent on reservationId)
-    C->>A: POST /api/v1/inventory/reservations/reserve
+    C->>A: POST .../reservations/reserve
     A-->>C: 429 + Retry-After when congested
     A->>S: admitted
     S->>L: allocate(sku, qty)
@@ -243,17 +255,17 @@ The application enforces strict `UNIT_POOL_SKIP_LOCKED` reservations across supp
 
 ```mermaid
 flowchart TB
-    START(["Application start"]):::start --> PROBE["DbCapabilityProbe<br/>metadata + executable<br/>skip-locked query"]:::probe
-    PROBE --> Q{"Supported version<br/>+ SKIP LOCKED OK?"}:::dec
-    Q -->|"CERTIFIED / SUPPORTED"| UP["UNIT_POOL_SKIP_LOCKED<br/>auto SQL &amp; Hibernate<br/>dialect"]:::pool
-    Q -->|"EXPERIMENTAL (Oracle 19c+ / DB2 11.5.4+)"| UPX["UNIT_POOL_SKIP_LOCKED<br/>warn: experimental"]:::exp
-    Q -->|"TEST_ONLY (H2 2.2.220+)"| PROD{"prod profile<br/>active?"}:::dec
-    Q -->|"Old / Unsupported / Probe failed"| FAIL["Fail startup fast<br/>upgrade DB required"]:::fail
+    START(["Application<br/>start"]):::start --> PROBE["DbCapabilityProbe<br/>version check and<br/>live skip-locked<br/>query"]:::probe
+    PROBE --> Q{"Version and<br/>SKIP LOCKED<br/>supported?"}:::dec
+    Q -->|"CERTIFIED"| UP["UNIT_POOL_<br/>SKIP_LOCKED<br/>auto dialect"]:::pool
+    Q -->|"EXPERIMENTAL"| UPX["UNIT_POOL_<br/>SKIP_LOCKED<br/>warn: experimental"]:::exp
+    Q -->|"TEST_ONLY"| PROD{"prod profile<br/>active?"}:::dec
+    Q -->|"Unsupported"| FAIL["Fail startup<br/>upgrade the DB"]:::fail
     PROD -->|"yes"| FAIL
-    PROD -->|"no (dev / test)"| UP
-    UP --> HDR["Reservation header stores<br/>allocation_strategy"]:::hdr
+    PROD -->|"no"| UP
+    UP --> HDR["Reservation stores<br/>allocation_strategy"]:::hdr
     UPX --> HDR
-    HDR --> REL["claim / release / expire"]:::hdr
+    HDR --> REL["claim, release<br/>or expire"]:::hdr
 
     classDef start fill:#64748B24,stroke:#64748B,stroke-width:2px
     classDef probe fill:#0EA5E926,stroke:#0284C7,stroke-width:2px
@@ -267,6 +279,11 @@ flowchart TB
 | Strategy | Mechanism | Requirement |
 | :--- | :--- | :--- |
 | `UNIT_POOL_SKIP_LOCKED` (strictly required) | A bounded pool of unit rows per SKU, claimed with each engine's skip-locked syntax and refilled from the master ledger | Database must satisfy the minimum version and pass the executable `DbCapabilityProbe` skip-locked query |
+
+| Tier from the probe | Engines | Behaviour |
+| :--- | :--- | :--- |
+| EXPERIMENTAL | Oracle 19c+, Db2 11.5.4+ | Starts, logs a warning |
+| TEST_ONLY | H2 2.2.220+ | Starts only when the `prod` profile is off |
 
 ### Reservation lifecycle
 
@@ -616,15 +633,19 @@ python scripts/test_live_environment.py                     # end-to-end API che
 
 ```mermaid
 flowchart TB
-    PUSH(["Push or pull request"]):::start --> B1["build-and-test<br/>Gradle, JaCoCo, pytest,<br/>Vitest, proto parity"]:::job
-    B1 --> B2["test-certified-databases<br/>PostgreSQL, MySQL,<br/>MariaDB"]:::job
-    B1 --> E2E["e2e-playwright<br/>Chromium E2E"]:::job
-    PUSH --> SEC["supply-chain &amp; codeql<br/>Trivy, SBOM, CodeQL,<br/>helm-validate"]:::job
-    CRON(["Nightly schedule"]):::start --> B3["test-supported-databases<br/>SQL Server, Oracle, DB2"]:::exp
-    CRON --> K6["flash-sale-load-test<br/>k6 2,000-VU burst"]:::exp
-    B2 --> OK(["Merge checks complete"]):::ok
+    PUSH(["Push or<br/>pull request"]):::start --> B1["build-and-test<br/>Gradle, pytest,<br/>Vitest, JaCoCo"]:::job
+    PUSH --> CQL["codeql-analysis<br/>CodeQL SAST"]:::job
+    PUSH --> HLM["helm-validate<br/>lint and render"]:::job
+    B1 --> B2["test-certified-<br/>databases<br/>PostgreSQL, MySQL,<br/>MariaDB"]:::job
+    B1 --> E2E["e2e-playwright<br/>Chromium"]:::job
+    B1 --> SEC["supply-chain-<br/>security<br/>Trivy and SBOM"]:::job
+    B1 -->|"nightly"| B3["test-supported-<br/>databases<br/>SQL Server,<br/>Oracle, DB2"]:::exp
+    B1 -->|"nightly"| K6["flash-sale-<br/>load-test<br/>k6 burst"]:::exp
+    B2 --> OK(["Checks<br/>complete"]):::ok
     E2E --> OK
     SEC --> OK
+    CQL --> OK
+    HLM --> OK
 
     classDef start fill:#64748B24,stroke:#64748B,stroke-width:2px
     classDef job fill:#0EA5E926,stroke:#0284C7,stroke-width:2px
@@ -717,7 +738,7 @@ Legend: ✅ **Implemented** (works as described) &middot; 🟡 **Partial** (work
 
 ```mermaid
 flowchart TB
-    D["DONE IN CODE (Phases 0-3)<br/>Portable reservations, CSRF,<br/>reconciliation, OTel, DLQ,<br/>API v1"]:::done --> V["CI &amp; SOAK VERIFICATION<br/>Testcontainers matrix,<br/>Playwright, k6 burst,<br/>Trivy/Cosign, Oracle/DB2"]:::now --> L["FUTURE ENTERPRISE<br/>OIDC/SSO, payment-event<br/>claim, multi-tenancy<br/>(ADR 0028)"]:::later
+    D["Done in code<br/>Portable reservations,<br/>CSRF, OTel,<br/>API v1"]:::done --> V["Verification<br/>Testcontainers<br/>matrix, Playwright,<br/>k6, Trivy, Cosign"]:::now --> L["Future<br/>OIDC and SSO,<br/>payment-event claim,<br/>multi-tenancy"]:::later
 
     classDef done fill:#10B98126,stroke:#059669,stroke-width:2px
     classDef now fill:#F59E0B26,stroke:#D97706,stroke-width:2px
@@ -756,7 +777,7 @@ Task history and exact verification results are tracked in [`docs/plan/PROGRESS.
 Contributions are welcome. Please:
 
 1. Open an issue first for anything larger than a small fix, and for anything that changes the API, the database schema, or authentication behavior.
-2. Run everything in WSL on Windows (containers, Gradle, npm, Python), not in native PowerShell or CMD.
+2. Run everything in WSL on Windows (containers with Podman, Gradle, npm, Python), not in native PowerShell or CMD.
 3. Keep one logical change per commit. Write commit titles as plain, imperative sentences with **no** type prefixes (`feat:`, `fix:` and similar), for example `Add owner filter to active reservations`.
 4. Add or update tests with every behavior change, and run the commands in [Testing](#testing) before opening a pull request.
 5. Never commit secrets, `.env` files or build output. Flyway migrations are immutable: add a new version instead of editing an old one, and add it to **every** vendor folder under `db/migration/` with the same version number.

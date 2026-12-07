@@ -8,45 +8,31 @@ This document provides a comprehensive architectural guide for the **Agentic Inv
 
 ```mermaid
 flowchart TD
-    subgraph INGRESS ["🌐 Tier 1: Client & Ingress Layer"]
+    subgraph INGRESS ["Tier 1: Ingress"]
         direction LR
-        UI["🖥️ Web Chat UI & Admin Console<br/><code>http://localhost:8081/chat.html</code>"]
-        GRAF_UI["📊 Grafana Operations Dashboard<br/><code>http://localhost:3000</code>"]
-        PROM_UI["🔍 Prometheus Metrics Explorer<br/><code>http://localhost:9090</code>"]
+        UI["Web UI Console"]
+        GRAF_UI["Grafana Console"]
+        PROM_UI["Prometheus UI"]
     end
 
-    subgraph CORE ["⚙️ Tier 2: Microservices Application Layer"]
+    subgraph CORE ["Tier 2: Services"]
         direction LR
-        INV["📦 inventory-service<br/><i>(Java 21 / Spring Boot 3.4 / Virtual Threads)</i><br/><code>Port 8081</code>"]
-        CAT["🍃 catalog-service<br/><i>(Java 21 / Spring Boot 3.4)</i><br/><code>Port 8082</code>"]
-        FC["🤖 forecasting-service<br/><i>(Python 3.11 / FastAPI / Scikit-Learn)</i><br/><code>Port 8083</code>"]
+        INV["inventory-service<br/>Port 8081"]
+        CAT["catalog-service<br/>Port 8082"]
+        FC["forecasting-service<br/>Port 8083"]
     end
 
-    subgraph DATA ["💾 Tier 3: Persistence, Caching & Proxy Layer"]
+    subgraph DATA ["Tier 3: Persistence"]
         direction LR
-        PGB["⚡ pgbouncer_proxy<br/><i>(PgBouncer Connection Pooler)</i><br/><code>Port 6432</code>"]
-        PG["🐘 postgres_db<br/><i>(PostgreSQL 15)</i><br/><code>Port 5432</code>"]
-        MG["🍃 mongo_db<br/><i>(MongoDB 6.0)</i><br/><code>Port 27017</code>"]
-        RD["⚡ redis_cache<br/><i>(Redis 7.2 Alpine)</i><br/><code>Port 6381</code>"]
+        PGB["PgBouncer Pooler<br/>Port 6432"]
+        PG["PostgreSQL DB<br/>Port 5432"]
+        MG["MongoDB<br/>Port 27017"]
     end
 
-    subgraph PLATFORM ["📢 Tier 4 & 5: Event Bus & Observability Platform"]
-        direction LR
-        subgraph BUS ["📢 Event Streaming"]
-            KAFKA["📨 kafka<br/><i>(Apache Kafka 7.5)</i><br/><code>Port 9092</code>"]
-            ZK["🦁 zookeeper<br/><i>(Apache Zookeeper 7.5)</i><br/><code>Port 2181</code>"]
-        end
-        subgraph OBS ["📈 Observability & Alerts"]
-            PROM["🔥 prometheus<br/><i>(Prometheus Server v2.50.0)</i><br/><code>Port 9090</code>"]
-            GRAF["📈 grafana<br/><i>(Grafana Dashboard v10.3.3)</i><br/><code>Port 3000</code>"]
-        end
-    end
-
-    %% Tier 1 to Tier 2 Ingress Links (Links 0, 1, 2, 3) - Cyan #38bdf8
-    UI ==>|1. REST / Chat UI| INV
-    UI -.->|2. REST Product Search| CAT
-    GRAF_UI ==>|3. Dashboard Web UI| GRAF
-    PROM_UI ==>|4. PromQL Web Console| PROM
+    UI --> INV
+    UI -.-> CAT
+    GRAF_UI --> GRAF_UI
+    PROM_UI --> PROM_UI
 
     %% Tier 2 Microservice Interop Links (Links 4, 5) - Amber #fbbf24
     INV ==>|5. RAG Context Fetch| CAT
@@ -171,21 +157,21 @@ sequenceDiagram
 ## ⚡ 4. Horizontal Expansion & Scaling Strategies
 
 ```mermaid
-graph TD
-    subgraph Scaled_Microservices ["Horizontally Scaled Application Tier (N Replicas)"]
-        INV1["inventory-service (Replica 1)"]
-        INV2["inventory-service (Replica 2)"]
-        INV3["inventory-service (Replica N)"]
+flowchart TD
+    subgraph Scaled_Microservices ["Scaled App Tier"]
+        INV1["inventory-service<br/>Replica 1"]
+        INV2["inventory-service<br/>Replica 2"]
+        INV3["inventory-service<br/>Replica N"]
     end
 
     subgraph Connection_Multiplexing ["Proxy Layer"]
-        PGB["PgBouncer Proxy Pooler"]
+        PGB["PgBouncer Proxy"]
     end
 
-    subgraph Database_Cluster ["PostgreSQL High-Availability Cluster"]
-        PG_PRI["PostgreSQL Primary (Writes)"]
-        PG_SEC1["PostgreSQL Read Replica 1"]
-        PG_SEC2["PostgreSQL Read Replica 2"]
+    subgraph Database_Cluster ["PostgreSQL Cluster"]
+        PG_PRI["PostgreSQL Primary<br/>Writes"]
+        PG_SEC1["PostgreSQL Read<br/>Replica 1"]
+        PG_SEC2["PostgreSQL Read<br/>Replica 2"]
     end
 
     INV1 --> PGB
@@ -217,7 +203,7 @@ graph TD
 
 ### **4. Independent Database Migration & Data Seeding Tool**
 * **Decoupled Lifecycle**: Database schema evolution (Flyway DDL) and initial reference data seeding are completely decoupled from runtime microservices.
-* **Standalone Tool**: [`MigrationSeederTool`](file:///H:/GitHubProjects/AgenticInventory/inventory-service/src/main/java/com/smartinventory/inventory/tool/MigrationSeederTool.java) reads properties from a dedicated config file ([`config/seeder-migration.properties`](file:///H:/GitHubProjects/AgenticInventory/config/seeder-migration.properties)) or environment variables.
+* **Standalone Tool**: [`MigrationSeederTool`](../inventory-service/src/main/java/com/ai/inventory/tool/MigrationSeederTool.java) reads properties from a dedicated config file ([`config/seeder-migration.properties`](../config/seeder-migration.properties)) or environment variables.
 * **InitContainer & CLI Usage**: Can be executed independently in CI/CD pipelines, as a Kubernetes InitContainer / Job, or via CLI scripts:
   ```bash
   # Standalone CLI Execution
