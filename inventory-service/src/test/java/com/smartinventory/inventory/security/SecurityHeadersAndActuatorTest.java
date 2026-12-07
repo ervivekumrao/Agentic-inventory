@@ -63,7 +63,7 @@ class SecurityHeadersAndActuatorTest {
                 .andExpect(header().string("Content-Security-Policy",
                         allOf(
                                 containsString("default-src 'self'"),
-                                containsString("script-src 'self'"),
+                                containsString("script-src 'self';"),
                                 containsString("font-src 'self' data:"),
                                 not(containsString("unsafe-eval"))
                         )));

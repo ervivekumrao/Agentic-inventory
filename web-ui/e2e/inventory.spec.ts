@@ -43,7 +43,7 @@ test.describe('Inventory Management E2E Flow', () => {
 
     // R4-3: Viewer opens About dialog and sees version/build only (no Runtime section)
     await page.getByRole('button', { name: /Project Information/i }).click();
-    await expect(page.getByText(/About Smart Inventory/i)).toBeVisible();
+    await expect(page.getByText(/About Agentic Inventory/i)).toBeVisible();
     await expect(page.getByText(/Application & Build/i)).toBeVisible();
     await expect(page.getByText(/Runtime & JVM/i)).toHaveCount(0);
     await page.getByRole('button', { name: /^Close$/i }).click();
@@ -59,10 +59,48 @@ test.describe('Inventory Management E2E Flow', () => {
     await expect(page.getByText(/Operations Telemetry/i)).toBeVisible();
 
     await page.getByRole('button', { name: /Project Information/i }).click();
-    await expect(page.getByText(/About Smart Inventory/i)).toBeVisible();
+    await expect(page.getByText(/About Agentic Inventory/i)).toBeVisible();
     await expect(page.getByText(/Runtime & JVM/i)).toBeVisible();
     await expect(page.getByText(/Database & Reservation Engine/i)).toBeVisible();
     await page.getByRole('button', { name: /^Close$/i }).click();
+  });
+
+  test('RBAC T1: admin opens Logging, signs out, viewer signs in and lands on Dashboard without Logging tab or loggers calls', async ({ page }) => {
+    let loggerCallMade = false;
+    page.on('request', (req) => {
+      if (req.url().includes('/api/v1/admin/multi-loggers')) {
+        loggerCallMade = true;
+      }
+    });
+
+    // 1. Admin login & navigate to Logging Admin
+    await page.goto('/');
+    await page.getByLabel(/username/i).fill('admin');
+    await page.getByLabel(/password/i).fill('admin123');
+    await page.getByRole('button', { name: /sign in/i }).click();
+
+    await expect(page.getByRole('tab', { name: /Log Admin/i })).toBeVisible();
+    await page.getByRole('tab', { name: /Log Admin/i }).click();
+    await expect(page.getByText(/Application Log Level Control/i)).toBeVisible();
+
+    // Reset indicator
+    loggerCallMade = false;
+
+    // 2. Sign out
+    await page.getByRole('button', { name: /User Account Menu/i }).click();
+    await page.getByRole('menuitem', { name: /Sign Out/i }).click();
+    await expect(page.getByText(/Agentic Inventory/i)).toBeVisible();
+
+    // 3. Viewer login
+    await page.getByLabel(/username/i).fill('viewer');
+    await page.getByLabel(/password/i).fill('viewer123');
+    await page.getByRole('button', { name: /sign in/i }).click();
+
+    // 4. Verify viewer lands on Dashboard, Log Admin tab is absent, and no logger endpoint was called
+    await expect(page.getByRole('tab', { name: /Dashboard/i })).toBeVisible();
+    await expect(page.getByRole('tab', { name: /Log Admin/i })).toHaveCount(0);
+    await expect(page.getByText(/Application Log Level Control/i)).toHaveCount(0);
+    expect(loggerCallMade).toBe(false);
   });
 
   test('operator can login via HttpOnly cookie, survive reload, add item, adjust stock, and view history', async ({ page }) => {

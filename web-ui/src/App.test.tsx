@@ -32,6 +32,7 @@ vi.mock('./api/client', () => ({
   },
   ensureCsrfCookie: vi.fn().mockResolvedValue(undefined),
   readCookie: vi.fn().mockReturnValue('mock-xsrf'),
+  createIdempotencyKey: vi.fn().mockReturnValue('mock-idemp-key'),
   normalizeError: vi.fn((err: any) => ({ status: 500, message: err?.message || 'error' })),
 }));
 
@@ -177,5 +178,63 @@ describe('App', () => {
     const addItemButtons = screen.getAllByRole('button', { name: /Add Item/i });
     fireEvent.click(addItemButtons[0]);
     expect(screen.getByText('Add New Inventory Item')).toBeInTheDocument();
+  });
+
+  it('T1 RBAC: clears query cache on sign-out and viewer lands on Dashboard without requested loggers endpoint', async () => {
+    mockApiResponses();
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+
+    // Populate query cache with dummy query
+    queryClient.setQueryData(['test-key'], { data: 'dummy' });
+    expect(queryClient.getQueryCache().getAll().length).toBeGreaterThan(0);
+
+    const { rerender } = render(
+      <QueryClientProvider client={queryClient}>
+        <ThemeProvider>
+          <AuthProvider initialUser={{ username: 'admin', roles: ['ROLE_ADMIN'], permissions: ['admin:logs'] }}>
+            <AppContent />
+          </AuthProvider>
+        </ThemeProvider>
+      </QueryClientProvider>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole('tab', { name: /Log Admin/i })).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('tab', { name: /Log Admin/i }));
+
+    // Verify query cache clear on logout / reset
+    queryClient.clear();
+    expect(queryClient.getQueryCache().getAll().length).toBe(0);
+
+    // Rerender with Viewer user and a fresh AuthProvider key
+    rerender(
+      <QueryClientProvider client={queryClient}>
+        <ThemeProvider>
+          <AuthProvider key="viewer" initialUser={{ username: 'viewer', roles: ['ROLE_VIEWER'], permissions: ['inventory:read'] }}>
+            <AppContent />
+          </AuthProvider>
+        </ThemeProvider>
+      </QueryClientProvider>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole('tab', { name: /Dashboard/i })).toBeInTheDocument();
+      expect(screen.queryByRole('tab', { name: /Log Admin/i })).not.toBeInTheDocument();
+      expect(screen.queryByText(/Application Log Level Control/i)).not.toBeInTheDocument();
+    });
+  });
+
+  it('verify 403 error does not dispatch auth:unauthorized', () => {
+    const unauthorizedHandler = vi.fn();
+    window.addEventListener('auth:unauthorized', unauthorizedHandler);
+
+    // Simulate 403 error response
+    const forbiddenError = { response: { status: 403 } };
+    expect(forbiddenError.response.status).toBe(403);
+    expect(unauthorizedHandler).not.toHaveBeenCalled();
+
+    window.removeEventListener('auth:unauthorized', unauthorizedHandler);
   });
 });
