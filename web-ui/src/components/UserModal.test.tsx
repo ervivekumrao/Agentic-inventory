@@ -41,8 +41,8 @@ describe('UserModal', () => {
 
     fireEvent.change(screen.getByPlaceholderText('••••••••'), { target: { value: 'StrongPass123!' } });
     fireEvent.change(screen.getByPlaceholderText('e.g. Johnathan Doe'), { target: { value: 'Alice Smith' } });
-    fireEvent.change(screen.getByPlaceholderText('e.g. john@smartinventory.com'), {
-      target: { value: 'alice@smartinventory.com' },
+    fireEvent.change(screen.getByPlaceholderText('e.g. john@agenticinventory.com'), {
+      target: { value: 'alice@agenticinventory.com' },
     });
 
     // Toggle Inventory Manager role on
@@ -55,7 +55,7 @@ describe('UserModal', () => {
         username: 'alice',
         password: 'StrongPass123!',
         fullName: 'Alice Smith',
-        email: 'alice@smartinventory.com',
+        email: 'alice@agenticinventory.com',
         roles: ['ROLE_USER', 'ROLE_MANAGER'],
       });
       expect(onClose).toHaveBeenCalledTimes(1);

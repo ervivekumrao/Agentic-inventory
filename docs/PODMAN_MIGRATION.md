@@ -16,7 +16,7 @@ limitations under the License.
 
 # Podman Migration & Execution Guide
 
-This guide details how to build, run, and test the **Smart Inventory Management System** using **Podman** as a rootless, daemonless alternative to Docker.
+This guide details how to build, run, and test the **Agentic Inventory Management System** using **Podman** as a rootless, daemonless alternative to Docker.
 
 ---
 

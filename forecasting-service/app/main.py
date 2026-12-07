@@ -58,7 +58,7 @@ logger = logging.getLogger("app.main")
 logger.addFilter(_trace_filter)
 
 app = FastAPI(
-    title="Smart Inventory AI & Forecasting Service",
+    title="Agentic Inventory AI & Forecasting Service",
     description="Provides AI-driven demand forecasting, stock anomaly detection, and human-like RAG/LLM inventory assistant insights.",
     version="1.0.0"
 )

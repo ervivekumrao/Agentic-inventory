@@ -28,7 +28,7 @@ describe('UserManagementView Component', () => {
       id: 1,
       username: 'admin',
       fullName: 'Administrator',
-      email: 'admin@smartinventory.com',
+      email: 'admin@agenticinventory.com',
       enabled: true,
       roles: ['ROLE_ADMIN'],
       createdAt: '2026-01-01T00:00:00Z'
@@ -37,7 +37,7 @@ describe('UserManagementView Component', () => {
       id: 2,
       username: 'manager',
       fullName: 'Inventory Manager',
-      email: 'manager@smartinventory.com',
+      email: 'manager@agenticinventory.com',
       enabled: true,
       roles: ['ROLE_MANAGER'],
       createdAt: '2026-01-01T00:00:00Z'
@@ -57,7 +57,7 @@ describe('UserManagementView Component', () => {
     await waitFor(() => {
       expect(screen.getByText('Administrator')).toBeInTheDocument();
       expect(screen.getByText('Inventory Manager')).toBeInTheDocument();
-      expect(screen.getByText('admin@smartinventory.com')).toBeInTheDocument();
+      expect(screen.getByText('admin@agenticinventory.com')).toBeInTheDocument();
     });
   });
 });

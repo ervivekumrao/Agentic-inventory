@@ -16,7 +16,7 @@
 
 # Deep Investigation Report: AI Agent Architecture, Bottlenecks & Training Pipeline
 
-**Project**: Smart Inventory Management System  
+**Project**: Agentic Inventory Management System  
 **Author**: Vivek Umrao  
 **Status**: Investigation & Remediation Complete — 100% Passing Test Suites & Production Ready  
 
@@ -24,7 +24,7 @@
 
 ## Executive Summary
 
-A deep architectural and code-level investigation was conducted into the Smart Inventory AI Agent, the Python forecasting service (`forecasting-service`), the Java microservices (`inventory-service`, `catalog-service`), and the end-to-end communication pipeline.
+A deep architectural and code-level investigation was conducted into the Agentic Inventory AI Agent, the Python forecasting service (`forecasting-service`), the Java microservices (`inventory-service`, `catalog-service`), and the end-to-end communication pipeline.
 
 The investigation identified foundational bottlenecks, which have now been comprehensively resolved:
 1. **Protocol Serialization Fix (422 Unprocessable Entity)**: Resolved the camelCase vs snake_case mismatch (`inventoryContext` vs `inventory_context`) using Pydantic `@model_validator`, allowing seamless interoperability between Spring Boot and FastAPI.

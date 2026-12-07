@@ -27,7 +27,7 @@ describe('UserProfileModal Component', () => {
     id: 1,
     username: 'admin',
     fullName: 'Administrator',
-    email: 'admin@smartinventory.com',
+    email: 'admin@agenticinventory.com',
     enabled: true,
     roles: ['ROLE_ADMIN']
   };
@@ -48,7 +48,7 @@ describe('UserProfileModal Component', () => {
 
     expect(screen.getByText('My Account & Security Settings')).toBeInTheDocument();
     expect(screen.getByDisplayValue('Administrator')).toBeInTheDocument();
-    expect(screen.getByDisplayValue('admin@smartinventory.com')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('admin@agenticinventory.com')).toBeInTheDocument();
   });
 
   it('submits updated profile details', async () => {
@@ -74,7 +74,7 @@ describe('UserProfileModal Component', () => {
     await waitFor(() => {
       expect(usersApi.updateMyProfile).toHaveBeenCalledWith({
         fullName: 'New Admin Name',
-        email: 'admin@smartinventory.com'
+        email: 'admin@agenticinventory.com'
       });
       expect(screen.getByText('Profile updated successfully.')).toBeInTheDocument();
     });

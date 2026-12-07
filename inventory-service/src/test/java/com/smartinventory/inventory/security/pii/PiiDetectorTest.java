@@ -26,7 +26,7 @@ class PiiDetectorTest {
 
     @Test
     void testDetectEmail() {
-        assertTrue(PiiDetector.isEmailPresent("Contact me at user@smartinventory.com"));
+        assertTrue(PiiDetector.isEmailPresent("Contact me at user@agenticinventory.com"));
         assertTrue(PiiDetector.isEmailPresent("admin.ops@company.org"));
         assertFalse(PiiDetector.isEmailPresent("Not an email: user@"));
         assertFalse(PiiDetector.isEmailPresent("just plain text"));

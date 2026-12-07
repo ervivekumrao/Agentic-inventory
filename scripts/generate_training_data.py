@@ -14,7 +14,7 @@
 # limitations under the License.
 
 """
-Smart Inventory Management System - AI Agent Training Data Generator
+Agentic Inventory Management System - AI Agent Training Data Generator
 Generates:
 1. Intent Classification Dataset (JSON and CSV) with annotated intents and entity slots.
 2. Instruction-Tuning Dataset (JSONL) in OpenAI Chat & Alpaca SFT format.

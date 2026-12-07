@@ -18,11 +18,11 @@
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/logo/logo-dark.svg">
     <source media="(prefers-color-scheme: light)" srcset="docs/assets/logo/logo-light.svg">
-    <img alt="Smart Inventory" src="docs/assets/logo/logo-dark.svg" width="520">
+    <img alt="Agentic Inventory" src="docs/assets/logo/logo-dark.svg" width="520">
   </picture>
 </p>
 
-<h3 align="center">Smart Inventory Management System</h3>
+<h3 align="center">Agentic Inventory Management System</h3>
 
 <p align="center">
   Flash-sale-safe stock reservations, a transactional event outbox, a role-based stock management UI and an AI inventory assistant.<br>
@@ -402,7 +402,7 @@ uvicorn app.main:app --port 8083 --reload
 
 ### Web interface
 
-After signing in, the navigation offers a **dashboard** with stock KPIs, **stock operations**, **purchase orders**, a **reservation console**, an **AI workspace** (chat with Excel, Word and PDF export) and, for administrators, **user administration** and a runtime **log-level console** that spans all three services. Clicking the **`SI`** project icon in the top navigation opens a closable **About Smart Inventory** popup displaying project version, build number, and commit for all users, plus JVM/Spring Boot runtime and database dialect/strategy diagnostics for `ADMIN` users. Every action is shown only to roles the backend allows, and the backend enforces the same rules.
+After signing in, the navigation offers a **dashboard** with stock KPIs, **stock operations**, **purchase orders**, a **reservation console**, an **AI workspace** (chat with Excel, Word and PDF export) and, for administrators, **user administration** and a runtime **log-level console** that spans all three services. Clicking the project icon in the top navigation opens a closable **About Agentic Inventory** popup displaying project version, build number, and commit for all users, plus JVM/Spring Boot runtime and database dialect/strategy diagnostics for `ADMIN` users. Every action is shown only to roles the backend allows, and the backend enforces the same rules.
 
 | Capability | Viewer<br>`USER` | Operator<br>`ENTRY_OPERATOR` | Manager<br>`MANAGER` | Admin<br>`ADMIN` |
 | :--- | :---: | :---: | :---: | :---: |

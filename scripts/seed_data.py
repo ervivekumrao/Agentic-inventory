@@ -14,7 +14,7 @@
 # limitations under the License.
 
 """
-Smart Inventory Management System - Sample Data & Security Seeder Tool
+Agentic Inventory Management System - Sample Data & Security Seeder Tool
 Populates default users, roles, sample catalog and inventory data into the microservices via REST APIs.
 Single source of truth for initial data setup.
 """

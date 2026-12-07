@@ -16,7 +16,7 @@
 
 # Developer Guide & System Documentation
 
-Welcome to the **Smart Inventory Management System** developer guide and technical reference. This manual provides in-depth technical details on system architecture, database persistence, security, event streaming, distributed tracing, AI/RAG agent capabilities, frontend workspaces, and testing strategies.
+Welcome to the **Agentic Inventory Management System** developer guide and technical reference. This manual provides in-depth technical details on system architecture, database persistence, security, event streaming, distributed tracing, AI/RAG agent capabilities, frontend workspaces, and testing strategies.
 
 ---
 

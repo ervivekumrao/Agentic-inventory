@@ -14,7 +14,7 @@
 # limitations under the License.
 
 """
-Smart Inventory Management System - ML Intent Classifier Training Pipeline
+Agentic Inventory Management System - ML Intent Classifier Training Pipeline
 Trains a high-performance TF-IDF + Calibrated Classifier pipeline using scikit-learn.
 Evaluates accuracy, precision, recall, and F1-score across all 16 inventory intents.
 Serializes the trained model to `app/models/intent_classifier.joblib` for runtime inference.

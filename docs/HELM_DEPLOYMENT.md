@@ -16,7 +16,7 @@
 
 # Helm Chart Deployment & Distributed Systems Configuration
 
-This guide details how the Smart Inventory Management System deploys onto Kubernetes clusters using parameterizable endpoints, containerized microservices, and modern Helm packaging.
+This guide details how the Agentic Inventory Management System deploys onto Kubernetes clusters using parameterizable endpoints, containerized microservices, and modern Helm packaging.
 
 ---
 

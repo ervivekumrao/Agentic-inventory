@@ -1,6 +1,6 @@
 # System Container Architecture & Horizontal Expansion Guide
 
-This document provides a comprehensive architectural guide for the **Smart Inventory Management System** running live in containerized environments (Podman, Docker Compose, and Kubernetes).
+This document provides a comprehensive architectural guide for the **Agentic Inventory Management System** running live in containerized environments (Podman, Docker Compose, and Kubernetes).
 
 ---
 

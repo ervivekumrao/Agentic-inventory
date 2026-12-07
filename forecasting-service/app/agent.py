@@ -26,7 +26,7 @@ OVERSTOCK_MIN_QUANTITY = 50
 
 class InventoryAIAgent:
     """
-    Agentic AI Assistant for Smart Inventory Management.
+    Agentic AI Assistant for Agentic Inventory Management.
     Provides human-like, natural, conversational responses for inventory analysis,
     stock reordering, valuation, warehouse logistics, category breakdowns, tabular data exports,
     demand forecasting, custom sorting/filtering, specific SKU lookups, and executive overviews.

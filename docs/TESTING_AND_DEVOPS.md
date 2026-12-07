@@ -16,7 +16,7 @@
 
 # Testing Strategy, JaCoCo Coverage & DevOps Guide
 
-This document outlines the testing architecture, code coverage verification, Podman & Docker container builds, and DevOps workflows for the Smart Inventory Management System.
+This document outlines the testing architecture, code coverage verification, Podman & Docker container builds, and DevOps workflows for the Agentic Inventory Management System.
 
 ---
 

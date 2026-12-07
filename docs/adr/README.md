@@ -1,6 +1,6 @@
 # Architecture Decision Records (ADRs)
 
-This directory documents key architectural decisions made for the **Smart Inventory Management System**.
+This directory documents key architectural decisions made for the **Agentic Inventory Management System**.
 
 ## Decision Log Index
 

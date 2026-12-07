@@ -16,7 +16,7 @@
 
 # System Architecture & Engineering Guide
 
-This document provides a detailed architectural specification and engineering blueprint of the **Smart Inventory Management System** for software engineers, DevOps leads, and enterprise architects.
+This document provides a detailed architectural specification and engineering blueprint of the **Agentic Inventory Management System** for software engineers, DevOps leads, and enterprise architects.
 
 ---
 
