@@ -41,6 +41,8 @@ import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import com.ai.inventory.config.BrandingProperties;
+
 @RestController
 @RequestMapping(value = {"/api/v1/admin", "/api/admin"}, produces = MediaType.APPLICATION_JSON_VALUE)
 public class UserManagementController {
@@ -50,11 +52,16 @@ public class UserManagementController {
     private final UserRepository userRepository;
     private final RoleRepository roleRepository;
     private final PasswordEncoder passwordEncoder;
+    private final BrandingProperties brandingProperties;
 
-    public UserManagementController(UserRepository userRepository, RoleRepository roleRepository, PasswordEncoder passwordEncoder) {
+    public UserManagementController(UserRepository userRepository,
+                                  RoleRepository roleRepository,
+                                  PasswordEncoder passwordEncoder,
+                                  @org.springframework.beans.factory.annotation.Autowired(required = false) BrandingProperties brandingProperties) {
         this.userRepository = userRepository;
         this.roleRepository = roleRepository;
         this.passwordEncoder = passwordEncoder;
+        this.brandingProperties = brandingProperties != null ? brandingProperties : new BrandingProperties();
     }
 
     @GetMapping("/users")
@@ -74,6 +81,11 @@ public class UserManagementController {
         log.debug("POST /api/admin/users requested for username: {}", PiiLogSanitizer.mask(cleanUsername));
         if (userRepository.existsByUsername(cleanUsername)) {
             return ResponseEntity.status(HttpStatus.CONFLICT).build();
+        }
+
+        if (!isEmailDomainAllowed(request.email())) {
+            log.warn("User creation rejected: email domain not in whitelist: {}", PiiLogSanitizer.mask(request.email()));
+            return ResponseEntity.badRequest().build();
         }
 
         UserEntity user = new UserEntity(cleanUsername, passwordEncoder.encode(request.password()));
@@ -112,6 +124,11 @@ public class UserManagementController {
         UserEntity user = userRepository.findById(userId).orElse(null);
         if (user == null) {
             return ResponseEntity.notFound().build();
+        }
+
+        if (!isEmailDomainAllowed(request.email())) {
+            log.warn("User update rejected: email domain not in whitelist: {}", PiiLogSanitizer.mask(request.email()));
+            return ResponseEntity.badRequest().build();
         }
 
         if (request.fullName() != null) {
@@ -209,6 +226,28 @@ public class UserManagementController {
                 .filter(UserEntity::isEnabled)
                 .filter(u -> u.getRoles().stream().anyMatch(r -> "ROLE_ADMIN".equalsIgnoreCase(r.getName()) || "ADMIN".equalsIgnoreCase(r.getName())))
                 .count();
+    }
+
+    private boolean isEmailDomainAllowed(String email) {
+        if (email == null || email.isBlank()) {
+            return true;
+        }
+        List<String> allowedDomains = brandingProperties != null
+                ? brandingProperties.getUsers().getAllowedEmailDomains()
+                : List.of();
+        if (allowedDomains == null || allowedDomains.isEmpty()) {
+            return true;
+        }
+        String trimmed = email.trim();
+        int atIndex = trimmed.lastIndexOf('@');
+        if (atIndex < 0 || atIndex == trimmed.length() - 1) {
+            return true;
+        }
+        String domain = trimmed.substring(atIndex + 1).toLowerCase(java.util.Locale.ROOT);
+        return allowedDomains.stream()
+                .map(String::trim)
+                .map(d -> d.toLowerCase(java.util.Locale.ROOT))
+                .anyMatch(d -> d.equals(domain));
     }
 
     private UserResponseDto toDto(UserEntity user) {

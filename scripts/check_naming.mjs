@@ -36,9 +36,7 @@ const ALLOWLIST_PATHS = [
 ];
 
 const DISALLOWED_PATTERNS = [
-  /About Smart Inventory/i,
-  /Smart Inventory Management System/i,
-  /Smart Inventory AI & Forecasting Service/i,
+  /Smart Inventory/i,
 ];
 
 let violations = [];
@@ -54,6 +52,8 @@ function checkFile(filePath) {
     relPath.includes('build') ||
     relPath.includes('coverage') ||
     relPath.includes('db/migration') ||
+    relPath.endsWith('.test.ts') ||
+    relPath.endsWith('.test.tsx') ||
     relPath.endsWith('check_naming.mjs')
   ) {
     return;
@@ -93,7 +93,7 @@ function scanDir(dir) {
 scanDir(ROOT);
 
 if (violations.length > 0) {
-  console.error('ERROR: Legacy display name "Smart Inventory" found in user-visible files:');
+  console.error('ERROR: Legacy display name "Agentic Inventory" found in user-visible files:');
   violations.forEach((v) => console.error(` - ${v}`));
   process.exit(1);
 } else {

@@ -275,7 +275,8 @@ def create_purchase_order_draft(
 mcp = None
 try:
     from mcp.server.fastmcp import FastMCP
-    mcp = FastMCP("AgenticInventoryAgent")
+    from app.branding import MCP_SERVER_NAME
+    mcp = FastMCP(MCP_SERVER_NAME)
 
     @mcp.tool()
     def mcp_get_low_stock(inventory_context: List[Dict[str, Any]], deficit_multiplier: float = 2.0) -> Dict[str, Any]:

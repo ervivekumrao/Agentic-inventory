@@ -23,7 +23,7 @@ import java.util.HexFormat;
 import java.util.Objects;
 
 /**
- * Centralized high-performance hashing utility for Smart Inventory.
+ * Centralized high-performance hashing utility for Agentic Inventory.
  * <p>
  * Enforces standardized cryptographic hashing, thread safety, uniform UTF-8 encoding,
  * constant-time equality checks to prevent timing attacks, and deterministic cache key generation.

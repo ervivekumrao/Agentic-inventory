@@ -41,7 +41,7 @@ describe('UserModal', () => {
 
     fireEvent.change(screen.getByPlaceholderText('••••••••'), { target: { value: 'StrongPass123!' } });
     fireEvent.change(screen.getByPlaceholderText('e.g. Johnathan Doe'), { target: { value: 'Alice Smith' } });
-    fireEvent.change(screen.getByPlaceholderText('e.g. john@agenticinventory.com'), {
+    fireEvent.change(screen.getByPlaceholderText(/e\.g\. john@/i), {
       target: { value: 'alice@agenticinventory.com' },
     });
 

@@ -1,4 +1,4 @@
-# Prometheus Alert Rules & Multi-Window Burn-Rate Alerts for Smart Inventory
+# Prometheus Alert Rules & Multi-Window Burn-Rate Alerts for Agentic Inventory
 groups:
   - name: inventory_slo_alerts
     rules:

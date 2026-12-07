@@ -4,7 +4,7 @@
 Accepted (Decision Only — Implementation Deferred Post-Phase 6)
 
 ## Context
-As Smart Inventory transitions toward enterprise SaaS and multi-business-unit deployments, we must decide how tenant isolation will be structured across the polyglot stack (`inventory-service` relational persistence across 5 JDBC vendors, `catalog-service` MongoDB, `forecasting-service` Python, Redis caches, and Kafka topics).
+As Agentic Inventory transitions toward enterprise SaaS and multi-business-unit deployments, we must decide how tenant isolation will be structured across the polyglot stack (`inventory-service` relational persistence across 5 JDBC vendors, `catalog-service` MongoDB, `forecasting-service` Python, Redis caches, and Kafka topics).
 
 Three models were evaluated:
 

@@ -14,7 +14,8 @@
  * limitations under the License.
  */
 
-import React from 'react';
+import React, { useState } from 'react';
+import { useBranding } from '../../branding/BrandingContext';
 
 interface BrandLogoProps {
   size?: number;
@@ -29,6 +30,9 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
   alt = '',
   className = '',
 }) => {
+  const branding = useBranding();
+  const [useFallback, setUseFallback] = useState(false);
+
   const logoFileName =
     variant === 'light'
       ? 'logo-light.svg'
@@ -38,16 +42,21 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
 
   const baseUrl = import.meta.env.BASE_URL || '/';
   const cleanBaseUrl = baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`;
-  const logoPath = `${cleanBaseUrl}assets/logo/${logoFileName}`;
+  const bundledPath = `${cleanBaseUrl}assets/logo/${logoFileName}`;
+  const customPath = `/branding/${logoFileName}`;
+
+  const imageSrc = (branding.customLogo && !useFallback) ? customPath : bundledPath;
+  const imageAlt = alt || branding.productName;
 
   return (
     <img
-      src={logoPath}
-      alt={alt}
+      src={imageSrc}
+      alt={imageAlt}
       width={size}
       height={size}
       className={`shrink-0 object-contain rounded-xl ${className}`}
       style={{ width: `${size}px`, height: `${size}px` }}
+      onError={() => setUseFallback(true)}
     />
   );
 };

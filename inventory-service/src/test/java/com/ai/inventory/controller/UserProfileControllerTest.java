@@ -53,7 +53,7 @@ class UserProfileControllerTest {
 
     @BeforeEach
     void setUp() {
-        controller = new UserProfileController(userRepository, passwordEncoder);
+        controller = new UserProfileController(userRepository, passwordEncoder, new com.ai.inventory.config.BrandingProperties());
         auth = new UsernamePasswordAuthenticationToken("john_doe", "password123", List.of(new SimpleGrantedAuthority("ROLE_USER")));
         user = new UserEntity("john_doe", "encodedPass", "John Doe", "john@example.com");
         user.setId(10L);

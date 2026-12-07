@@ -38,6 +38,10 @@ import org.springframework.web.bind.annotation.*;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import com.ai.inventory.config.BrandingProperties;
+import java.util.List;
+import java.util.Locale;
+
 @RestController
 @RequestMapping(value = {"/api/v1/user", "/api/user"}, produces = MediaType.APPLICATION_JSON_VALUE)
 public class UserProfileController {
@@ -46,10 +50,14 @@ public class UserProfileController {
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
+    private final BrandingProperties brandingProperties;
 
-    public UserProfileController(UserRepository userRepository, PasswordEncoder passwordEncoder) {
+    public UserProfileController(UserRepository userRepository,
+                                 PasswordEncoder passwordEncoder,
+                                 @org.springframework.beans.factory.annotation.Autowired(required = false) BrandingProperties brandingProperties) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
+        this.brandingProperties = brandingProperties != null ? brandingProperties : new BrandingProperties();
     }
 
     @GetMapping("/profile")
@@ -80,6 +88,10 @@ public class UserProfileController {
             user.setFullName(request.fullName().trim());
         }
         if (request.email() != null) {
+            if (!isEmailDomainAllowed(request.email())) {
+                log.warn("Profile update rejected: email domain not in whitelist: {}", PiiLogSanitizer.mask(request.email()));
+                return ResponseEntity.badRequest().build();
+            }
             user.setEmail(request.email().trim());
         }
 
@@ -109,6 +121,28 @@ public class UserProfileController {
         userRepository.save(user);
         log.info("Password changed successfully for user: {}", PiiLogSanitizer.mask(user.getUsername()));
         return ResponseEntity.ok().build();
+    }
+
+    private boolean isEmailDomainAllowed(String email) {
+        if (email == null || email.isBlank()) {
+            return true;
+        }
+        List<String> allowedDomains = brandingProperties != null
+                ? brandingProperties.getUsers().getAllowedEmailDomains()
+                : List.of();
+        if (allowedDomains == null || allowedDomains.isEmpty()) {
+            return true;
+        }
+        String trimmed = email.trim();
+        int atIndex = trimmed.lastIndexOf('@');
+        if (atIndex < 0 || atIndex == trimmed.length() - 1) {
+            return true;
+        }
+        String domain = trimmed.substring(atIndex + 1).toLowerCase(Locale.ROOT);
+        return allowedDomains.stream()
+                .map(String::trim)
+                .map(d -> d.toLowerCase(Locale.ROOT))
+                .anyMatch(d -> d.equals(domain));
     }
 
     private UserProfileDto toDto(UserEntity user) {

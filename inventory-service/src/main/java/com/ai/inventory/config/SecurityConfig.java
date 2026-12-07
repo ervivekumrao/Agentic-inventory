@@ -131,6 +131,7 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                 .requestMatchers("/api/v1/auth/**", "/api/auth/**", "/api/v1/webhooks/**").permitAll()
+                .requestMatchers("/api/v1/public/branding", "/branding/**", "/manifest.webmanifest").permitAll()
                 .requestMatchers("/actuator/health/**", "/actuator/info").permitAll()
                 .requestMatchers("/actuator/prometheus").access(prometheusAuthorizationManager())
                 .requestMatchers("/actuator/**", "/logging-admin.html").hasRole("ADMIN")

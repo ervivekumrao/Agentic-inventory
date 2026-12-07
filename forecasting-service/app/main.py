@@ -57,8 +57,10 @@ for _handler in logging.getLogger().handlers:
 logger = logging.getLogger("app.main")
 logger.addFilter(_trace_filter)
 
+from app.branding import PRODUCT_NAME, MCP_SERVER_NAME
+
 app = FastAPI(
-    title="Agentic Inventory AI & Forecasting Service",
+    title=f"{PRODUCT_NAME} AI & Forecasting Service",
     description="Provides AI-driven demand forecasting, stock anomaly detection, and human-like RAG/LLM inventory assistant insights.",
     version="1.0.0"
 )
@@ -484,7 +486,7 @@ def get_mcp_info():
     Returns MCP server metadata and available tool declarations.
     """
     return {
-        "mcp_server_name": "AgenticInventoryAgent",
+        "mcp_server_name": MCP_SERVER_NAME,
         "status": "active",
         "tools": [
             {

@@ -1,4 +1,4 @@
--- Initial Schema Migration for Smart Inventory Management System
+-- Initial Schema Migration for Agentic Inventory Management System
 -- Generated for multi-dialect support (PostgreSQL, H2, MySQL, etc.)
 
 CREATE TABLE IF NOT EXISTS inventory_items (

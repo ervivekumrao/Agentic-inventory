@@ -29,7 +29,7 @@ mkdir -p "$HOOK_DIR"
 
 cat << 'EOF' > "$PRE_COMMIT_FILE"
 #!/usr/bin/env bash
-# Git Pre-commit Hook - Smart Inventory System
+# Git Pre-commit Hook - Agentic Inventory System
 
 if [ "$SKIP_LOCAL_CI" = "1" ] || [ "$SKIP_TESTS" = "1" ]; then
     echo "⚠️ SKIP_LOCAL_CI flag detected. Skipping pre-commit local CI tests."

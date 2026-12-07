@@ -1,4 +1,4 @@
-# Smart Inventory Flash-Sale Load Tests (T7.2)
+# Agentic Inventory Flash-Sale Load Tests (T7.2)
 
 This directory contains the k6 flash-sale concurrency and SLO verification suite.
 

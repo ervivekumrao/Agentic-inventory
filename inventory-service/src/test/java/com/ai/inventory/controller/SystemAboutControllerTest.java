@@ -47,7 +47,7 @@ class SystemAboutControllerTest {
     void getAbout_asAuthenticatedViewer_returnsPublicBasicsAndOmitsRuntimeFields() throws Exception {
         MvcResult result = mockMvc.perform(get("/api/v1/system/about"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.name").value("Smart Inventory"))
+                .andExpect(jsonPath("$.name").value("Agentic Inventory"))
                 .andExpect(jsonPath("$.version").isNotEmpty())
                 .andExpect(jsonPath("$.buildNumber").isNotEmpty())
                 .andExpect(jsonPath("$.commit").isNotEmpty())

@@ -24,6 +24,7 @@ GET /api/v1/inventory/suppliers
 GET /api/v1/inventory/{sku}
 GET /api/v1/inventory/{sku}/locations
 GET /api/v1/inventory/{sku}/transactions
+GET /api/v1/public/branding
 GET /api/v1/system/about
 GET /api/v1/system/tools
 GET /api/v1/user/profile

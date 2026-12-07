@@ -151,8 +151,20 @@ logging:
     com.ai: INFO
 
 app:
+  branding:
+    product-name: ${APP_PRODUCT_NAME:Agentic Inventory}
+    short-name: ${APP_PRODUCT_SHORT_NAME:}
+    tagline: ${APP_PRODUCT_TAGLINE:}
+    organization: ${APP_ORGANIZATION_NAME:}
+    support-url: ${APP_SUPPORT_URL:}
+    email-domain: ${APP_EMAIL_DOMAIN:example.com}
+    logo-dir: ${APP_BRANDING_LOGO_DIR:}
+    seed:
+      email-domain: ${APP_SEED_EMAIL_DOMAIN:}
+    users:
+      allowed-email-domains: ${APP_ALLOWED_EMAIL_DOMAINS:}
   product-name: ${APP_PRODUCT_NAME:Agentic Inventory}
-  email-domain: ${APP_EMAIL_DOMAIN:agenticinventory.com}
+  email-domain: ${APP_EMAIL_DOMAIN:example.com}
   cors:
     allowed-origins: ${ALLOWED_ORIGINS:http://localhost:5173,http://localhost:8081}
   jwt:

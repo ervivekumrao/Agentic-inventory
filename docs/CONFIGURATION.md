@@ -33,7 +33,15 @@ This page documents all environment variables recognized by Agentic Inventory mi
 | `METRICS_SCRAPE_TOKEN` | Inventory / Catalog | (none) | No | Scrape token for `/actuator/prometheus` |
 | `ALLOWED_ORIGINS` | Inventory / Catalog / Forecasting | `http://localhost:5173,http://localhost:8081` | Yes | Allowed CORS origin CSV |
 | `APP_PRODUCT_NAME` | Inventory / All | `Agentic Inventory` | No | Configurable product display name |
-| `APP_EMAIL_DOMAIN` | Inventory / All | `agenticinventory.com` | No | Configurable default enterprise email domain |
+| `APP_PRODUCT_SHORT_NAME` | Inventory / All | (empty) | No | Configurable short product name |
+| `APP_PRODUCT_TAGLINE` | Inventory / All | (empty) | No | Configurable marketing tagline |
+| `APP_ORGANIZATION_NAME` | Inventory / All | (empty) | No | Configurable organization name |
+| `APP_SUPPORT_URL` | Inventory / All | (empty) | No | Configurable support URL |
+| `APP_EMAIL_DOMAIN` | Inventory / All | `example.com` | No | Configurable default enterprise email domain |
+| `APP_SEED_EMAIL_DOMAIN` | Inventory | (empty) | No | Domain used to seed initial user emails |
+| `APP_BRANDING_LOGO_DIR` | Inventory | (empty) | No | Directory path for custom logo assets |
+| `APP_ALLOWED_EMAIL_DOMAINS` | Inventory | (empty) | No | Whitelist of allowed email domains for users |
+| `MCP_SERVER_NAME` | Forecasting | `AgenticInventory` | No | Configurable FastMCP server name |
 | `APP_JWT_SECRET` | Inventory | (none) | Yes | HMAC SHA-256 JWT secret key (min 32 bytes) |
 | `APP_JWT_EXPIRATION_MS` | Inventory | `900000` | No | Access token expiration (ms) |
 | `APP_JWT_REFRESH_EXPIRATION_MS` | Inventory | `604800000` | No | Refresh token expiration (ms) |

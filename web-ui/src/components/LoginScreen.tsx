@@ -3,9 +3,11 @@ import { Lock, User, AlertCircle, ShieldCheck, Database, Server } from 'lucide-r
 import { useAuth } from '../context/AuthContext';
 import { apiClient, ensureCsrfCookie } from '../api/client';
 import { BrandLogo } from './ui/BrandLogo';
+import { useBranding } from '../branding/BrandingContext';
 
 export const LoginScreen: React.FC = () => {
   const { login } = useAuth();
+  const branding = useBranding();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -50,8 +52,8 @@ export const LoginScreen: React.FC = () => {
           <div className="inline-flex items-center justify-center mb-4">
             <BrandLogo size={64} variant="symbol" />
           </div>
-          <h1 className="text-2xl font-black text-slate-900 dark:text-slate-100 tracking-tight">Agentic Inventory</h1>
-          <p className="text-xs text-sky-600 dark:text-sky-400 font-semibold tracking-wider uppercase mt-1">High-Scale Telemetry &amp; Agentic AI Hub</p>
+          <h1 className="text-2xl font-black text-slate-900 dark:text-slate-100 tracking-tight">{branding.productName}</h1>
+          <p className="text-xs text-sky-600 dark:text-sky-400 font-semibold tracking-wider uppercase mt-1">{branding.tagline || 'High-Scale Telemetry & Agentic AI Hub'}</p>
         </div>
 
         {error && (

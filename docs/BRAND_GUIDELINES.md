@@ -1,6 +1,6 @@
 # Agentic Inventory - Brand Guidelines & Logo System
 
-Official design specification and logo assets guide for **Agentic Inventory / Smart Inventory System**.
+Official design specification and logo assets guide for **Agentic Inventory / Agentic Inventory System**.
 
 ---
 
@@ -79,7 +79,7 @@ All production vector and bitmap assets are generated in both `docs/assets/logo/
 <link rel="manifest" href="/assets/logo/site.webmanifest">
 
 <!-- OpenGraph Metadata -->
-<meta property="og:title" content="Smart Inventory - Agentic AI Workspace">
+<meta property="og:title" content="Agentic Inventory - Agentic AI Workspace">
 <meta property="og:description" content="Real-time stock telemetry, dynamic catalog management, and AI-driven demand forecasting.">
 <meta property="og:image" content="/assets/logo/og-image-dark.png">
 ```

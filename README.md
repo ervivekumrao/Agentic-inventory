@@ -555,7 +555,7 @@ Spring relaxed binding applies, so `inventory.reservation.max-concurrent` can be
 ## Observability
 
 - **Metrics:** each Java service exposes `/actuator/prometheus` (protected in `inventory-service` by `ADMIN` role or constant-time `METRICS_SCRAPE_TOKEN`); Prometheus scrapes them and loads the SLO alert rules in [`infra/prometheus/alerts.yml`](infra/prometheus/alerts.yml). HTTP latency histograms are enabled, so P50, P95 and P99 panels work. Reservation and consistency metrics include `inventory.reservation.claims`, `inventory.reservation.rejected_congested`, `inventory.reconciliation.drift`, and `inventory.reconciliation.drift.units`.
-- **Dashboard:** Grafana provisions the data source and the dashboard `Smart Inventory - Operations` (traffic, errors, latency, database pool, JVM, reservations, outbox).
+- **Dashboard:** Grafana provisions the data source and the dashboard `Agentic Inventory - Operations` (traffic, errors, latency, database pool, JVM, reservations, outbox).
 - **Distributed tracing:** Micrometer Tracing with the OpenTelemetry OTLP exporter populates `[correlationId,traceId,spanId]` in `logback-spring.xml` (plus structured JSON logs under the `prod,json` profile) and propagates `X-Correlation-ID` and W3C `traceparent` into `forecasting-service`. Start the optional `otel` Compose profile to run the local OpenTelemetry Collector and Tempo backend.
 - **Log levels & diagnostics at runtime:** the admin console changes log levels across all three services, inspects/replays dead-lettered outbox events, and displays database capabilities and pool reconciliation.
 - **Startup report:** the application logs the detected database product and version, its capabilities and maturity, and the chosen reservation strategy.

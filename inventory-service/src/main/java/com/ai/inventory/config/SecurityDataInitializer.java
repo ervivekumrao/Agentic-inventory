@@ -42,23 +42,24 @@ public class SecurityDataInitializer {
     private static final Logger log = LoggerFactory.getLogger(SecurityDataInitializer.class);
 
     @Value("${app.security.default-admin-password:admin123}")
-    private String adminDefaultPassword;
+    private String adminDefaultPassword = "admin123";
 
     @Value("${app.security.default-manager-password:manager123}")
-    private String managerDefaultPassword;
+    private String managerDefaultPassword = "manager123";
 
     @Value("${app.security.default-operator-password:operator123}")
-    private String operatorDefaultPassword;
+    private String operatorDefaultPassword = "operator123";
 
     @Value("${app.security.default-viewer-password:viewer123}")
-    private String viewerDefaultPassword;
+    private String viewerDefaultPassword = "viewer123";
 
     @Bean
     public CommandLineRunner initializeSecurityData(
             @org.springframework.context.annotation.Lazy RoleRepository roleRepository,
             @org.springframework.context.annotation.Lazy UserRepository userRepository,
             PasswordEncoder passwordEncoder,
-            Environment environment) {
+            Environment environment,
+            @org.springframework.beans.factory.annotation.Autowired(required = false) BrandingProperties brandingProperties) {
         return args -> {
             boolean isProd = environment != null && environment.acceptsProfiles(Profiles.of("prod"));
 
@@ -76,10 +77,10 @@ public class SecurityDataInitializer {
             }
 
             // 2. Seed Baseline Users (in prod, only seed accounts that have explicit non-blank passwords)
-            seedUserIfNeeded(userRepository, roleRepository, passwordEncoder, "admin", adminDefaultPassword, "ROLE_ADMIN", isProd);
-            seedUserIfNeeded(userRepository, roleRepository, passwordEncoder, "manager", managerDefaultPassword, "ROLE_MANAGER", isProd);
-            seedUserIfNeeded(userRepository, roleRepository, passwordEncoder, "operator", operatorDefaultPassword, "ROLE_ENTRY_OPERATOR", isProd);
-            seedUserIfNeeded(userRepository, roleRepository, passwordEncoder, "viewer", viewerDefaultPassword, "ROLE_USER", isProd);
+            seedUserIfNeeded(userRepository, roleRepository, passwordEncoder, brandingProperties, "admin", adminDefaultPassword, "ROLE_ADMIN", isProd);
+            seedUserIfNeeded(userRepository, roleRepository, passwordEncoder, brandingProperties, "manager", managerDefaultPassword, "ROLE_MANAGER", isProd);
+            seedUserIfNeeded(userRepository, roleRepository, passwordEncoder, brandingProperties, "operator", operatorDefaultPassword, "ROLE_ENTRY_OPERATOR", isProd);
+            seedUserIfNeeded(userRepository, roleRepository, passwordEncoder, brandingProperties, "viewer", viewerDefaultPassword, "ROLE_USER", isProd);
 
             log.info("🔐 Security roles and default user accounts check complete.");
         };
@@ -89,6 +90,7 @@ public class SecurityDataInitializer {
             UserRepository userRepository,
             RoleRepository roleRepository,
             PasswordEncoder passwordEncoder,
+            BrandingProperties brandingProperties,
             String username,
             String rawPassword,
             String roleName,
@@ -103,6 +105,12 @@ public class SecurityDataInitializer {
         if (!userRepository.existsByUsername(username)) {
             UserEntity user = new UserEntity(username, passwordEncoder.encode(rawPassword));
             user.setRoles(Set.of(roleRepository.findByName(roleName).orElseThrow()));
+            if (brandingProperties != null) {
+                String seedDomain = brandingProperties.getSeed().getEmailDomain();
+                if (seedDomain != null && !seedDomain.isBlank()) {
+                    user.setEmail(username.toLowerCase() + "@" + seedDomain.trim().toLowerCase());
+                }
+            }
             userRepository.save(user);
         }
     }

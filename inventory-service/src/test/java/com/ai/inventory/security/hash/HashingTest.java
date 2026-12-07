@@ -42,7 +42,7 @@ class HashingTest {
 
     @Test
     void testDefaultSha256Hashing() {
-        String input = "Hello Smart Inventory";
+        String input = "Hello Agentic Inventory";
         String hash = Hashing.hash(input);
 
         assertNotNull(hash);
@@ -52,7 +52,7 @@ class HashingTest {
 
     @Test
     void testSha512Hashing() {
-        String input = "Hello Smart Inventory";
+        String input = "Hello Agentic Inventory";
         String hash = Hashing.hashHex(HashAlgorithm.SHA_512, input);
 
         assertNotNull(hash);

@@ -17,7 +17,7 @@
 package com.ai.inventory.security.hash;
 
 /**
- * Supported hashing algorithms in Smart Inventory.
+ * Supported hashing algorithms in Agentic Inventory.
  * Standardized across the entire platform.
  */
 public enum HashAlgorithm {

@@ -13,7 +13,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-# Smart Inventory System - Pre-Commit Local CI Test Runner
+# Agentic Inventory System - Pre-Commit Local CI Test Runner
 # Mirrors GitHub Actions CI pipeline checks locally before git commit.
 
 set -e
@@ -43,7 +43,7 @@ if [ "$SKIP_LOCAL_CI" = "1" ] || [ "$SKIP_TESTS" = "1" ]; then
 fi
 
 echo -e "${CYAN}======================================================================${NC}"
-echo -e "${CYAN} 🧪 Smart Inventory System - Local CI Pre-Commit Test Suite ${NC}"
+echo -e "${CYAN} 🧪 Agentic Inventory System - Local CI Pre-Commit Test Suite ${NC}"
 echo -e "${CYAN}======================================================================${NC}"
 
 # 1. Build and Test Java Microservices (Gradle)

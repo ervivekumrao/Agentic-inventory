@@ -15,7 +15,7 @@
 
 set -euo pipefail
 
-# Cold-Start Automated Benchmark Harness for Smart Inventory (WSL)
+# Cold-Start Automated Benchmark Harness for Agentic Inventory (WSL)
 # Measures JVM startup, time to readiness, time to first reservation, request latencies, and RSS.
 
 RUNS=${1:-5}

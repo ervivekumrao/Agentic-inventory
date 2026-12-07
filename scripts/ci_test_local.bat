@@ -1,8 +1,8 @@
 @echo off
-rem Smart Inventory System - Pre-Commit Local CI Test Runner (Windows Batch)
+rem Agentic Inventory System - Pre-Commit Local CI Test Runner (Windows Batch)
 
 echo ======================================================================
-echo  Smart Inventory System - Local CI Pre-Commit Test Suite
+echo  Agentic Inventory System - Local CI Pre-Commit Test Suite
 echo ======================================================================
 
 echo.

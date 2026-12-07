@@ -23,6 +23,7 @@ import DOMPurify from 'dompurify';
 import * as XLSX from 'xlsx';
 import { Document, Packer, Paragraph, TextRun } from 'docx';
 import html2pdf from 'html2pdf.js';
+import { useBranding } from '../branding/BrandingContext';
 
 interface ChatMessage {
   id: string;
@@ -46,6 +47,7 @@ const QUICK_PROMPTS = [
 ];
 
 export const AgenticWorkspace: React.FC = () => {
+  const branding = useBranding();
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
       id: 'welcome',
@@ -143,7 +145,7 @@ export const AgenticWorkspace: React.FC = () => {
         {
           children: [
             new Paragraph({
-              children: [new TextRun({ text: 'Agentic Inventory - Agentic AI Report', bold: true, size: 28 })],
+              children: [new TextRun({ text: `${branding.productName} - Agentic AI Report`, bold: true, size: 28 })],
             }),
             new Paragraph({
               children: [new TextRun({ text: text.replace(/<[^>]+>/g, ''), size: 22 })],

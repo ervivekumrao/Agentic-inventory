@@ -14,7 +14,7 @@
 -- See the License for the specific language governing permissions and
 -- limitations under the License.
 
--- Smart Inventory System - Initial Database Seed Script (Executed via Spring SQL Init)
+-- Agentic Inventory System - Initial Database Seed Script (Executed via Spring SQL Init)
 
 -- 1. Seed Roles
 INSERT INTO roles (name, description) VALUES ('ROLE_ADMIN', 'Default ROLE_ADMIN');

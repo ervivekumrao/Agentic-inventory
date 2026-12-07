@@ -20,6 +20,7 @@ import { Modal } from './ui/Modal';
 import { getAdminSystemRuntime, getSystemAbout, SystemAboutInfo, SystemRuntimeInfo } from '../api/system';
 import { useAuth } from '../context/AuthContext';
 import { BrandLogo } from './ui/BrandLogo';
+import { useBranding } from '../branding/BrandingContext';
 
 interface ProjectInfoModalProps {
   isOpen: boolean;
@@ -42,6 +43,7 @@ function formatUptime(seconds: number): string {
 
 export const ProjectInfoModal: React.FC<ProjectInfoModalProps> = ({ isOpen, onClose }) => {
   const { isAuthenticated, user } = useAuth();
+  const branding = useBranding();
   const isAdmin = Boolean(
     user?.roles?.some((r) => String(r).toUpperCase().replace(/^ROLE_/, '') === 'ADMIN')
   );
@@ -112,15 +114,29 @@ export const ProjectInfoModal: React.FC<ProjectInfoModalProps> = ({ isOpen, onCl
   };
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title="About Agentic Inventory" maxWidth="max-w-2xl">
+    <Modal isOpen={isOpen} onClose={onClose} title={`About ${branding.productName}`} maxWidth="max-w-2xl">
       <div className="space-y-5">
         {/* Project Header Card */}
         <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-xl bg-slate-100 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800">
           <div className="flex items-center gap-3">
             <BrandLogo size={44} variant="symbol" />
             <div>
-              <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">{about?.name ?? 'Agentic Inventory'}</h3>
-              <p className="text-xs text-slate-600 dark:text-slate-400">High-Scale Telemetry &amp; Agentic AI Hub</p>
+              <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">{about?.name ?? branding.productName}</h3>
+              <p className="text-xs text-slate-600 dark:text-slate-400">
+                {branding.tagline || 'High-Scale Telemetry & Agentic AI Hub'}
+                {branding.organization && <span className="ml-2 font-medium">({branding.organization})</span>}
+              </p>
+              {branding.supportUrl && (
+                <a
+                  href={branding.supportUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-[11px] text-sky-500 hover:underline flex items-center gap-1 mt-0.5"
+                >
+                  <span>Support Page</span>
+                  <ExternalLink className="w-3 h-3" />
+                </a>
+              )}
             </div>
           </div>
 

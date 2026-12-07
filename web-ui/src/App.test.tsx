@@ -67,7 +67,7 @@ function mockApiResponses() {
     if (url.includes('/api/v1/system/about')) {
       return Promise.resolve({
         data: {
-          name: 'Smart Inventory',
+          name: 'Agentic Inventory',
           version: '1.0.0',
           buildNumber: '42',
           commit: 'abc1234',

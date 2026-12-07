@@ -18,6 +18,7 @@ import React, { useState, useEffect } from 'react';
 import { Modal } from './ui/Modal';
 import { User, CreateUserRequest, UpdateUserRequest } from '../api/types';
 import { Shield, Mail, Lock, User as UserIcon, AlertCircle } from 'lucide-react';
+import { useBranding } from '../branding/BrandingContext';
 
 interface UserModalProps {
   isOpen: boolean;
@@ -37,8 +38,9 @@ export const UserModal: React.FC<UserModalProps> = ({
   isOpen,
   onClose,
   user,
-  onSave
+  onSave,
 }) => {
+  const branding = useBranding();
   const isEditMode = !!user;
 
   const [username, setUsername] = useState('');
@@ -196,7 +198,7 @@ export const UserModal: React.FC<UserModalProps> = ({
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="e.g. john@agenticinventory.com"
+              placeholder={`e.g. john@${branding.emailDomain}`}
               className="w-full pl-9 pr-3 py-2 bg-white dark:bg-gray-900 border border-gray-300 dark:border-gray-700 rounded-lg text-sm text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-indigo-500"
             />
           </div>

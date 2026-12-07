@@ -13,7 +13,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-# Smart Inventory System - Module Container Reload Utility
+# Agentic Inventory System - Module Container Reload Utility
 # Applies code changes to running Podman/Docker containers without bringing down databases or brokers.
 
 set -e

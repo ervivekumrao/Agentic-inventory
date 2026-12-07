@@ -13,7 +13,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-# Smart Inventory System - Unified Setup & Management Utility
+# Agentic Inventory System - Unified Setup & Management Utility
 
 set -e
 
@@ -149,7 +149,7 @@ detect_container_engine
 
 usage() {
     echo -e "${CYAN}==================================================${NC}"
-    echo -e "${CYAN} Smart Inventory Management System - Setup Utility${NC}"
+    echo -e "${CYAN} Agentic Inventory Management System - Setup Utility${NC}"
     echo -e "${CYAN}==================================================${NC}"
     echo -e "Usage: ${BOLD}./scripts/setup.sh [command] [db_type] [options]${NC}"
     echo ""

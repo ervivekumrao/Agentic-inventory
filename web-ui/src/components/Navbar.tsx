@@ -17,6 +17,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { canAccessPage, visiblePages } from '../access/pages';
 import { BrandLogo } from './ui/BrandLogo';
+import { useBranding } from '../branding/BrandingContext';
 import {
   LayoutDashboard,
   Package,
@@ -89,6 +90,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   onOpenProjectInfo,
 }) => {
   const { user, logout, isAuthenticated } = useAuth();
+  const branding = useBranding();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [localProjectInfoOpen, setLocalProjectInfoOpen] = useState(false);
@@ -191,7 +193,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           type="button"
           onClick={handleOpenProjectInfo}
           aria-label="Project Information"
-          title="About Agentic Inventory"
+          title={`About ${branding.productName}`}
           className="rounded-xl hover:ring-2 hover:ring-sky-400 focus:outline-none focus:ring-2 focus:ring-sky-500 transition-all cursor-pointer shrink-0"
         >
           <BrandLogo size={36} variant="symbol" />
@@ -201,11 +203,12 @@ export const Navbar: React.FC<NavbarProps> = ({
           onClick={() => handleTabClick('dashboard')}
           tabIndex={0}
           role="button"
-          aria-label="Agentic Inventory Home"
+          aria-label={`${branding.productName} Home`}
           onKeyDown={(e) => e.key === 'Enter' && handleTabClick('dashboard')}
         >
-          <h1 className="text-base font-bold text-slate-900 dark:text-slate-100 tracking-tight whitespace-nowrap">
-            Agentic Inventory
+          <h1 className="text-base font-bold text-slate-900 dark:text-slate-100 tracking-tight whitespace-nowrap truncate max-w-[240px] sm:max-w-none" title={branding.productName}>
+            <span className="hidden sm:inline">{branding.productName}</span>
+            <span className="sm:hidden">{branding.shortName}</span>
           </h1>
         </div>
       </div>

@@ -54,7 +54,7 @@ class UserManagementControllerTest {
 
     @BeforeEach
     void setUp() {
-        controller = new UserManagementController(userRepository, roleRepository, passwordEncoder);
+        controller = new UserManagementController(userRepository, roleRepository, passwordEncoder, new com.ai.inventory.config.BrandingProperties());
     }
 
     @Test

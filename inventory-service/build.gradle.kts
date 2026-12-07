@@ -34,7 +34,6 @@ java {
 springBoot {
     buildInfo {
         properties {
-            name.set("Smart Inventory")
             additional.put(
                 "buildNumber",
                 providers.environmentVariable("GITHUB_RUN_NUMBER")
@@ -259,7 +258,7 @@ tasks.named<JacocoCoverageVerification>("jacocoTestCoverageVerification") {
             limit {
                 counter = "LINE"
                 value = "COVEREDRATIO"
-                minimum = "0.70".toBigDecimal()
+                minimum = "0.90".toBigDecimal()
             }
         }
     }

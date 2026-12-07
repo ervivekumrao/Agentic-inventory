@@ -16,6 +16,7 @@
 
 package com.ai.inventory.controller;
 
+import com.ai.inventory.config.BrandingProperties;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.beans.factory.ObjectProvider;
@@ -38,17 +39,14 @@ public class SystemAboutController {
     private static final String REPO_URL = "https://github.com/ervivekumrao/Agentic-inventory";
 
     private final ObjectProvider<BuildProperties> buildPropertiesProvider;
+    private final BrandingProperties brandingProperties;
 
     @Autowired
-    public SystemAboutController(ObjectProvider<BuildProperties> buildPropertiesProvider) {
+    public SystemAboutController(ObjectProvider<BuildProperties> buildPropertiesProvider,
+                                  @Autowired(required = false) BrandingProperties brandingProperties) {
         this.buildPropertiesProvider = buildPropertiesProvider;
+        this.brandingProperties = brandingProperties != null ? brandingProperties : new BrandingProperties();
     }
-
-    @Value("${app.product-name:${APP_PRODUCT_NAME:Agentic Inventory}}")
-    private String configuredProductName = "Agentic Inventory";
-
-    @Value("${app.email-domain:${APP_EMAIL_DOMAIN:agenticinventory.com}}")
-    private String configuredEmailDomain = "agenticinventory.com";
 
     @GetMapping("/about")
     @PreAuthorize("isAuthenticated()")
@@ -58,9 +56,7 @@ public class SystemAboutController {
                 ? buildPropertiesProvider.getIfAvailable()
                 : null;
 
-        String appName = (buildProperties != null && buildProperties.getName() != null)
-                ? buildProperties.getName()
-                : configuredProductName;
+        String appName = brandingProperties.getProductName();
         String appVersion = (buildProperties != null && buildProperties.getVersion() != null)
                 ? buildProperties.getVersion()
                 : "0.0.1-alpha";
@@ -77,7 +73,7 @@ public class SystemAboutController {
 
         return ResponseEntity.ok(new SystemAboutResponse(
                 appName,
-                configuredEmailDomain,
+                brandingProperties.getEmailDomain(),
                 appVersion,
                 buildNumber,
                 buildTime,

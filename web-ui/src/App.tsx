@@ -178,15 +178,19 @@ export const AppContent: React.FC = () => {
   return <AuthenticatedShell key={user.username} />;
 };
 
+import { BrandingProvider } from './branding/BrandingContext';
+
 export const App: React.FC = () => {
   return (
-    <QueryClientProvider client={queryClient}>
-      <ThemeProvider>
-        <AuthProvider>
-          <AppContent />
-        </AuthProvider>
-      </ThemeProvider>
-    </QueryClientProvider>
+    <BrandingProvider>
+      <QueryClientProvider client={queryClient}>
+        <ThemeProvider>
+          <AuthProvider>
+            <AppContent />
+          </AuthProvider>
+        </ThemeProvider>
+      </QueryClientProvider>
+    </BrandingProvider>
   );
 };
 

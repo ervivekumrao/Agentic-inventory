@@ -19,7 +19,7 @@ Generates:
 1. Intent Classification Dataset (JSON and CSV) with annotated intents and entity slots.
 2. Instruction-Tuning Dataset (JSONL) in OpenAI Chat & Alpaca SFT format.
 
-Supports offline and repeatable dataset generation for training the Smart Inventory AI Agent.
+Supports offline and repeatable dataset generation for training the Agentic Inventory AI Agent.
 """
 
 import os
@@ -29,7 +29,7 @@ import random
 import argparse
 from typing import List, Dict, Any
 
-# Domain Entities from Smart Inventory System
+# Domain Entities from Agentic Inventory System
 CATEGORIES = [
     "Electronics", "Apparel", "Home & Kitchen", "Groceries",
     "Tools & Hardware", "Sports & Outdoors"
@@ -378,7 +378,7 @@ def generate_instruction_tuning_dataset(target_samples: int = 350) -> List[Dict[
     """
     dialogues = []
     system_prompt = (
-        "You are the Senior Inventory Operations AI Director for Smart Inventory. "
+        "You are the Senior Inventory Operations AI Director for Agentic Inventory. "
         "You provide structured, articulate, actionable supply chain answers with markdown tables, "
         "operational risk levels, and clear recommendations."
     )
@@ -487,7 +487,7 @@ def generate_instruction_tuning_dataset(target_samples: int = 350) -> List[Dict[
     return dialogues
 
 def main():
-    parser = argparse.ArgumentParser(description="Smart Inventory AI Training Data Generator")
+    parser = argparse.ArgumentParser(description="Agentic Inventory AI Training Data Generator")
     parser.add_argument("--output-dir", default="forecasting-service/data", help="Target output directory")
     parser.add_argument("--intent-samples", type=int, default=1700, help="Number of intent samples to generate")
     parser.add_argument("--sft-samples", type=int, default=350, help="Number of instruction-tuning dialogues")

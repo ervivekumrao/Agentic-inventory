@@ -19,6 +19,7 @@ import { Modal } from './ui/Modal';
 import { UserProfile } from '../api/types';
 import { getMyProfile, updateMyProfile, updateMyPassword } from '../api/users';
 import { User, Lock, Mail, CheckCircle, AlertCircle, Key, UserCheck } from 'lucide-react';
+import { useBranding } from '../branding/BrandingContext';
 
 interface UserProfileModalProps {
   isOpen: boolean;
@@ -33,6 +34,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
   currentUser,
   onProfileUpdated
 }) => {
+  const branding = useBranding();
   const [activeTab, setActiveTab] = useState<'details' | 'security'>('details');
 
   const [fullName, setFullName] = useState('');
@@ -202,7 +204,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="e.g. user@agenticinventory.com"
+                  placeholder={`e.g. user@${branding.emailDomain}`}
                   className="w-full pl-9 pr-3 py-2 bg-white dark:bg-gray-900 border border-gray-300 dark:border-gray-700 rounded-lg text-sm text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
                 />
               </div>
