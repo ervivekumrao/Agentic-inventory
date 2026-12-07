@@ -18,6 +18,25 @@
 
 set -e
 
+# Theme-aware, high-contrast terminal ANSI color palette (readable in both Dark & Light themes)
+if [ -n "${NO_COLOR:-}" ] || [ ! -t 1 ]; then
+    CYAN=""
+    GREEN=""
+    RED=""
+    YELLOW=""
+    MAGENTA=""
+    BOLD=""
+    NC=""
+else
+    CYAN='\033[1;36m'     # High contrast Cyan (replaces low-contrast dark blue on dark themes)
+    GREEN='\033[1;32m'    # Vibrant Green
+    RED='\033[1;31m'      # High contrast Red
+    YELLOW='\033[1;33m'   # Vibrant Amber/Yellow
+    MAGENTA='\033[1;35m'  # Vibrant Magenta
+    BOLD='\033[1m'        # Bold text
+    NC='\033[0m'          # Reset to default terminal theme color
+fi
+
 SERVICE_NAME=$1
 
 USAGE="Usage: ./scripts/reload_service.sh [inventory-service | catalog-service | forecasting-service | all]"
