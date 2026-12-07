@@ -14,12 +14,12 @@
  * limitations under the License.
  */
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Modal } from './ui/Modal';
 import { createInventoryItem } from '../api/inventory';
 import { getLocations, createLocation } from '../api/locations';
 import { LocationEntity } from '../api/types';
-import { normalizeError } from '../api/client';
+import { normalizeError, createIdempotencyKey } from '../api/client';
 import { useCan } from '../hooks/useCan';
 import { Plus } from 'lucide-react';
 
@@ -50,6 +50,7 @@ export const AddItemModal: React.FC<AddItemModalProps> = ({ isOpen, onClose, onS
   const [newLocName, setNewLocName] = useState('');
   const [isCreatingLoc, setIsCreatingLoc] = useState(false);
 
+  const idempotencyKeyRef = useRef<string>(createIdempotencyKey());
   const canCreateLocation = useCan('inventory:import');
 
   useEffect(() => {
@@ -61,6 +62,7 @@ export const AddItemModal: React.FC<AddItemModalProps> = ({ isOpen, onClose, onS
       setFieldErrors({});
       setGeneralError(null);
       setShowAddLocation(false);
+      idempotencyKeyRef.current = createIdempotencyKey();
       fetchLocations();
     }
   }, [isOpen]);
@@ -120,12 +122,16 @@ export const AddItemModal: React.FC<AddItemModalProps> = ({ isOpen, onClose, onS
 
     setIsSubmitting(true);
     try {
-      await createInventoryItem({
-        sku: sku.trim(),
-        quantity: Number(quantity),
-        reorderThreshold: Number(reorderThreshold),
-        warehouseLocation: warehouseLocation.trim(),
-      });
+      await createInventoryItem(
+        {
+          sku: sku.trim(),
+          quantity: Number(quantity),
+          reorderThreshold: Number(reorderThreshold),
+          warehouseLocation: warehouseLocation.trim(),
+        },
+        idempotencyKeyRef.current
+      );
+      idempotencyKeyRef.current = createIdempotencyKey();
       onSuccess();
       onClose();
     } catch (err) {

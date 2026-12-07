@@ -28,9 +28,14 @@ export function readCookie(name: string): string | null {
   return match ? decodeURIComponent(match[1]) : null;
 }
 
+export function createIdempotencyKey(): string {
+  return typeof crypto !== 'undefined' && crypto.randomUUID
+    ? crypto.randomUUID()
+    : `idemp-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
+}
+
 export function createIdempotencyHeader(): Record<string, string> {
-  const key = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `idemp-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
-  return { 'Idempotency-Key': key };
+  return { 'Idempotency-Key': createIdempotencyKey() };
 }
 
 export const apiClient = axios.create({
@@ -98,6 +103,13 @@ export function normalizeError(error: unknown): ApiError {
     const response = axiosError.response;
     const status = response?.status || 500;
     const data = response?.data;
+    if (status === 403) {
+      return {
+        status: 403,
+        message: "You don't have access to this data",
+        fieldErrors: data?.errors,
+      };
+    }
     const message = data?.error || data?.detail || data?.message || axiosError.message || 'An error occurred';
     const fieldErrors = data?.errors;
 

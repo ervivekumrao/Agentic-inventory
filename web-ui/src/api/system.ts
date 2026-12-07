@@ -24,6 +24,7 @@ export interface AboutLinks {
 
 export interface SystemAboutInfo {
   name: string;
+  emailDomain?: string;
   version: string;
   buildNumber: string;
   buildTime: string | null;

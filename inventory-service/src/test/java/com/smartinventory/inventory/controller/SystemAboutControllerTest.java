@@ -118,6 +118,34 @@ class SystemAboutControllerTest {
         assertNoSensitiveStrings(result.getResponse().getContentAsString());
     }
 
+    @Test
+    @WithMockUser(roles = "USER")
+    void getTools_asViewer_returnsEmptyList() throws Exception {
+        mockMvc.perform(get("/api/v1/system/tools"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isEmpty());
+    }
+
+    @Test
+    @WithMockUser(roles = "MANAGER")
+    void getTools_asManager_returnsEmptyList() throws Exception {
+        mockMvc.perform(get("/api/v1/system/tools"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isEmpty());
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void getTools_asAdmin_returnsConfiguredTools() throws Exception {
+        mockMvc.perform(get("/api/v1/system/tools"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isArray())
+                .andExpect(jsonPath("$[0].id").value("catalog-service"))
+                .andExpect(jsonPath("$[1].id").value("forecasting-service"))
+                .andExpect(jsonPath("$[2].id").value("grafana"))
+                .andExpect(jsonPath("$[3].id").value("prometheus"));
+    }
+
     private static void assertNoSensitiveStrings(String json) {
         String lower = json.toLowerCase();
         assertThat(lower).doesNotContain("password");

@@ -14,14 +14,14 @@
  * limitations under the License.
  */
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { Modal } from './ui/Modal';
 import { Supplier } from '../api/types';
 import { createPurchaseOrder } from '../api/purchaseOrders';
 import { getSuppliers } from '../api/suppliers';
 import { getInventory } from '../api/inventory';
-import { normalizeError } from '../api/client';
+import { normalizeError, createIdempotencyKey } from '../api/client';
 
 export interface NewPoModalProps {
   isOpen: boolean;
@@ -47,6 +47,8 @@ export const NewPoModal: React.FC<NewPoModalProps> = ({ isOpen, onClose, onSucce
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [generalError, setGeneralError] = useState<string | null>(null);
 
+  const poKeyRef = useRef<string>(createIdempotencyKey());
+
   useEffect(() => {
     if (isOpen) {
       setOrderNumber(`PO-${Date.now().toString().slice(-6)}`);
@@ -54,6 +56,7 @@ export const NewPoModal: React.FC<NewPoModalProps> = ({ isOpen, onClose, onSucce
       setLineItems([{ sku: '', quantity: 10, unitCost: 0 }]);
       setFieldErrors({});
       setGeneralError(null);
+      poKeyRef.current = createIdempotencyKey();
       fetchSuppliersAndInventory();
     }
   }, [isOpen]);
@@ -127,15 +130,19 @@ export const NewPoModal: React.FC<NewPoModalProps> = ({ isOpen, onClose, onSucce
 
     setIsSubmitting(true);
     try {
-      await createPurchaseOrder({
-        orderNumber: orderNumber.trim(),
-        supplierCode: supplierCode.trim(),
-        items: lineItems.map((item) => ({
-          sku: item.sku.trim(),
-          orderedQuantity: Number(item.quantity),
-          unitCost: Number(item.unitCost) || 0,
-        })),
-      });
+      await createPurchaseOrder(
+        {
+          orderNumber: orderNumber.trim(),
+          supplierCode: supplierCode.trim(),
+          items: lineItems.map((item) => ({
+            sku: item.sku.trim(),
+            orderedQuantity: Number(item.quantity),
+            unitCost: Number(item.unitCost) || 0,
+          })),
+        },
+        poKeyRef.current
+      );
+      poKeyRef.current = createIdempotencyKey();
       onSuccess();
       onClose();
     } catch (err) {
@@ -154,40 +161,40 @@ export const NewPoModal: React.FC<NewPoModalProps> = ({ isOpen, onClose, onSucce
     <Modal isOpen={isOpen} onClose={onClose} title="Create Purchase Order" maxWidth="max-w-2xl">
       <form onSubmit={handleSubmit} className="space-y-4">
         {generalError && (
-          <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs font-medium">
+          <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-600 dark:text-rose-300 text-xs font-medium">
             {generalError}
           </div>
         )}
 
         <div className="grid grid-cols-2 gap-4">
           <div>
-            <label htmlFor="po-number" className="block text-xs font-semibold text-slate-300 mb-1">
-              Order Number <span className="text-rose-400">*</span>
+            <label htmlFor="po-number" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              Order Number <span className="text-rose-500">*</span>
             </label>
             <input
               id="po-number"
               type="text"
               value={orderNumber}
               onChange={(e) => setOrderNumber(e.target.value)}
-              className={`w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border text-xs text-slate-100 font-mono focus:outline-none ${
-                fieldErrors.orderNumber ? 'border-rose-500' : 'border-slate-800 focus:border-sky-500'
+              className={`w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border text-xs text-slate-900 dark:text-slate-100 font-mono focus:outline-none ${
+                fieldErrors.orderNumber ? 'border-rose-500' : 'border-slate-300 dark:border-slate-800 focus:border-sky-500'
               }`}
             />
             {fieldErrors.orderNumber && (
-              <p className="mt-1 text-[11px] text-rose-400 font-medium">{fieldErrors.orderNumber}</p>
+              <p className="mt-1 text-[11px] text-rose-500 dark:text-rose-400 font-medium">{fieldErrors.orderNumber}</p>
             )}
           </div>
 
           <div>
-            <label htmlFor="po-supplier" className="block text-xs font-semibold text-slate-300 mb-1">
-              Select Supplier <span className="text-rose-400">*</span>
+            <label htmlFor="po-supplier" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              Select Supplier <span className="text-rose-500">*</span>
             </label>
             <select
               id="po-supplier"
               value={supplierCode}
               onChange={(e) => setSupplierCode(e.target.value)}
-              className={`w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border text-xs text-slate-100 focus:outline-none ${
-                fieldErrors.supplierCode ? 'border-rose-500' : 'border-slate-800 focus:border-sky-500'
+              className={`w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border text-xs text-slate-900 dark:text-slate-100 focus:outline-none ${
+                fieldErrors.supplierCode ? 'border-rose-500' : 'border-slate-300 dark:border-slate-800 focus:border-sky-500'
               }`}
             >
               {suppliers.map((s) => (
@@ -197,7 +204,7 @@ export const NewPoModal: React.FC<NewPoModalProps> = ({ isOpen, onClose, onSucce
               ))}
             </select>
             {fieldErrors.supplierCode && (
-              <p className="mt-1 text-[11px] text-rose-400 font-medium">{fieldErrors.supplierCode}</p>
+              <p className="mt-1 text-[11px] text-rose-500 dark:text-rose-400 font-medium">{fieldErrors.supplierCode}</p>
             )}
           </div>
         </div>
@@ -205,13 +212,13 @@ export const NewPoModal: React.FC<NewPoModalProps> = ({ isOpen, onClose, onSucce
         {/* Line Items Section */}
         <div className="space-y-3 pt-2">
           <div className="flex items-center justify-between">
-            <h4 className="text-xs font-bold text-slate-200 uppercase tracking-wider">
+            <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
               Purchase Order Line Items ({lineItems.length})
             </h4>
             <button
               type="button"
               onClick={handleAddLineItem}
-              className="text-xs font-bold text-sky-400 hover:text-sky-300 flex items-center gap-1"
+              className="text-xs font-bold text-sky-600 dark:text-sky-400 hover:text-sky-500 flex items-center gap-1"
             >
               <Plus className="w-3.5 h-3.5" /> Add Line Item
             </button>
@@ -219,14 +226,14 @@ export const NewPoModal: React.FC<NewPoModalProps> = ({ isOpen, onClose, onSucce
 
           <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
             {lineItems.map((item, index) => (
-              <div key={index} className="p-3 rounded-xl bg-slate-950 border border-slate-800 flex items-center gap-3">
+              <div key={index} className="p-3 rounded-xl bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 flex items-center gap-3">
                 <div className="flex-1">
-                  <label className="block text-[10px] font-semibold text-slate-400 mb-1">SKU</label>
+                  <label className="block text-[10px] font-semibold text-slate-600 dark:text-slate-400 mb-1">SKU</label>
                   {availableSkus.length > 0 ? (
                     <select
                       value={item.sku}
                       onChange={(e) => handleLineItemChange(index, 'sku', e.target.value)}
-                      className="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-slate-100 focus:outline-none"
+                      className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-100 focus:outline-none"
                     >
                       {availableSkus.map((skuOption) => (
                         <option key={skuOption} value={skuOption}>
@@ -240,16 +247,16 @@ export const NewPoModal: React.FC<NewPoModalProps> = ({ isOpen, onClose, onSucce
                       placeholder="SKU"
                       value={item.sku}
                       onChange={(e) => handleLineItemChange(index, 'sku', e.target.value)}
-                      className="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-slate-100 focus:outline-none"
+                      className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-100 focus:outline-none"
                     />
                   )}
                   {fieldErrors[`item_${index}_sku`] && (
-                    <p className="text-[10px] text-rose-400 mt-0.5">{fieldErrors[`item_${index}_sku`]}</p>
+                    <p className="text-[10px] text-rose-500 dark:text-rose-400 mt-0.5">{fieldErrors[`item_${index}_sku`]}</p>
                   )}
                 </div>
 
                 <div className="w-28">
-                  <label className="block text-[10px] font-semibold text-slate-400 mb-1">Quantity</label>
+                  <label className="block text-[10px] font-semibold text-slate-600 dark:text-slate-400 mb-1">Quantity</label>
                   <input
                     type="number"
                     min={1}
@@ -261,15 +268,15 @@ export const NewPoModal: React.FC<NewPoModalProps> = ({ isOpen, onClose, onSucce
                         e.target.value === '' ? '' : parseInt(e.target.value, 10)
                       )
                     }
-                    className="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-slate-100 focus:outline-none"
+                    className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-100 focus:outline-none"
                   />
                   {fieldErrors[`item_${index}_qty`] && (
-                    <p className="text-[10px] text-rose-400 mt-0.5">{fieldErrors[`item_${index}_qty`]}</p>
+                    <p className="text-[10px] text-rose-500 dark:text-rose-400 mt-0.5">{fieldErrors[`item_${index}_qty`]}</p>
                   )}
                 </div>
 
                 <div className="w-28">
-                  <label className="block text-[10px] font-semibold text-slate-400 mb-1">Unit Cost ($)</label>
+                  <label className="block text-[10px] font-semibold text-slate-600 dark:text-slate-400 mb-1">Unit Cost ($)</label>
                   <input
                     type="number"
                     min={0}
@@ -282,7 +289,7 @@ export const NewPoModal: React.FC<NewPoModalProps> = ({ isOpen, onClose, onSucce
                         e.target.value === '' ? '' : parseFloat(e.target.value)
                       )
                     }
-                    className="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-slate-100 focus:outline-none"
+                    className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-100 focus:outline-none"
                   />
                 </div>
 
@@ -291,7 +298,7 @@ export const NewPoModal: React.FC<NewPoModalProps> = ({ isOpen, onClose, onSucce
                     type="button"
                     onClick={() => handleRemoveLineItem(index)}
                     aria-label={`Remove line ${index + 1}`}
-                    className="p-1.5 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-slate-900 transition-colors mt-5"
+                    className="p-1.5 rounded-lg text-slate-500 hover:text-rose-500 dark:hover:text-rose-400 hover:bg-slate-200 dark:hover:bg-slate-900 transition-colors mt-5"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
@@ -301,11 +308,11 @@ export const NewPoModal: React.FC<NewPoModalProps> = ({ isOpen, onClose, onSucce
           </div>
         </div>
 
-        <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-800">
+        <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-200 dark:border-slate-800">
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold"
+            className="px-4 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-semibold"
           >
             Cancel
           </button>

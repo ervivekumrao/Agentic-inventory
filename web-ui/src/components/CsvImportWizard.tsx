@@ -14,11 +14,11 @@
  * limitations under the License.
  */
 
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import * as XLSX from 'xlsx';
 import { Upload, Download, FileText, CheckCircle2, XCircle, RefreshCw } from 'lucide-react';
 import { Modal } from './ui/Modal';
-import { apiClient, normalizeError } from '../api/client';
+import { apiClient, normalizeError, createIdempotencyKey } from '../api/client';
 import { useCan } from '../hooks/useCan';
 
 export interface BulkImportResult {
@@ -87,6 +87,8 @@ export const CsvImportWizard: React.FC<CsvImportWizardProps> = ({ isOpen, onClos
     reader.readAsArrayBuffer(file);
   };
 
+  const importKeyRef = useRef<string>(createIdempotencyKey());
+
   const handleUpload = async () => {
     if (!selectedFile) return;
     setIsUploading(true);
@@ -97,8 +99,12 @@ export const CsvImportWizard: React.FC<CsvImportWizardProps> = ({ isOpen, onClos
 
     try {
       const response = await apiClient.post<BulkImportResult>('/api/v1/inventory/import/file', formData, {
-        headers: { 'Content-Type': 'multipart/form-data' },
+        headers: {
+          'Content-Type': 'multipart/form-data',
+          'Idempotency-Key': importKeyRef.current,
+        },
       });
+      importKeyRef.current = createIdempotencyKey();
       setImportResult(response.data);
       setStep(3);
       onSuccess();
@@ -156,23 +162,23 @@ export const CsvImportWizard: React.FC<CsvImportWizardProps> = ({ isOpen, onClos
         </div>
 
         {/* Wizard Steps Indicator */}
-        <div className="flex items-center justify-between px-4 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs font-semibold">
-          <span className={step === 1 ? 'text-sky-400' : 'text-slate-500'}>1. Select File</span>
-          <span className="text-slate-700">&rarr;</span>
-          <span className={step === 2 ? 'text-sky-400' : 'text-slate-500'}>2. Preview & Validate</span>
-          <span className="text-slate-700">&rarr;</span>
-          <span className={step === 3 ? 'text-sky-400' : 'text-slate-500'}>3. Results</span>
+        <div className="flex items-center justify-between px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-semibold">
+          <span className={step === 1 ? 'text-sky-600 dark:text-sky-400' : 'text-slate-600 dark:text-slate-500'}>1. Select File</span>
+          <span className="text-slate-400 dark:text-slate-700">&rarr;</span>
+          <span className={step === 2 ? 'text-sky-600 dark:text-sky-400' : 'text-slate-600 dark:text-slate-500'}>2. Preview &amp; Validate</span>
+          <span className="text-slate-400 dark:text-slate-700">&rarr;</span>
+          <span className={step === 3 ? 'text-sky-600 dark:text-sky-400' : 'text-slate-600 dark:text-slate-500'}>3. Results</span>
         </div>
 
         {/* STEP 1: SELECT FILE */}
         {step === 1 && (
           <div className="space-y-4">
-            <div className="border-2 border-dashed border-slate-800 rounded-2xl p-8 text-center bg-slate-950/50 hover:border-sky-500/50 transition-colors">
-              <Upload className="w-10 h-10 text-sky-400 mx-auto mb-3" />
-              <p className="text-xs text-slate-200 font-semibold mb-1">
+            <div className="border-2 border-dashed border-slate-300 dark:border-slate-800 rounded-2xl p-8 text-center bg-slate-50 dark:bg-slate-950/50 hover:border-sky-500/50 transition-colors">
+              <Upload className="w-10 h-10 text-sky-600 dark:text-sky-400 mx-auto mb-3" />
+              <p className="text-xs text-slate-800 dark:text-slate-200 font-semibold mb-1">
                 Drag and drop your CSV or Excel file here, or click to browse
               </p>
-              <p className="text-[11px] text-slate-500 mb-4">Supported formats: .csv, .xlsx (Max 5MB)</p>
+              <p className="text-[11px] text-slate-600 dark:text-slate-500 mb-4">Supported formats: .csv, .xlsx (Max 5MB)</p>
 
               <input
                 type="file"
@@ -194,7 +200,7 @@ export const CsvImportWizard: React.FC<CsvImportWizardProps> = ({ isOpen, onClos
             </div>
 
             {headerError && (
-              <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs font-semibold">
+              <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-600 dark:text-rose-300 text-xs font-semibold">
                 {headerError}
               </div>
             )}
@@ -203,11 +209,11 @@ export const CsvImportWizard: React.FC<CsvImportWizardProps> = ({ isOpen, onClos
               <a
                 href="/templates/inventory_import_template.csv"
                 download
-                className="text-sky-400 hover:text-sky-300 font-semibold flex items-center gap-1.5"
+                className="text-sky-600 dark:text-sky-400 hover:text-sky-500 font-semibold flex items-center gap-1.5"
               >
                 <Download className="w-3.5 h-3.5" /> Download CSV Template
               </a>
-              <button onClick={onClose} className="px-4 py-1.5 rounded-xl bg-slate-800 text-slate-300 text-xs font-semibold">
+              <button onClick={onClose} className="px-4 py-1.5 rounded-xl bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-semibold">
                 Cancel
               </button>
             </div>
@@ -217,25 +223,25 @@ export const CsvImportWizard: React.FC<CsvImportWizardProps> = ({ isOpen, onClos
         {/* STEP 2: PREVIEW */}
         {step === 2 && (
           <div className="space-y-4">
-            <div className="flex items-center justify-between text-xs text-slate-300">
+            <div className="flex items-center justify-between text-xs text-slate-700 dark:text-slate-300">
               <span>
-                Selected File: <strong className="text-sky-400">{selectedFile?.name}</strong>
+                Selected File: <strong className="text-sky-600 dark:text-sky-400">{selectedFile?.name}</strong>
               </span>
               <span>
-                Total Rows Parsed: <strong className="text-slate-100">{totalRows}</strong>
+                Total Rows Parsed: <strong className="text-slate-900 dark:text-slate-100">{totalRows}</strong>
               </span>
             </div>
 
             {uploadError && (
-              <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs font-semibold">
+              <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-600 dark:text-rose-300 text-xs font-semibold">
                 {uploadError}
               </div>
             )}
 
-            <div className="rounded-xl bg-slate-950 border border-slate-800 overflow-x-auto max-h-60">
+            <div className="rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 overflow-x-auto max-h-60">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
-                  <tr className="bg-slate-900 border-b border-slate-800 text-slate-400 text-[11px] font-bold">
+                  <tr className="bg-slate-100 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 text-[11px] font-bold">
                     {previewRows.length > 0 &&
                       Object.keys(previewRows[0]).map((key) => (
                         <th key={key} className="px-3 py-2 uppercase">
@@ -244,9 +250,9 @@ export const CsvImportWizard: React.FC<CsvImportWizardProps> = ({ isOpen, onClos
                       ))}
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-800/60 text-slate-300">
+                <tbody className="divide-y divide-slate-200 dark:divide-slate-800/60 text-slate-700 dark:text-slate-300">
                   {previewRows.map((row, i) => (
-                    <tr key={i} className="hover:bg-slate-900/50">
+                    <tr key={i} className="hover:bg-slate-100 dark:hover:bg-slate-900/50">
                       {Object.values(row).map((val, j) => (
                         <td key={j} className="px-3 py-2 font-mono text-[11px]">
                           {String(val)}
@@ -258,10 +264,10 @@ export const CsvImportWizard: React.FC<CsvImportWizardProps> = ({ isOpen, onClos
               </table>
             </div>
 
-            <p className="text-[11px] text-slate-500 italic">Showing preview of first 20 rows.</p>
+            <p className="text-[11px] text-slate-600 dark:text-slate-500 italic">Showing preview of first 20 rows.</p>
 
-            <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-800">
-              <button onClick={handleReset} className="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-semibold">
+            <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-200 dark:border-slate-800">
+              <button onClick={handleReset} className="px-4 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-semibold">
                 Back
               </button>
               <button
@@ -281,37 +287,37 @@ export const CsvImportWizard: React.FC<CsvImportWizardProps> = ({ isOpen, onClos
             <div
               className={`p-4 rounded-xl border flex items-start gap-3 ${
                 importResult.success
-                  ? 'bg-emerald-950/50 border-emerald-500/40 text-emerald-200'
-                  : 'bg-rose-950/50 border-rose-500/40 text-rose-200'
+                  ? 'bg-emerald-500/10 border-emerald-500/40 text-emerald-800 dark:text-emerald-200'
+                  : 'bg-rose-500/10 border-rose-500/40 text-rose-800 dark:text-rose-200'
               }`}
             >
               {importResult.success ? (
-                <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
+                <CheckCircle2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
               ) : (
-                <XCircle className="w-5 h-5 text-rose-400 shrink-0 mt-0.5" />
+                <XCircle className="w-5 h-5 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
               )}
               <div>
                 <h4 className="font-bold text-sm mb-1">{importResult.message}</h4>
                 <div className="grid grid-cols-3 gap-4 text-xs mt-2 font-semibold">
-                  <div>Imported: <strong className="text-white">{importResult.importedRecords}</strong></div>
-                  <div>Failed: <strong className="text-white">{importResult.failedRecords}</strong></div>
-                  <div>Duration: <strong className="text-white">{importResult.durationMs} ms</strong></div>
+                  <div>Imported: <strong className="text-slate-900 dark:text-white">{importResult.importedRecords}</strong></div>
+                  <div>Failed: <strong className="text-slate-900 dark:text-white">{importResult.failedRecords}</strong></div>
+                  <div>Duration: <strong className="text-slate-900 dark:text-white">{importResult.durationMs} ms</strong></div>
                 </div>
               </div>
             </div>
 
             {importResult.errors && importResult.errors.length > 0 && (
               <div className="space-y-2">
-                <div className="flex items-center justify-between text-xs font-bold text-slate-300">
+                <div className="flex items-center justify-between text-xs font-bold text-slate-700 dark:text-slate-300">
                   <span>Row-Level Errors ({importResult.errors.length})</span>
                   <button
                     onClick={handleDownloadErrors}
-                    className="text-sky-400 hover:text-sky-300 text-[11px] font-semibold flex items-center gap-1"
+                    className="text-sky-600 dark:text-sky-400 hover:text-sky-500 text-[11px] font-semibold flex items-center gap-1"
                   >
                     <Download className="w-3.5 h-3.5" /> Download Error Log
                   </button>
                 </div>
-                <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 font-mono text-[11px] text-rose-400 max-h-40 overflow-y-auto space-y-1">
+                <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 font-mono text-[11px] text-rose-600 dark:text-rose-400 max-h-40 overflow-y-auto space-y-1">
                   {importResult.errors.map((err, idx) => (
                     <div key={idx}>{err}</div>
                   ))}
@@ -319,10 +325,10 @@ export const CsvImportWizard: React.FC<CsvImportWizardProps> = ({ isOpen, onClos
               </div>
             )}
 
-            <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-800">
+            <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-200 dark:border-slate-800">
               <button
                 onClick={handleReset}
-                className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-semibold"
+                className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-semibold"
               >
                 <RefreshCw className="w-3.5 h-3.5" /> Import Another File
               </button>

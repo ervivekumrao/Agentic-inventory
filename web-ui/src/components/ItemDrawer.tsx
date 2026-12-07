@@ -14,12 +14,12 @@
  * limitations under the License.
  */
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { X, Edit3, SlidersHorizontal, History, Trash2, AlertTriangle, RefreshCw, ChevronLeft, ChevronRight, MapPin, ArrowRightLeft } from 'lucide-react';
 import { InventoryItem, LocationEntity, StockPosition, StockTransaction, PagedResponse } from '../api/types';
 import { updateInventoryItem, adjustStock, deleteInventoryItem, getInventoryTransactions, getInventoryBySku, getInventoryLocations, transferStock } from '../api/inventory';
 import { getLocations } from '../api/locations';
-import { normalizeError } from '../api/client';
+import { normalizeError, createIdempotencyKey } from '../api/client';
 import { useCan } from '../hooks/useCan';
 
 export type DrawerTab = 'details' | 'adjust' | 'locations' | 'history';
@@ -83,6 +83,9 @@ export const ItemDrawer: React.FC<ItemDrawerProps> = ({ isOpen, item, onClose, o
   const [transferError, setTransferError] = useState<string | null>(null);
   const [transferSuccess, setTransferSuccess] = useState<string | null>(null);
 
+  const adjustKeyRef = useRef<string>(createIdempotencyKey());
+  const transferKeyRef = useRef<string>(createIdempotencyKey());
+
   const canDelete = useCan('inventory:delete');
   const canAdjust = useCan('inventory:adjust');
 
@@ -108,6 +111,8 @@ export const ItemDrawer: React.FC<ItemDrawerProps> = ({ isOpen, item, onClose, o
       setToLocationId('');
       setTransferQty(1);
       setTransferRefId('');
+      adjustKeyRef.current = createIdempotencyKey();
+      transferKeyRef.current = createIdempotencyKey();
       setTransferError(null);
       setTransferSuccess(null);
       fetchLocations();
@@ -190,13 +195,17 @@ export const ItemDrawer: React.FC<ItemDrawerProps> = ({ isOpen, item, onClose, o
 
     setIsTransferring(true);
     try {
-      const res = await transferStock({
-        sku: currentItem.sku,
-        fromLocationId,
-        toLocationId,
-        quantity: qty,
-        referenceId: transferRefId.trim() || undefined,
-      });
+      const res = await transferStock(
+        {
+          sku: currentItem.sku,
+          fromLocationId,
+          toLocationId,
+          quantity: qty,
+          referenceId: transferRefId.trim() || undefined,
+        },
+        transferKeyRef.current
+      );
+      transferKeyRef.current = createIdempotencyKey();
       setTransferSuccess(`Transferred ${res.transferredQuantity} units from ${res.fromLocationId} to ${res.toLocationId} (Ref: ${res.referenceId})`);
       setTransferQty(1);
       setTransferRefId('');
@@ -277,11 +286,16 @@ export const ItemDrawer: React.FC<ItemDrawerProps> = ({ isOpen, item, onClose, o
 
     setIsAdjusting(true);
     try {
-      const updated = await adjustStock(currentItem.sku, {
-        quantityChange: changeVal,
-        transactionType,
-        referenceId: referenceId.trim() || 'UI-ADJUSTMENT',
-      });
+      const updated = await adjustStock(
+        currentItem.sku,
+        {
+          quantityChange: changeVal,
+          transactionType,
+          referenceId: referenceId.trim() || 'UI-ADJUSTMENT',
+        },
+        adjustKeyRef.current
+      );
+      adjustKeyRef.current = createIdempotencyKey();
       setCurrentItem(updated);
       setAdjustSuccess(true);
       setQuantityChange(0);
@@ -316,45 +330,45 @@ export const ItemDrawer: React.FC<ItemDrawerProps> = ({ isOpen, item, onClose, o
   const resultingQty = currentItem.quantity + (Number(quantityChange) || 0);
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-slate-950/80 backdrop-blur-sm animate-fadeIn">
-      <div className="w-full max-w-lg bg-slate-900 border-l border-slate-800 shadow-2xl flex flex-col h-full overflow-hidden">
+    <div className="fixed inset-0 z-50 flex justify-end bg-slate-950/60 dark:bg-slate-950/80 backdrop-blur-sm animate-fadeIn">
+      <div className="w-full max-w-lg bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col h-full overflow-hidden text-slate-900 dark:text-slate-100 transition-colors">
         {/* Drawer Header */}
-        <div className="p-6 border-b border-slate-800 bg-slate-950/60 flex items-center justify-between">
+        <div className="p-6 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 flex items-center justify-between">
           <div>
             <div className="flex items-center gap-2 mb-1">
-              <span className="font-mono font-bold text-sky-400 text-sm px-2.5 py-0.5 rounded bg-sky-500/10 border border-sky-500/20">
+              <span className="font-mono font-bold text-sky-600 dark:text-sky-400 text-sm px-2.5 py-0.5 rounded bg-sky-500/10 border border-sky-500/20">
                 {currentItem.sku}
               </span>
               <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
                 currentItem.quantity <= currentItem.reorderThreshold
-                  ? 'bg-amber-500/10 text-amber-400 border border-amber-500/30'
-                  : 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/30'
+                  ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/30'
+                  : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30'
               }`}>
                 {currentItem.quantity <= currentItem.reorderThreshold ? 'LOW STOCK' : 'HEALTHY'}
               </span>
             </div>
-            <p className="text-xs text-slate-400">
-              Current Stock: <strong className="text-slate-100">{currentItem.quantity.toLocaleString()} units</strong>
+            <p className="text-xs text-slate-600 dark:text-slate-400">
+              Current Stock: <strong className="text-slate-900 dark:text-slate-100">{currentItem.quantity.toLocaleString()} units</strong>
             </p>
           </div>
 
           <button
             onClick={onClose}
             aria-label="Close drawer"
-            className="p-1.5 rounded-xl text-slate-400 hover:text-slate-100 hover:bg-slate-800 transition-colors"
+            className="p-1.5 rounded-xl text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-200 dark:hover:bg-slate-800 transition-colors"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Tab Navigation */}
-        <div className="flex border-b border-slate-800 bg-slate-950/40 px-6 gap-2">
+        <div className="flex border-b border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-950/40 px-6 gap-2">
           <button
             onClick={() => setActiveTab('details')}
             className={`flex items-center gap-2 px-3 py-3 text-xs font-semibold border-b-2 transition-all ${
               activeTab === 'details'
-                ? 'border-sky-500 text-sky-400'
-                : 'border-transparent text-slate-400 hover:text-slate-200'
+                ? 'border-sky-500 text-sky-600 dark:text-sky-400'
+                : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
             }`}
           >
             <Edit3 className="w-4 h-4" /> Details / Edit
@@ -363,8 +377,8 @@ export const ItemDrawer: React.FC<ItemDrawerProps> = ({ isOpen, item, onClose, o
             onClick={() => setActiveTab('adjust')}
             className={`flex items-center gap-2 px-3 py-3 text-xs font-semibold border-b-2 transition-all ${
               activeTab === 'adjust'
-                ? 'border-sky-500 text-sky-400'
-                : 'border-transparent text-slate-400 hover:text-slate-200'
+                ? 'border-sky-500 text-sky-600 dark:text-sky-400'
+                : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
             }`}
           >
             <SlidersHorizontal className="w-4 h-4" /> Adjust Stock
@@ -373,8 +387,8 @@ export const ItemDrawer: React.FC<ItemDrawerProps> = ({ isOpen, item, onClose, o
             onClick={() => setActiveTab('locations')}
             className={`flex items-center gap-2 px-3 py-3 text-xs font-semibold border-b-2 transition-all ${
               activeTab === 'locations'
-                ? 'border-sky-500 text-sky-400'
-                : 'border-transparent text-slate-400 hover:text-slate-200'
+                ? 'border-sky-500 text-sky-600 dark:text-sky-400'
+                : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
             }`}
           >
             <MapPin className="w-4 h-4" /> Locations
@@ -383,8 +397,8 @@ export const ItemDrawer: React.FC<ItemDrawerProps> = ({ isOpen, item, onClose, o
             onClick={() => setActiveTab('history')}
             className={`flex items-center gap-2 px-3 py-3 text-xs font-semibold border-b-2 transition-all ${
               activeTab === 'history'
-                ? 'border-sky-500 text-sky-400'
-                : 'border-transparent text-slate-400 hover:text-slate-200'
+                ? 'border-sky-500 text-sky-600 dark:text-sky-400'
+                : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
             }`}
           >
             <History className="w-4 h-4" /> History
@@ -424,27 +438,27 @@ export const ItemDrawer: React.FC<ItemDrawerProps> = ({ isOpen, item, onClose, o
 
               <form onSubmit={handleUpdate} className="space-y-4">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-400 mb-1">SKU Code (Read Only)</label>
+                  <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">SKU Code (Read Only)</label>
                   <input
                     type="text"
                     disabled
                     value={currentItem.sku}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-slate-400 text-xs cursor-not-allowed font-mono"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 text-xs cursor-not-allowed font-mono"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-400 mb-1">Current Stock Quantity</label>
+                  <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Current Stock Quantity</label>
                   <input
                     type="text"
                     disabled
                     value={`${currentItem.quantity} units`}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-slate-400 text-xs cursor-not-allowed font-bold"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 text-xs cursor-not-allowed font-bold"
                   />
                 </div>
 
                 <div>
-                  <label htmlFor="edit-reorder" className="block text-xs font-semibold text-slate-300 mb-1">
+                  <label htmlFor="edit-reorder" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                     Reorder Threshold
                   </label>
                   <input
@@ -453,19 +467,19 @@ export const ItemDrawer: React.FC<ItemDrawerProps> = ({ isOpen, item, onClose, o
                     min={0}
                     value={reorderThreshold}
                     onChange={(e) => setReorderThreshold(parseInt(e.target.value, 10) || 0)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-100 focus:outline-none focus:border-sky-500"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500"
                   />
                 </div>
 
                 <div>
-                  <label htmlFor="edit-location" className="block text-xs font-semibold text-slate-300 mb-1">
+                  <label htmlFor="edit-location" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                     Warehouse Facility
                   </label>
                   <select
                     id="edit-location"
                     value={warehouseLocation}
                     onChange={(e) => setWarehouseLocation(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-100 focus:outline-none focus:border-sky-500"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500"
                   >
                     {locations.map((loc) => (
                       <option key={loc.code} value={loc.code}>
@@ -509,14 +523,14 @@ export const ItemDrawer: React.FC<ItemDrawerProps> = ({ isOpen, item, onClose, o
                         value={confirmSkuInput}
                         onChange={(e) => setConfirmSkuInput(e.target.value)}
                         placeholder={currentItem.sku}
-                        className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-rose-500/50 text-xs text-slate-100 focus:outline-none"
+                        className="w-full px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-950 border border-rose-500/50 text-xs text-slate-900 dark:text-slate-100 focus:outline-none"
                       />
-                      {deleteError && <p className="text-xs text-rose-400 font-medium">{deleteError}</p>}
+                      {deleteError && <p className="text-xs text-rose-500 dark:text-rose-400 font-medium">{deleteError}</p>}
                       <div className="flex items-center gap-2">
                         <button
                           type="button"
                           onClick={() => setShowDeleteConfirm(false)}
-                          className="px-3 py-1.5 rounded-lg bg-slate-800 text-slate-300 text-xs font-medium"
+                          className="px-3 py-1.5 rounded-lg bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-medium"
                         >
                           Cancel
                         </button>
@@ -540,19 +554,19 @@ export const ItemDrawer: React.FC<ItemDrawerProps> = ({ isOpen, item, onClose, o
           {activeTab === 'adjust' && (
             <form onSubmit={handleAdjust} className="space-y-4">
               {adjustError && (
-                <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs font-medium">
+                <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-600 dark:text-rose-300 text-xs font-medium">
                   {adjustError}
                 </div>
               )}
 
               {adjustSuccess && (
-                <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs font-medium">
+                <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-600 dark:text-emerald-300 text-xs font-medium">
                   Stock adjusted successfully!
                 </div>
               )}
 
               <div>
-                <label htmlFor="adjust-qty" className="block text-xs font-semibold text-slate-300 mb-1">
+                <label htmlFor="adjust-qty" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                   Quantity Change (+ / -)
                 </label>
                 <input
@@ -561,22 +575,22 @@ export const ItemDrawer: React.FC<ItemDrawerProps> = ({ isOpen, item, onClose, o
                   value={quantityChange}
                   onChange={(e) => setQuantityChange(e.target.value === '' ? '' : parseInt(e.target.value, 10))}
                   placeholder="e.g. +10 or -5"
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-100 focus:outline-none focus:border-sky-500"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500"
                 />
-                <p className={`mt-1.5 text-xs font-semibold ${resultingQty < 0 ? 'text-rose-400' : 'text-slate-400'}`}>
-                  Resulting Quantity: <strong className="text-slate-100">{resultingQty} units</strong>
+                <p className={`mt-1.5 text-xs font-semibold ${resultingQty < 0 ? 'text-rose-500 dark:text-rose-400' : 'text-slate-600 dark:text-slate-400'}`}>
+                  Resulting Quantity: <strong className="text-slate-900 dark:text-slate-100">{resultingQty} units</strong>
                 </p>
               </div>
 
               <div>
-                <label htmlFor="adjust-type" className="block text-xs font-semibold text-slate-300 mb-1">
+                <label htmlFor="adjust-type" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                   Transaction Type
                 </label>
                 <select
                   id="adjust-type"
                   value={transactionType}
                   onChange={(e) => setTransactionType(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-100 focus:outline-none focus:border-sky-500"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500"
                 >
                   {TRANSACTION_TYPES.map((t) => (
                     <option key={t.value} value={t.value}>
@@ -587,7 +601,7 @@ export const ItemDrawer: React.FC<ItemDrawerProps> = ({ isOpen, item, onClose, o
               </div>
 
               <div>
-                <label htmlFor="adjust-ref" className="block text-xs font-semibold text-slate-300 mb-1">
+                <label htmlFor="adjust-ref" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                   Reference ID (Optional)
                 </label>
                 <input
@@ -597,7 +611,7 @@ export const ItemDrawer: React.FC<ItemDrawerProps> = ({ isOpen, item, onClose, o
                   onChange={(e) => setReferenceId(e.target.value)}
                   placeholder="e.g. PO-1002 or AUDIT-2026"
                   maxLength={100}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-100 focus:outline-none focus:border-sky-500"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500"
                 />
               </div>
 
@@ -615,17 +629,17 @@ export const ItemDrawer: React.FC<ItemDrawerProps> = ({ isOpen, item, onClose, o
           {activeTab === 'locations' && (
             <div className="space-y-6">
               <div>
-                <h4 className="text-xs font-bold text-slate-200 mb-2 flex items-center gap-1.5">
-                  <MapPin className="w-4 h-4 text-sky-400" /> Per-Location Stock Positions
+                <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200 mb-2 flex items-center gap-1.5">
+                  <MapPin className="w-4 h-4 text-sky-600 dark:text-sky-400" /> Per-Location Stock Positions
                 </h4>
                 {isLoadingPositions ? (
                   <div className="text-center py-6 text-slate-500 text-xs flex items-center justify-center gap-2">
-                    <RefreshCw className="w-4 h-4 animate-spin text-sky-400" /> Loading locations...
+                    <RefreshCw className="w-4 h-4 animate-spin text-sky-500" /> Loading locations...
                   </div>
                 ) : stockPositions.length > 0 ? (
-                  <div className="rounded-xl bg-slate-950 border border-slate-800 overflow-x-auto">
+                  <div className="rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 overflow-x-auto">
                     <table className="w-full text-left text-xs">
-                      <thead className="bg-slate-900/70 text-slate-400 border-b border-slate-800">
+                      <thead className="bg-slate-100 dark:bg-slate-900/70 text-slate-600 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
                         <tr>
                           <th className="px-3 py-2 font-semibold">Location</th>
                           <th className="px-3 py-2 font-semibold">Lot</th>
@@ -634,53 +648,53 @@ export const ItemDrawer: React.FC<ItemDrawerProps> = ({ isOpen, item, onClose, o
                           <th className="px-3 py-2 font-semibold text-right">ATP</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-slate-800/70 text-slate-200">
+                      <tbody className="divide-y divide-slate-200 dark:divide-slate-800/70 text-slate-800 dark:text-slate-200">
                         {stockPositions.map((pos) => (
                           <tr key={`${pos.locationId}-${pos.lotId}`}>
                             <td className="px-3 py-2 font-medium">{pos.locationId}</td>
-                            <td className="px-3 py-2 font-mono text-[11px] text-slate-400">{pos.lotId}</td>
+                            <td className="px-3 py-2 font-mono text-[11px] text-slate-600 dark:text-slate-400">{pos.lotId}</td>
                             <td className="px-3 py-2 text-right font-semibold">{pos.onHandQuantity}</td>
-                            <td className="px-3 py-2 text-right text-amber-300">{pos.reservedQuantity}</td>
-                            <td className="px-3 py-2 text-right text-emerald-400 font-semibold">{pos.availableToPromise}</td>
+                            <td className="px-3 py-2 text-right text-amber-600 dark:text-amber-300">{pos.reservedQuantity}</td>
+                            <td className="px-3 py-2 text-right text-emerald-600 dark:text-emerald-400 font-semibold">{pos.availableToPromise}</td>
                           </tr>
                         ))}
                       </tbody>
                     </table>
                   </div>
                 ) : (
-                  <p className="text-xs text-slate-400 p-3 rounded-xl bg-slate-950 border border-slate-800">
-                    No multi-location breakdown recorded yet (primary warehouse: <strong className="text-slate-200">{currentItem.warehouseLocation}</strong>).
+                  <p className="text-xs text-slate-600 dark:text-slate-400 p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
+                    No multi-location breakdown recorded yet (primary warehouse: <strong className="text-slate-800 dark:text-slate-200">{currentItem.warehouseLocation}</strong>).
                   </p>
                 )}
               </div>
 
               {canAdjust && (
-                <form onSubmit={handleTransfer} className="space-y-3 pt-4 border-t border-slate-800/80">
-                  <h4 className="text-xs font-bold text-slate-200 flex items-center gap-1.5">
-                    <ArrowRightLeft className="w-4 h-4 text-sky-400" /> Transfer Stock Between Locations
+                <form onSubmit={handleTransfer} className="space-y-3 pt-4 border-t border-slate-200 dark:border-slate-800/80">
+                  <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+                    <ArrowRightLeft className="w-4 h-4 text-sky-600 dark:text-sky-400" /> Transfer Stock Between Locations
                   </h4>
 
                   {transferError && (
-                    <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs">
+                    <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-600 dark:text-rose-300 text-xs">
                       {transferError}
                     </div>
                   )}
                   {transferSuccess && (
-                    <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs">
+                    <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-600 dark:text-emerald-300 text-xs">
                       {transferSuccess}
                     </div>
                   )}
 
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label htmlFor="transfer-from" className="block text-xs font-semibold text-slate-300 mb-1">
+                      <label htmlFor="transfer-from" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                         From Location
                       </label>
                       <select
                         id="transfer-from"
                         value={fromLocationId}
                         onChange={(e) => setFromLocationId(e.target.value)}
-                        className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-100 focus:outline-none focus:border-sky-500"
+                        className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500"
                       >
                         <option value="">Select source...</option>
                         {Array.from(new Set([
@@ -696,14 +710,14 @@ export const ItemDrawer: React.FC<ItemDrawerProps> = ({ isOpen, item, onClose, o
                     </div>
 
                     <div>
-                      <label htmlFor="transfer-to" className="block text-xs font-semibold text-slate-300 mb-1">
+                      <label htmlFor="transfer-to" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                         To Location
                       </label>
                       <select
                         id="transfer-to"
                         value={toLocationId}
                         onChange={(e) => setToLocationId(e.target.value)}
-                        className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-100 focus:outline-none focus:border-sky-500"
+                        className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500"
                       >
                         <option value="">Select destination...</option>
                         {Array.from(new Set([
@@ -720,7 +734,7 @@ export const ItemDrawer: React.FC<ItemDrawerProps> = ({ isOpen, item, onClose, o
 
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label htmlFor="transfer-qty" className="block text-xs font-semibold text-slate-300 mb-1">
+                      <label htmlFor="transfer-qty" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                         Transfer Quantity
                       </label>
                       <input
@@ -729,11 +743,11 @@ export const ItemDrawer: React.FC<ItemDrawerProps> = ({ isOpen, item, onClose, o
                         min={1}
                         value={transferQty}
                         onChange={(e) => setTransferQty(e.target.value === '' ? '' : parseInt(e.target.value, 10))}
-                        className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-100 focus:outline-none focus:border-sky-500"
+                        className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500"
                       />
                     </div>
                     <div>
-                      <label htmlFor="transfer-ref" className="block text-xs font-semibold text-slate-300 mb-1">
+                      <label htmlFor="transfer-ref" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                         Transfer Reference (Optional)
                       </label>
                       <input
@@ -743,7 +757,7 @@ export const ItemDrawer: React.FC<ItemDrawerProps> = ({ isOpen, item, onClose, o
                         onChange={(e) => setTransferRefId(e.target.value)}
                         placeholder="e.g. XFER-1001"
                         maxLength={100}
-                        className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-100 focus:outline-none focus:border-sky-500"
+                        className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500"
                       />
                     </div>
                   </div>
@@ -765,19 +779,19 @@ export const ItemDrawer: React.FC<ItemDrawerProps> = ({ isOpen, item, onClose, o
             <div className="space-y-4">
               {isLoadingHistory ? (
                 <div className="text-center py-8 text-slate-500 text-xs flex items-center justify-center gap-2">
-                  <RefreshCw className="w-4 h-4 animate-spin text-sky-400" /> Loading transaction history...
+                  <RefreshCw className="w-4 h-4 animate-spin text-sky-500" /> Loading transaction history...
                 </div>
               ) : transactions && transactions.content.length > 0 ? (
                 <div className="space-y-3">
-                  <div className="divide-y divide-slate-800/80 rounded-xl bg-slate-950 border border-slate-800 overflow-hidden">
+                  <div className="divide-y divide-slate-200 dark:divide-slate-800/80 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 overflow-hidden">
                     {transactions.content.map((tx, idx) => (
                       <div key={tx.id || idx} className="p-3 flex items-center justify-between text-xs">
                         <div>
                           <div className="flex items-center gap-2">
-                            <span className="font-bold text-slate-200">
+                            <span className="font-bold text-slate-800 dark:text-slate-200">
                               {tx.quantityChange > 0 ? `+${tx.quantityChange}` : tx.quantityChange} units
                             </span>
-                            <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-800 text-slate-300 border border-slate-700">
+                            <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-700">
                               {tx.transactionType}
                             </span>
                           </div>
@@ -793,16 +807,23 @@ export const ItemDrawer: React.FC<ItemDrawerProps> = ({ isOpen, item, onClose, o
                   </div>
 
                   {/* Pagination controls */}
-                  <div className="flex items-center justify-between text-xs text-slate-400 pt-2">
+                  <div className="flex items-center justify-between text-xs text-slate-600 dark:text-slate-400 pt-2">
                     <span>
-                      Page <strong className="text-slate-200">{historyPage + 1}</strong> of{' '}
-                      <strong className="text-slate-200">{transactions.totalPages}</strong>
+                      Page <strong className="text-slate-800 dark:text-slate-200">{historyPage + 1}</strong> of{' '}
+                      <strong className="text-slate-800 dark:text-slate-200">{transactions.totalPages}</strong>
                     </span>
                     <div className="flex items-center gap-2">
                       <button
                         onClick={() => setHistoryPage((p) => Math.max(0, p - 1))}
                         disabled={historyPage === 0}
-                        className="p-1.5 rounded-lg bg-slate-800 border border-slate-700 text-slate-300 disabled:opacity-40"
+                        className="p-1.5 rounded-lg bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 disabled:opacity-40"
+                      >
+                        <ChevronLeft className="w-4 h-4" />
+                      </button>
+                      <button
+                        onClick={() => setHistoryPage((p) => p + 1)}
+                        disabled={transactions.last}
+                        className="p-1.5 rounded-lg bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 disabled:opacity-40"
                       >
                         <ChevronLeft className="w-4 h-4" />
                       </button>

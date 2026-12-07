@@ -90,7 +90,7 @@ describe('API Endpoint Wrappers', () => {
       quantity: 10,
       reorderThreshold: 2,
       warehouseLocation: 'WH-1',
-    });
+    }, 'key-1');
     expect(apiClient.post).toHaveBeenCalledWith(
       '/api/v1/inventory',
       {
@@ -99,7 +99,7 @@ describe('API Endpoint Wrappers', () => {
         reorderThreshold: 2,
         warehouseLocation: 'WH-1',
       },
-      { headers: expect.objectContaining({ 'Idempotency-Key': expect.any(String) }) }
+      { headers: { 'Idempotency-Key': 'key-1' } }
     );
 
     await updateInventoryItem('SKU/1', { reorderThreshold: 5, warehouseLocation: 'WH-2' });
@@ -108,14 +108,14 @@ describe('API Endpoint Wrappers', () => {
       warehouseLocation: 'WH-2',
     });
 
-    await adjustStock('SKU/1', { quantityChange: -2, transactionType: 'OUTBOUND' });
+    await adjustStock('SKU/1', { quantityChange: -2, transactionType: 'OUTBOUND' }, 'key-2');
     expect(apiClient.post).toHaveBeenCalledWith(
       '/api/v1/inventory/SKU%2F1/adjust',
       {
         quantityChange: -2,
         transactionType: 'OUTBOUND',
       },
-      { headers: expect.objectContaining({ 'Idempotency-Key': expect.any(String) }) }
+      { headers: { 'Idempotency-Key': 'key-2' } }
     );
 
     await deleteInventoryItem('SKU/1');
@@ -134,7 +134,7 @@ describe('API Endpoint Wrappers', () => {
       fromLocationId: 'WH-1',
       toLocationId: 'WH-2',
       quantity: 3,
-    });
+    }, 'key-3');
     expect(apiClient.post).toHaveBeenCalledWith(
       '/api/v1/inventory/transfers',
       {
@@ -143,7 +143,7 @@ describe('API Endpoint Wrappers', () => {
         toLocationId: 'WH-2',
         quantity: 3,
       },
-      { headers: expect.objectContaining({ 'Idempotency-Key': expect.any(String) }) }
+      { headers: { 'Idempotency-Key': 'key-3' } }
     );
   });
 
@@ -186,18 +186,26 @@ describe('API Endpoint Wrappers', () => {
       orderNumber: 'PO-100',
       supplierCode: 'SUP-1',
       items: [{ sku: 'SKU-1', orderedQuantity: 10 }],
-    });
-    expect(apiClient.post).toHaveBeenCalledWith('/api/v1/inventory/po', {
-      orderNumber: 'PO-100',
-      supplierCode: 'SUP-1',
-      items: [{ sku: 'SKU-1', orderedQuantity: 10 }],
-    });
+    }, 'key-4');
+    expect(apiClient.post).toHaveBeenCalledWith(
+      '/api/v1/inventory/po',
+      {
+        orderNumber: 'PO-100',
+        supplierCode: 'SUP-1',
+        items: [{ sku: 'SKU-1', orderedQuantity: 10 }],
+      },
+      { headers: { 'Idempotency-Key': 'key-4' } }
+    );
 
     await approvePurchaseOrder('PO/100');
     expect(apiClient.post).toHaveBeenCalledWith('/api/v1/inventory/po/PO%2F100/approve');
 
-    await receivePurchaseOrder('PO/100');
-    expect(apiClient.post).toHaveBeenCalledWith('/api/v1/inventory/po/PO%2F100/receive');
+    await receivePurchaseOrder('PO/100', 'key-5');
+    expect(apiClient.post).toHaveBeenCalledWith(
+      '/api/v1/inventory/po/PO%2F100/receive',
+      undefined,
+      { headers: { 'Idempotency-Key': 'key-5' } }
+    );
 
     await getSystemAbout();
     expect(apiClient.get).toHaveBeenCalledWith('/api/v1/system/about');

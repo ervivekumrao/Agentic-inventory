@@ -112,7 +112,7 @@ describe('PurchaseOrdersView Component', () => {
     fireEvent.click(receiveBtn);
 
     await waitFor(() => {
-      expect(purchaseOrdersApi.receivePurchaseOrder).toHaveBeenCalledWith('PO-0001');
+      expect(purchaseOrdersApi.receivePurchaseOrder).toHaveBeenCalledWith('PO-0001', expect.any(String));
     });
   });
 });

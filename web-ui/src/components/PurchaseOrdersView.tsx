@@ -19,6 +19,7 @@ import { ShoppingCart, Plus, RefreshCw, FileText, CheckCircle2, Clock, AlertCirc
 import { getPurchaseOrders, receivePurchaseOrder, approvePurchaseOrder } from '../api/purchaseOrders';
 import { getSuppliers } from '../api/suppliers';
 import { PurchaseOrder, Supplier } from '../api/types';
+import { createIdempotencyKey } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useCan } from '../hooks/useCan';
 import { NewPoModal } from './NewPoModal';
@@ -78,7 +79,7 @@ export const PurchaseOrdersView: React.FC = () => {
 
   const handleReceive = async (orderNumber: string) => {
     try {
-      await receivePurchaseOrder(orderNumber);
+      await receivePurchaseOrder(orderNumber, createIdempotencyKey());
       fetchOrders();
     } catch (err: any) {
       alert(`Receive failed: ${err.message}`);

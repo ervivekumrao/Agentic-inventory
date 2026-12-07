@@ -44,6 +44,12 @@ public class SystemAboutController {
         this.buildPropertiesProvider = buildPropertiesProvider;
     }
 
+    @Value("${app.product-name:${APP_PRODUCT_NAME:Agentic Inventory}}")
+    private String configuredProductName = "Agentic Inventory";
+
+    @Value("${app.email-domain:${APP_EMAIL_DOMAIN:agenticinventory.com}}")
+    private String configuredEmailDomain = "agenticinventory.com";
+
     @GetMapping("/about")
     @PreAuthorize("isAuthenticated()")
     @Operation(summary = "Get public project and build metadata for the About dialog")
@@ -54,7 +60,7 @@ public class SystemAboutController {
 
         String appName = (buildProperties != null && buildProperties.getName() != null)
                 ? buildProperties.getName()
-                : "Agentic Inventory";
+                : configuredProductName;
         String appVersion = (buildProperties != null && buildProperties.getVersion() != null)
                 ? buildProperties.getVersion()
                 : "0.0.1-alpha";
@@ -71,6 +77,7 @@ public class SystemAboutController {
 
         return ResponseEntity.ok(new SystemAboutResponse(
                 appName,
+                configuredEmailDomain,
                 appVersion,
                 buildNumber,
                 buildTime,
@@ -126,7 +133,7 @@ public class SystemAboutController {
         }
         boolean isPrivileged = authentication.getAuthorities().stream().anyMatch(a -> {
             String role = a.getAuthority().toUpperCase();
-            return role.equals("ROLE_ADMIN") || role.equals("ADMIN") || role.equals("ROLE_MANAGER") || role.equals("MANAGER");
+            return role.equals("ROLE_ADMIN") || role.equals("ADMIN");
         });
         if (!isPrivileged) {
             return ResponseEntity.ok(List.of());
@@ -156,6 +163,7 @@ public class SystemAboutController {
 
     public record SystemAboutResponse(
             String name,
+            String emailDomain,
             String version,
             String buildNumber,
             String buildTime,

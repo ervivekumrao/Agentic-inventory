@@ -26,6 +26,7 @@ import * as locationsApi from '../api/locations';
 vi.mock('../api/inventory');
 vi.mock('../api/locations');
 vi.mock('../api/client', () => ({
+  createIdempotencyKey: () => 'mock-idemp-key',
   normalizeError: (err: any) => {
     if (err?.response?.status === 409) {
       return { status: 409, message: 'Someone else changed this item. Reload required before saving.' };
@@ -133,11 +134,15 @@ describe('ItemDrawer Component', () => {
     fireEvent.click(submitBtn);
 
     await waitFor(() => {
-      expect(inventoryApi.adjustStock).toHaveBeenCalledWith('TEST-SKU-200', {
-        quantityChange: 10,
-        transactionType: 'ADJUSTMENT',
-        referenceId: 'CYCLE-COUNT-01',
-      });
+      expect(inventoryApi.adjustStock).toHaveBeenCalledWith(
+        'TEST-SKU-200',
+        {
+          quantityChange: 10,
+          transactionType: 'ADJUSTMENT',
+          referenceId: 'CYCLE-COUNT-01',
+        },
+        expect.any(String)
+      );
     });
   });
 
@@ -218,13 +223,16 @@ describe('ItemDrawer Component', () => {
     fireEvent.click(executeBtn);
 
     await waitFor(() => {
-      expect(inventoryApi.transferStock).toHaveBeenCalledWith({
-        sku: 'TEST-SKU-200',
-        fromLocationId: 'WH-1',
-        toLocationId: 'WH-2',
-        quantity: 15,
-        referenceId: undefined,
-      });
+      expect(inventoryApi.transferStock).toHaveBeenCalledWith(
+        {
+          sku: 'TEST-SKU-200',
+          fromLocationId: 'WH-1',
+          toLocationId: 'WH-2',
+          quantity: 15,
+          referenceId: undefined,
+        },
+        expect.any(String)
+      );
     });
   });
 });

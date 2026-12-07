@@ -101,7 +101,8 @@ describe('AddItemModal Component', () => {
           quantity: 50,
           reorderThreshold: 10,
           warehouseLocation: 'WH-1',
-        })
+        }),
+        expect.any(String)
       );
       expect(onSuccessMock).toHaveBeenCalled();
       expect(onCloseMock).toHaveBeenCalled();
@@ -151,7 +152,8 @@ describe('AddItemModal Component', () => {
         expect.objectContaining({
           sku: 'SKU-FALLBACK-1',
           warehouseLocation: 'Warehouse-North',
-        })
+        }),
+        expect.any(String)
       );
     });
   });

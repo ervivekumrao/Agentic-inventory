@@ -555,7 +555,7 @@ export const LoggingAdmin: React.FC = () => {
             <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
               <div className="text-slate-500 dark:text-slate-400">Hot SKUs</div>
               <div className="font-mono font-semibold text-slate-800 dark:text-slate-200 mt-0.5 truncate">
-                {capabilities.hotSkus.length > 0 ? capabilities.hotSkus.join(', ') : 'None'}
+                {capabilities.hotSkus && capabilities.hotSkus.length > 0 ? capabilities.hotSkus.join(', ') : 'None'}
               </div>
             </div>
           </div>

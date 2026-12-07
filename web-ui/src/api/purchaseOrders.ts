@@ -27,8 +27,10 @@ export async function getPurchaseOrder(orderNumber: string): Promise<PurchaseOrd
   return response.data;
 }
 
-export async function createPurchaseOrder(req: CreatePurchaseOrderRequest): Promise<PurchaseOrder> {
-  const response = await apiClient.post<PurchaseOrder>('/api/v1/inventory/po', req);
+export async function createPurchaseOrder(req: CreatePurchaseOrderRequest, idempotencyKey: string): Promise<PurchaseOrder> {
+  const response = await apiClient.post<PurchaseOrder>('/api/v1/inventory/po', req, {
+    headers: { 'Idempotency-Key': idempotencyKey },
+  });
   return response.data;
 }
 
@@ -37,7 +39,9 @@ export async function approvePurchaseOrder(orderNumber: string): Promise<Purchas
   return response.data;
 }
 
-export async function receivePurchaseOrder(orderNumber: string): Promise<PurchaseOrder> {
-  const response = await apiClient.post<PurchaseOrder>(`/api/v1/inventory/po/${encodeURIComponent(orderNumber)}/receive`);
+export async function receivePurchaseOrder(orderNumber: string, idempotencyKey: string): Promise<PurchaseOrder> {
+  const response = await apiClient.post<PurchaseOrder>(`/api/v1/inventory/po/${encodeURIComponent(orderNumber)}/receive`, undefined, {
+    headers: { 'Idempotency-Key': idempotencyKey },
+  });
   return response.data;
 }
