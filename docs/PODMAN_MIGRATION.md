@@ -93,17 +93,24 @@ export COMPOSE_CMD="podman compose"
 Run the stack using the compose file:
 ```bash
 # Start PostgreSQL stack
-podman compose --profile postgres --env-file .env -f infra/docker-compose.dev.yml up --build -d
+podman compose --profile postgres --env-file .env -f infra/compose.dev.yml up --build -d
 
 # Check running containers
 podman ps
 
 # View service logs
-podman compose -f infra/docker-compose.dev.yml logs -f inventory-service
+podman compose -f infra/compose.dev.yml logs -f inventory-service
 
 # Teardown
-podman compose --profile "*" -f infra/docker-compose.dev.yml down
+podman compose --profile "*" -f infra/compose.dev.yml down
 ```
+
+### Testcontainers Integration with Podman
+To run Testcontainers integration tests against the Podman container engine:
+```bash
+source ./scripts/podman-env.sh
+```
+This starts the user-level Podman socket (`unix:///run/user/$UID/podman/podman.sock`) and sets `TESTCONTAINERS_RYUK_DISABLED=true` for Testcontainers compatibility.
 
 ### Option C: Using Native Kubernetes Pods (`podman play kube`)
 Podman can run containers together inside a Kubernetes Pod manifest:
@@ -195,10 +202,10 @@ Our automation scripts prioritize modern **`podman compose`** (which leverages t
 [`scripts/seed_data.py`](../scripts/seed_data.py) is engineered to be fully idempotent: it checks for existing records before posting and verifies user accounts safely without failing on duplicate constraints.
 
 ### IBM DB2 Container Privileges
-In [`infra/docker-compose.dev.yml`](../infra/docker-compose.dev.yml#L110), the `db2` profile specifies `privileged: true`. 
+In [`infra/compose.dev.yml`](../infra/compose.dev.yml#L110), the `db2` profile specifies `privileged: true`. 
 In rootless Podman, granting true kernel privileges requires rootful privileges. If you are developing against IBM DB2, use rootful Podman:
 ```bash
-sudo podman compose --profile db2 -f infra/docker-compose.dev.yml up -d
+sudo podman compose --profile db2 -f infra/compose.dev.yml up -d
 ```
 All other database profiles (`postgres`, `mysql`, `mssql`, `oracle`) run smoothly in standard rootless Podman.
 

@@ -48,5 +48,23 @@ EOF
 chmod +x "$PRE_COMMIT_FILE"
 chmod +x scripts/ci_test_local.sh
 
-echo "✅ Git pre-commit hook installed successfully in $PRE_COMMIT_FILE!"
-echo "👉 Local CI tests will now automatically run before every 'git commit'."
+COMMIT_MSG_FILE="$HOOK_DIR/commit-msg"
+cat << 'EOF' > "$COMMIT_MSG_FILE"
+#!/usr/bin/env bash
+# Git Commit-Msg Hook - Enforces imperative title format with NO Conventional Commit prefixes.
+
+MSG_FILE="$1"
+FIRST_LINE=$(head -n 1 "$MSG_FILE")
+
+if echo "$FIRST_LINE" | grep -iqE '^(feat|fix|chore|docs|refactor|test|tests|style|perf|build|ci|revert)(\([^)]+\))?!?:'; then
+    echo "❌ Error: Conventional Commit prefixes (feat:, fix:, chore:, etc.) are NOT allowed."
+    echo "   Use a plain, imperative title starting with a capital letter (e.g., 'Add owner filter to active reservations')."
+    echo "   Rejected title: $FIRST_LINE"
+    exit 1
+fi
+EOF
+
+chmod +x "$COMMIT_MSG_FILE"
+
+echo "✅ Git pre-commit & commit-msg hooks installed successfully!"
+echo "👉 Local CI tests and commit-msg prefix validation will now run before every 'git commit'."

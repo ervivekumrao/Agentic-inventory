@@ -340,7 +340,7 @@ kubectl get pods -n inventory
 ## 13. Troubleshooting & Developer FAQ
 
 ### 1. Port Conflicts (e.g., Port 8081 or 5432 already in use)
-Run `./scripts/setup.sh destroy` to terminate old containers or adjust ports in `.env` / `docker-compose.dev.yml`.
+Run `./scripts/setup.sh destroy` to terminate old containers or adjust ports in `.env` / `compose.dev.yml`.
 
 ### 2. Microservice Fails to Connect to Database
 Check that your chosen database engine container is fully initialized and healthy. The setup script includes built-in health check polling.

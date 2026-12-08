@@ -47,110 +47,23 @@ if [ -z "$SERVICE_NAME" ]; then
     exit 1
 fi
 
-COMPOSE_FILE="infra/docker-compose.dev.yml"
+COMPOSE_FILE="infra/compose.dev.yml"
 
 # Detect container engine and compose CLI command (Podman is default)
 detect_container_engine() {
-    # Ensure Podman has unqualified-search-registries configured for docker.io
-    if [ ! -f "$HOME/.config/containers/registries.conf" ]; then
-        mkdir -p "$HOME/.config/containers"
-        cat <<'REG_EOF' > "$HOME/.config/containers/registries.conf"
+    source "$(dirname "$0")/lib/container-engine.sh"
+    resolve_container_engine || exit 1
+    DOCKER_COMPOSE="$COMPOSE_BIN"
+
+    if [ "$CONTAINER_BIN" = "podman" ]; then
+        if [ ! -f "$HOME/.config/containers/registries.conf" ]; then
+            mkdir -p "$HOME/.config/containers"
+            cat <<'REG_EOF' > "$HOME/.config/containers/registries.conf"
 unqualified-search-registries = ["docker.io"]
 REG_EOF
-    fi
-
-    if [ -n "$COMPOSE_CMD" ]; then
-        DOCKER_COMPOSE="$COMPOSE_CMD"
-        echo "📦 Using custom container compose command: $DOCKER_COMPOSE"
-        return
-    fi
-
-    # Explicit engine override
-    if [ "$CONTAINER_ENGINE" = "docker" ]; then
-        if command -v docker-compose &> /dev/null; then
-            DOCKER_COMPOSE="docker-compose"
-        elif command -v docker &> /dev/null; then
-            DOCKER_COMPOSE="docker compose"
-        else
-            echo "❌ Error: CONTAINER_ENGINE=docker was specified, but Docker was not found on this system."
-            exit 1
         fi
-        echo "📦 Using container engine: $DOCKER_COMPOSE (explicitly selected)"
-        return
-    fi
-
-    if [ "$CONTAINER_ENGINE" = "podman" ]; then
-        if command -v podman &> /dev/null && podman compose version &> /dev/null 2>&1; then
-            DOCKER_COMPOSE="podman compose"
-        elif command -v podman-compose &> /dev/null; then
-            DOCKER_COMPOSE="podman-compose"
-        else
-            echo "❌ Error: CONTAINER_ENGINE=podman was specified, but Podman was not found."
-            echo "   Please install Podman:"
-            echo "     - Ubuntu/Debian: sudo apt update && sudo apt install -y podman podman-compose"
-            echo "     - Fedora/RHEL:   sudo dnf install -y podman podman-compose"
-            echo "     - macOS:         brew install podman podman-compose"
-            exit 1
-        fi
-        echo "📦 Using container engine: $DOCKER_COMPOSE"
         if command -v systemctl &> /dev/null; then
             systemctl --user start podman.socket &> /dev/null || true
-        fi
-        return
-    fi
-
-    # Default is Podman
-    if command -v podman &> /dev/null && podman compose version &> /dev/null 2>&1; then
-        DOCKER_COMPOSE="podman compose"
-        echo "📦 Using default container engine: $DOCKER_COMPOSE"
-        if command -v systemctl &> /dev/null; then
-            systemctl --user start podman.socket &> /dev/null || true
-        fi
-    elif command -v podman-compose &> /dev/null; then
-        DOCKER_COMPOSE="podman-compose"
-        echo "📦 Using default container engine: $DOCKER_COMPOSE"
-        if command -v systemctl &> /dev/null; then
-            systemctl --user start podman.socket &> /dev/null || true
-        fi
-    else
-        # Podman is not detected. Check for Docker fallback.
-        local has_docker=false
-        local docker_cmd=""
-
-        if command -v docker-compose &> /dev/null; then
-            has_docker=true
-            docker_cmd="docker-compose"
-        elif command -v docker &> /dev/null; then
-            has_docker=true
-            docker_cmd="docker compose"
-        fi
-
-        if [ "$has_docker" = true ]; then
-            echo "=========================================================================="
-            echo "⚠️  Notice: Podman is the default container engine for this project, but"
-            echo "   Podman was not detected on your system."
-            echo ""
-            echo "   👉 Recommended: Install Podman for daemonless, rootless containers:"
-            echo "      - Ubuntu/Debian: sudo apt update && sudo apt install -y podman podman-compose"
-            echo "      - Fedora/RHEL:   sudo dnf install -y podman podman-compose"
-            echo "      - macOS:         brew install podman podman-compose && podman machine init && podman machine start"
-            echo ""
-            echo "   🐳 Docker detected ($docker_cmd). Continuing with Docker..."
-            echo "=========================================================================="
-            DOCKER_COMPOSE="$docker_cmd"
-        else
-            echo "=========================================================================="
-            echo "❌ Error: No container engine found!"
-            echo "   Podman is the default container engine for this project."
-            echo ""
-            echo "   Please install Podman:"
-            echo "     - Ubuntu/Debian: sudo apt update && sudo apt install -y podman podman-compose"
-            echo "     - Fedora/RHEL:   sudo dnf install -y podman podman-compose"
-            echo "     - macOS:         brew install podman podman-compose && podman machine init && podman machine start"
-            echo ""
-            echo "   Alternatively, install Docker or set COMPOSE_CMD=\"...\""
-            echo "=========================================================================="
-            exit 1
         fi
     fi
 }

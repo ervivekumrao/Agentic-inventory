@@ -14,7 +14,7 @@ The continuous integration pipeline (`.github/workflows/ci.yml`) currently trigg
 - Add `npm audit` and `pip-audit` security vulnerability scanning steps.
 
 ### 2. Kafka KRaft Migration
-- Remove deprecated Zookeeper dependency (`zookeeper:9092`) from `infra/docker-compose.dev.yml`, Helm charts, and Podman manifests in favor of Kafka native KRaft mode.
+- Remove deprecated Zookeeper dependency (`zookeeper:9092`) from `infra/compose.dev.yml`, Helm charts, and Podman manifests in favor of Kafka native KRaft mode.
 
 ## Migration & Rollback Plan
 - **Migration**: Commit updated `.github/workflows/ci.yml` with `arch/**` triggers and Node.js testing job.

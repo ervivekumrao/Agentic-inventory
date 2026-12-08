@@ -68,6 +68,8 @@ This page documents all environment variables recognized by Agentic Inventory mi
 | `OPENAI_API_KEY` | Forecasting | (none) | No | OpenAI API key |
 | `LLM_API_KEY` | Forecasting | (none) | No | Generic LLM API key |
 | `LLM_BASE_URL` | Forecasting | (none) | No | OpenAI-compatible LLM endpoint |
+| `CONTAINER_ENGINE` | Setup Scripts | `podman` | No | Container engine selection (`podman` default, `docker` explicit) |
+| `COMPOSE_CMD` | Setup Scripts | (none) | No | Full manual compose CLI command override |
 | `ANTHROPIC_API_KEY` | Forecasting | (none) | No | Anthropic Claude API key |
 | `ANTHROPIC_BASE_URL` | Forecasting | `https://api.anthropic.com` | No | Anthropic API base URL override |
 | `GEMINI_API_KEY` | Forecasting | (none) | No | Google Gemini API key |

@@ -133,10 +133,10 @@ else:
 
   # 6. Memory RSS (MB)
   RSS_RAW=""
-  if command -v podman &>/dev/null && podman ps --format '{{.Names}}' 2>/dev/null | grep -q 'inventory-service'; then
-    RSS_RAW=$(podman stats --no-stream --format "{{.MemUsage}}" inventory-service 2>/dev/null | awk '{print $1}' || echo "0MiB")
-  elif command -v docker &>/dev/null && docker ps --format '{{.Names}}' 2>/dev/null | grep -q 'inventory-service'; then
-    RSS_RAW=$(docker stats --no-stream --format "{{.MemUsage}}" inventory-service 2>/dev/null | awk '{print $1}' || echo "0MiB")
+  source "$(dirname "${BASH_SOURCE[0]}")/lib/container-engine.sh"
+  resolve_container_engine >/dev/null 2>&1 || true
+  if [ -n "${CONTAINER_BIN:-}" ] && $CONTAINER_BIN ps --format '{{.Names}}' 2>/dev/null | grep -q 'inventory-service'; then
+    RSS_RAW=$($CONTAINER_BIN stats --no-stream --format "{{.MemUsage}}" inventory-service 2>/dev/null | awk '{print $1}' || echo "0MiB")
   fi
   RSS_MB=$(python3 -c "
 raw = '${RSS_RAW}'.strip()

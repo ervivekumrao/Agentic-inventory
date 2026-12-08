@@ -48,15 +48,18 @@ echo -e "${CYAN}================================================================
 
 # 0. Fast Guard Checks
 echo -e "\n${YELLOW}0/4 Running Guard Checks (Docs, Naming, Diagrams, Links)...${NC}"
+bash scripts/test_container_engine.sh
 node scripts/check_config_docs.mjs
 node scripts/check_naming.mjs
 node scripts/check_diagrams.mjs
 node scripts/check_doc_links.mjs
+node scripts/check_agent_rules.mjs
 python3 scripts/check_proto_parity.py
 echo -e "${GREEN}✓ Guard checks passed.${NC}"
 
 # 1. Build and Test Java Microservices (Gradle)
 echo -e "\n${YELLOW}1/4 Building and Testing Java Microservices (Gradle)...${NC}"
+source ./scripts/podman-env.sh 2>/dev/null || true
 ./gradlew test assemble --stacktrace
 echo -e "${GREEN}✓ Java Microservices unit tests and build passed.${NC}"
 

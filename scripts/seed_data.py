@@ -122,8 +122,8 @@ def wait_for_services():
         time.sleep(1)
 
     print("❌ Error: Microservices did not become ready in time.")
-    print("   Please start them first using Podman or Docker Compose:")
-    print("   ./scripts/setup.sh up (or podman compose -f infra/docker-compose.dev.yml up --build -d)")
+    print("   Please start them first:")
+    print("   ./scripts/setup.sh up")
     return False
 
 def seed_users_and_roles(headers):

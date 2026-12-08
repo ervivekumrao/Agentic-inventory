@@ -279,3 +279,20 @@ UnitPoolSkipLockedAllocator.java:197: if (!lockDao.claimUnitIfAvailable(candidat
 | D1 (Fix Doc Links & Add Link Checker) | Add `scripts/check_doc_links.mjs`, update `gradle.properties` group=com.ai, fix markdown links | `node scripts/check_doc_links.mjs` PASSED (51 markdown files verified) | COMPLETED (uncommitted) |
 | C4 (Full Guard & Local Test Suite Verification) | Guard checks, `./gradlew check assemble -PskipWebUi`, pytest, Vitest & Vite build | All 5 guard scripts PASSED; Gradle build PASSED; pytest PASSED (74.32% cov); Vitest PASSED (76.06% cov); Vite build PASSED | COMPLETED (uncommitted) |
 
+---
+
+## Round 8 Execution Log
+
+| Card / Task | Command / Action | Verification / Output | Status |
+|---|---|---|---|
+| C0 / C1 (CI Log Audit) | `gh run view` / user log audit | C0 & C1 marked NOT DONE awaiting failed CI run log from user | NOT DONE |
+| PD0 (Rules & Engine Discovery) | `wsl bash -c "which docker podman"` | `/usr/bin/docker\n/usr/bin/podman` found; rules verified | COMPLETED |
+| PD1 (Shared Engine Selector) | Add `scripts/lib/container-engine.sh`, `scripts/test_container_engine.sh`, update `ci_test_local.sh` | `bash scripts/test_container_engine.sh` PASSED (8/8 cases) | COMPLETED (uncommitted) |
+| PD2 (Apply Selector Everywhere) | Update `setup.sh`, `reload_service.sh`, `coldstart_bench.sh`, `seed_data.py` | `grep -nE '(^\|[;&\|(] *)docker(-compose)? ' scripts/*.sh` clean; `./scripts/setup.sh engine` PASSED | COMPLETED (uncommitted) |
+| PD3 (Testcontainers Podman Socket) | Add `scripts/podman-env.sh`, update `ci_test_local.sh`, docs | `source ./scripts/podman-env.sh && env \| grep DOCKER_HOST` PASSED | COMPLETED (uncommitted) |
+| PD4 (Document Engine Policy) | Update `README.md`, `.env.example`, `docs/CONFIGURATION.md` | `node scripts/check_config_docs.mjs` & `check_doc_links.mjs` PASSED | COMPLETED (uncommitted) |
+| PD5 (Rule File Parity & Validator) | Create `AGENTS.md`, `GEMINI.md`, sync `.gemini/rules.md` & `.antigravity/rules.md`, add `scripts/check_agent_rules.mjs` | `node scripts/check_agent_rules.mjs` PASSED | COMPLETED (uncommitted) |
+| Small item 1 (commit-msg hook) | Update `scripts/install_git_hooks.sh` with `commit-msg` hook | Rejects Conventional Commit prefixes, accepts plain imperative title | COMPLETED (uncommitted) |
+| PD6 / H8 (Consolidate Compose Files) | Consolidate on `infra/compose.dev.yml` and delete `docker-compose.dev.yml` / `podman-compose.dev.yml` | `podman compose -f infra/compose.dev.yml config` & `check_doc_links.mjs` PASSED | COMPLETED (uncommitted) |
+| Small item 4 (`test_branding.py`) | `python3 -m pytest app/test_branding.py` | 3 passed in 0.09s | COMPLETED (uncommitted) |
+

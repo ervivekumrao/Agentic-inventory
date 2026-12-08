@@ -36,83 +36,25 @@ else
     NC='\033[0m'          # Reset to default terminal theme color
 fi
 
-COMPOSE_FILE="infra/docker-compose.dev.yml"
+COMPOSE_FILE="infra/compose.dev.yml"
 ENV_FILE=".env"
 
 # Detect container engine and compose CLI command (Podman is default)
 detect_container_engine() {
-    # Ensure Podman has unqualified-search-registries configured for docker.io
-    if [ ! -f "$HOME/.config/containers/registries.conf" ]; then
-        mkdir -p "$HOME/.config/containers"
-        cat <<'REG_EOF' > "$HOME/.config/containers/registries.conf"
+    source "$(dirname "$0")/lib/container-engine.sh"
+    resolve_container_engine || exit 1
+    DOCKER_COMPOSE="$COMPOSE_BIN"
+
+    if [ "$CONTAINER_BIN" = "podman" ]; then
+        if [ ! -f "$HOME/.config/containers/registries.conf" ]; then
+            mkdir -p "$HOME/.config/containers"
+            cat <<'REG_EOF' > "$HOME/.config/containers/registries.conf"
 unqualified-search-registries = ["docker.io"]
 REG_EOF
-    fi
-
-    if [ -n "$COMPOSE_CMD" ]; then
-        DOCKER_COMPOSE="$COMPOSE_CMD"
-        echo "📦 Using custom container compose command: $DOCKER_COMPOSE"
-        return
-    fi
-
-    # Explicit engine override
-    if [ "$CONTAINER_ENGINE" = "docker" ]; then
-        if command -v docker-compose &> /dev/null; then
-            DOCKER_COMPOSE="docker-compose"
-        elif command -v docker &> /dev/null; then
-            DOCKER_COMPOSE="docker compose"
-        else
-            echo "❌ Error: CONTAINER_ENGINE=docker was specified, but Docker was not found on this system."
-            exit 1
         fi
-        echo "📦 Using container engine: $DOCKER_COMPOSE (explicitly selected)"
-        return
-    fi
-
-    if [ "$CONTAINER_ENGINE" = "podman" ]; then
-        if command -v podman &> /dev/null && podman compose version &> /dev/null 2>&1; then
-            DOCKER_COMPOSE="podman compose"
-        elif command -v podman-compose &> /dev/null; then
-            DOCKER_COMPOSE="podman-compose"
-        else
-            echo "❌ Error: CONTAINER_ENGINE=podman was specified, but Podman was not found."
-            echo "   Please install Podman:"
-            echo "     - Ubuntu/Debian: sudo apt update && sudo apt install -y podman podman-compose"
-            echo "     - Fedora/RHEL:   sudo dnf install -y podman podman-compose"
-            echo "     - macOS:         brew install podman podman-compose"
-            exit 1
-        fi
-        echo "📦 Using container engine: $DOCKER_COMPOSE"
         if command -v systemctl &> /dev/null; then
             systemctl --user start podman.socket &> /dev/null || true
         fi
-        return
-    fi
-
-    # Default is Podman
-    if command -v podman &> /dev/null && podman compose version &> /dev/null 2>&1; then
-        DOCKER_COMPOSE="podman compose"
-        echo "📦 Using default container engine: $DOCKER_COMPOSE"
-        if command -v systemctl &> /dev/null; then
-            systemctl --user start podman.socket &> /dev/null || true
-        fi
-    elif command -v podman-compose &> /dev/null; then
-        DOCKER_COMPOSE="podman-compose"
-        echo "📦 Using default container engine: $DOCKER_COMPOSE"
-        if command -v systemctl &> /dev/null; then
-            systemctl --user start podman.socket &> /dev/null || true
-        fi
-    else
-        echo "=========================================================================="
-        echo "❌ Error: Podman is required!"
-        echo "   Podman is the required container engine for this project."
-        echo ""
-        echo "   Please install Podman:"
-        echo "     - Ubuntu/Debian: sudo apt update && sudo apt install -y podman podman-compose"
-        echo "     - Fedora/RHEL:   sudo dnf install -y podman podman-compose"
-        echo "     - macOS:         brew install podman podman-compose && podman machine init && podman machine start"
-        echo "=========================================================================="
-        exit 1
     fi
 }
 
@@ -135,12 +77,13 @@ usage() {
     echo "  seed                   Run sample data seeding manually"
     echo "  train                  Generate dataset & retrain ML intent classifier"
     echo "  test                   Run complete pre-commit local CI test suite"
+    echo "  engine                 Display currently selected container engine"
     echo ""
     echo -e "${YELLOW}Supported DB Types:${NC}"
     echo "  postgres (default), mssql, mysql, oracle, db2"
     echo ""
     echo -e "${YELLOW}Supported Container Engines:${NC}"
-    echo "  Podman only."
+    echo "  Container engine: Podman (default). Docker only when you set CONTAINER_ENGINE=docker on purpose. There is no automatic fallback."
     echo ""
     echo -e "${YELLOW}Custom Environment Variables (optional):${NC}"
     echo "  DB_PORT, DB_USER, DB_PASSWORD, CONTAINER_ENGINE, COMPOSE_CMD"
@@ -301,6 +244,9 @@ else
 fi
 
 case "$COMMAND" in
+    engine)
+        exit 0
+        ;;
     fresh|recreate)
         if [ -z "$DB_TYPE" ]; then
             DB_TYPE="postgres"

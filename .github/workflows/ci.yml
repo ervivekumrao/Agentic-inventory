@@ -73,6 +73,9 @@ jobs:
       - name: Validate Documentation Link Integrity
         run: node scripts/check_doc_links.mjs
 
+      - name: Validate Agent Rule Parity
+        run: node scripts/check_agent_rules.mjs
+
       - name: Build & Test Java Microservices (Gradle + JaCoCo 70% Gate)
         run: ./gradlew check assemble -PskipWebUi --stacktrace
 

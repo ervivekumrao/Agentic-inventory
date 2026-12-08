@@ -58,6 +58,13 @@ rm .git/hooks/pre-commit
 
 # Skip Web UI build & tests
 ./gradlew build -PskipWebUi
+```
+
+### Integration Testing with Testcontainers and Podman
+To point Testcontainers to the Podman socket:
+```bash
+source ./scripts/podman-env.sh
+```
 
 # Skip all tests
 ./gradlew assemble -x test -PskipWebUi
@@ -166,7 +173,7 @@ For comprehensive Podman setup and migration details, refer to **[docs/PODMAN_MI
   - Multi-stage dependency caching.
 - **Container Healthchecks**:
   - Dedicated standalone scripts ([`forecasting-service/healthcheck.py`](../forecasting-service/healthcheck.py)) and Spring Boot Actuator `/actuator/health` endpoints eliminate shell whitespace-tokenization syntax errors across container engines.
-- **Compose Profiles** ([`infra/docker-compose.dev.yml`](../infra/docker-compose.dev.yml)):
+- **Compose Profiles** ([`infra/compose.dev.yml`](../infra/compose.dev.yml)):
   - `postgres` (default)
   - `mysql`
   - `mssql`

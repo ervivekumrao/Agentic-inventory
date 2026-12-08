@@ -14,15 +14,29 @@ They are copied identically into `.gemini/rules.md` and `.antigravity/rules.md`.
 
 - **NO prefixes.** Never use `feat:`, `fix:`, `chore:`, `docs:`, `refactor:`, `test:`, `style:`, `feat(ai):` or any other Conventional Commit type or scope.
 - Write a plain, imperative title that starts with a capital letter, for example `Add owner filter to active reservations`.
+- Never bypass git hooks: no `--no-verify`, no `SKIP_LOCAL_CI=1`, no `SKIP_TESTS=1`. The `commit-msg` hook rejects prefixes; if it rejects your title, rewrite the title.
 
 ## 3. Execution environment: WSL and Podman only
 
 - Run **everything** inside **WSL**: Gradle, npm, Node, Python, containers, web servers, and all Linux tools. Never use native Windows PowerShell or CMD.
-- Containers: use **Podman only** (`podman`, `podman compose` or `podman-compose`, `podman play kube`). Do not run `docker` or `docker compose`, and do not start Docker Desktop.
-- Testcontainers must talk to the Podman socket: `export DOCKER_HOST=unix:///run/user/$(id -u)/podman/podman.sock` and `export TESTCONTAINERS_RYUK_DISABLED=true`.
+- Containers: **Podman is the default and the only engine you may use.** Do not type `docker` or `docker compose`, and do not start Docker Desktop. Docker is allowed only when the human writes "use Docker" in the current conversation; then run that one command with `CONTAINER_ENGINE=docker`.
 - GitHub Actions workflow files are the one exception: they run on GitHub runners, where `docker` is correct. Do not change them to Podman.
 
-## 4. How to work
+## 4. Start, stop and reload the environment
+
+Use **only** these scripts. They choose Podman by themselves:
+
+```bash
+./scripts/setup.sh engine            # prints the engine; must say "podman"
+./scripts/setup.sh fresh postgres    # clean start (also: up, down, destroy, status)
+./scripts/reload_service.sh <name>   # rebuild and restart one service
+source ./scripts/podman-env.sh       # before Gradle integration tests (Testcontainers)
+```
+
+- If `./scripts/setup.sh engine` does not print `podman`, or fails, **stop and report the message**. Do not switch to Docker and do not run `podman compose` with a hand-written command to get around it.
+- Never run `docker`, `docker compose` or `docker-compose` yourself, even if `docker` is installed in WSL.
+
+## 5. How to work
 
 - Do one card at a time. Read the files the card lists before you edit anything. Stop when the card is done and report.
 - Two-strike rule: if the same command fails twice, stop and report the exact error. Do not try a third variation.
