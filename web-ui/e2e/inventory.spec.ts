@@ -171,10 +171,19 @@ test.describe('Inventory Management E2E Flow', () => {
     await page.locator('#qty-input').fill('10');
     await page.locator('#reorder-input').fill('5');
 
+    const createResponsePromise = page.waitForResponse(
+      (res) =>
+        res.request().method() === 'POST' &&
+        res.url().includes('/api/v1/inventory'),
+      { timeout: 10000 }
+    );
     await page.getByRole('button', { name: /create item/i }).click();
+    const createResponse = await createResponsePromise;
+    const createBody = await createResponse.text();
+    expect(createResponse.ok(), `Create item API failed (${createResponse.status()}): ${createBody}`).toBeTruthy();
 
     // Verify Toast notification
-    await expect(page.getByText('Item created successfully!')).toBeVisible();
+    await expect(page.getByText('Item created successfully!')).toBeVisible({ timeout: 10000 });
 
     // 3. Search for the newly created item and wait for the debounced search request
     const searchResponsePromise = page.waitForResponse(
