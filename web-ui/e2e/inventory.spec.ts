@@ -83,7 +83,7 @@ test.describe('Inventory Management E2E Flow', () => {
 
     await expect(page.getByRole('tab', { name: /Log Admin/i })).toBeVisible();
     await page.getByRole('tab', { name: /Log Admin/i }).click();
-    await expect(page.getByText(/Application Log Level Control/i)).toBeVisible();
+    await expect(page.getByText(/Dynamic Log Level Governance/i)).toBeVisible();
 
     // Reset indicator
     loggerCallMade = false;
@@ -101,7 +101,7 @@ test.describe('Inventory Management E2E Flow', () => {
     // 4. Verify viewer lands on Dashboard, Log Admin tab is absent, and no logger endpoint was called
     await expect(page.getByRole('tab', { name: /Dashboard/i })).toBeVisible();
     await expect(page.getByRole('tab', { name: /Log Admin/i })).toHaveCount(0);
-    await expect(page.getByText(/Application Log Level Control/i)).toHaveCount(0);
+    await expect(page.getByText(/Dynamic Log Level Governance/i)).toHaveCount(0);
     expect(loggerCallMade).toBe(false);
   });
 

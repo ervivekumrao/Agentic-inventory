@@ -222,7 +222,7 @@ describe('App', () => {
     await waitFor(() => {
       expect(screen.getByRole('tab', { name: /Dashboard/i })).toBeInTheDocument();
       expect(screen.queryByRole('tab', { name: /Log Admin/i })).not.toBeInTheDocument();
-      expect(screen.queryByText(/Application Log Level Control/i)).not.toBeInTheDocument();
+      expect(screen.queryByText(/Dynamic Log Level Governance/i)).not.toBeInTheDocument();
     });
   });
 
