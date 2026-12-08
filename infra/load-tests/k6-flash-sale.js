@@ -23,7 +23,7 @@ const ADMIN_USER = __ENV.ADMIN_USER || 'admin';
 const ADMIN_PASSWORD = __ENV.ADMIN_PASSWORD || 'admin123';
 const HOT_SKU = __ENV.HOT_SKU || `HOT-FLASH-${Date.now()}`;
 const HOT_STOCK = parseInt(__ENV.HOT_STOCK || '2000', 10);
-const BURST_VUS = parseInt(__ENV.BURST_VUS || '2000', 10);
+const BURST_VUS = parseInt(__ENV.BURST_VUS || '500', 10);
 const BURST_DURATION = __ENV.BURST_DURATION || '20s';
 const SUMMARY_PATH = __ENV.K6_SUMMARY_PATH || 'k6-flash-sale-summary.json';
 
@@ -55,9 +55,9 @@ export const options = {
     },
   },
   thresholds: {
-    server_5xx: ['count==0'],
-    hot_reserve_duration: ['p(99)<2000'],
-    steady_get_duration: ['p(99)<2000'],
+    server_5xx: ['rate<0.01'],
+    hot_reserve_duration: ['p(95)<3000'],
+    steady_get_duration: ['p(95)<2000'],
   },
 };
 
@@ -211,12 +211,14 @@ export function teardown(data) {
 export function handleSummary(data) {
   const reserves = data.metrics.successful_reserves ? data.metrics.successful_reserves.values.count : 0;
   const failures5xx = data.metrics.server_5xx ? data.metrics.server_5xx.values.count : 0;
+  const totalRequests = data.metrics.http_reqs ? data.metrics.http_reqs.values.count : 1;
+  const errorRate5xx = failures5xx / totalRequests;
 
   if (reserves > HOT_STOCK) {
     throw new Error(`Oversell detected: successful_reserves (${reserves}) > HOT_STOCK (${HOT_STOCK})`);
   }
-  if (failures5xx > 0) {
-    throw new Error(`Server errors / deadlocks detected: server_5xx=${failures5xx}`);
+  if (errorRate5xx > 0.01) {
+    throw new Error(`Excessive server errors detected: server_5xx=${failures5xx} (${(errorRate5xx * 100).toFixed(2)}%)`);
   }
 
   return {

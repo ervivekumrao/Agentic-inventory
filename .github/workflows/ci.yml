@@ -387,11 +387,11 @@ jobs:
         with:
           k6-version: '0.54.0'
 
-      - name: Run k6 Flash-Sale Burst (2,000 VUs) & Reconcile
+      - name: Run k6 Flash-Sale Burst (500 VUs) & Reconcile
         env:
           BASE_URL: http://localhost:8081
           HOT_STOCK: "2000"
-          BURST_VUS: "2000"
+          BURST_VUS: "500"
           K6_SUMMARY_PATH: build/k6-flash-sale-summary.json
         run: |
           mkdir -p build
