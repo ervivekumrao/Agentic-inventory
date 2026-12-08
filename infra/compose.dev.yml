@@ -37,7 +37,7 @@ services:
       - inventory-net
 
   pgbouncer:
-    image: edoburu/pgbouncer:latest
+    image: edoburu/pgbouncer:1.18.0
     container_name: pgbouncer_proxy
     restart: unless-stopped
     stop_grace_period: 30s
@@ -70,7 +70,7 @@ services:
       - inventory-net
 
   mssql:
-    image: mcr.microsoft.com/mssql/server:2022-latest
+    image: mcr.microsoft.com/mssql/server:2022-CU14-ubuntu-22.04
     container_name: mssql_db
     restart: unless-stopped
     profiles:

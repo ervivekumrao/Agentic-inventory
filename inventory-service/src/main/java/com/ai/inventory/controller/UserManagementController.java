@@ -42,6 +42,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 import com.ai.inventory.config.BrandingProperties;
+import com.ai.inventory.service.AuditService;
 
 @RestController
 @RequestMapping(value = {"/api/v1/admin", "/api/admin"}, produces = MediaType.APPLICATION_JSON_VALUE)
@@ -53,15 +54,26 @@ public class UserManagementController {
     private final RoleRepository roleRepository;
     private final PasswordEncoder passwordEncoder;
     private final BrandingProperties brandingProperties;
+    private final AuditService auditService;
 
     public UserManagementController(UserRepository userRepository,
                                   RoleRepository roleRepository,
                                   PasswordEncoder passwordEncoder,
-                                  @org.springframework.beans.factory.annotation.Autowired(required = false) BrandingProperties brandingProperties) {
+                                  BrandingProperties brandingProperties) {
+        this(userRepository, roleRepository, passwordEncoder, brandingProperties, null);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public UserManagementController(UserRepository userRepository,
+                                  RoleRepository roleRepository,
+                                  PasswordEncoder passwordEncoder,
+                                  @org.springframework.beans.factory.annotation.Autowired(required = false) BrandingProperties brandingProperties,
+                                  @org.springframework.beans.factory.annotation.Autowired(required = false) AuditService auditService) {
         this.userRepository = userRepository;
         this.roleRepository = roleRepository;
         this.passwordEncoder = passwordEncoder;
         this.brandingProperties = brandingProperties != null ? brandingProperties : new BrandingProperties();
+        this.auditService = auditService;
     }
 
     @GetMapping("/users")
@@ -74,9 +86,13 @@ public class UserManagementController {
         return ResponseEntity.ok(users);
     }
 
+    public ResponseEntity<UserResponseDto> createUser(CreateUserRequest request) {
+        return createUser(request, null);
+    }
+
     @PostMapping(value = "/users", produces = MediaType.APPLICATION_JSON_VALUE)
     @PreAuthorize("hasRole('ADMIN') or hasRole('MANAGER') or @userRepository.count() == 0")
-    public ResponseEntity<UserResponseDto> createUser(@Valid @RequestBody CreateUserRequest request) {
+    public ResponseEntity<UserResponseDto> createUser(@Valid @RequestBody CreateUserRequest request, java.security.Principal principal) {
         String cleanUsername = request.username().trim();
         log.debug("POST /api/admin/users requested for username: {}", PiiLogSanitizer.mask(cleanUsername));
         if (userRepository.existsByUsername(cleanUsername)) {
@@ -114,12 +130,17 @@ public class UserManagementController {
 
         UserEntity savedUser = userRepository.save(user);
         log.info("User created successfully: {}", PiiLogSanitizer.mask(savedUser.getUsername()));
+        audit(principal, "USER_CREATED", savedUser.getUsername(), "Created user " + savedUser.getUsername());
         return ResponseEntity.status(HttpStatus.CREATED).body(toDto(savedUser));
+    }
+
+    public ResponseEntity<UserResponseDto> updateUser(Long userId, UpdateUserRequest request) {
+        return updateUser(userId, request, null);
     }
 
     @PutMapping(value = "/users/{userId}", produces = MediaType.APPLICATION_JSON_VALUE)
     @PreAuthorize("hasRole('ADMIN') or hasRole('MANAGER')")
-    public ResponseEntity<UserResponseDto> updateUser(@PathVariable Long userId, @Valid @RequestBody UpdateUserRequest request) {
+    public ResponseEntity<UserResponseDto> updateUser(@PathVariable Long userId, @Valid @RequestBody UpdateUserRequest request, java.security.Principal principal) {
         log.debug("PUT /api/admin/users/{} requested", userId);
         UserEntity user = userRepository.findById(userId).orElse(null);
         if (user == null) {
@@ -158,12 +179,17 @@ public class UserManagementController {
 
         UserEntity updatedUser = userRepository.save(user);
         log.info("User updated successfully: {}", PiiLogSanitizer.mask(updatedUser.getUsername()));
+        audit(principal, "USER_UPDATED", updatedUser.getUsername(), "Updated user " + updatedUser.getUsername());
         return ResponseEntity.ok(toDto(updatedUser));
+    }
+
+    public ResponseEntity<UserResponseDto> updateUserRoles(Long userId, Set<String> roleNames) {
+        return updateUserRoles(userId, roleNames, null);
     }
 
     @PutMapping("/users/{userId}/roles")
     @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<UserResponseDto> updateUserRoles(@PathVariable Long userId, @RequestBody Set<String> roleNames) {
+    public ResponseEntity<UserResponseDto> updateUserRoles(@PathVariable Long userId, @RequestBody Set<String> roleNames, java.security.Principal principal) {
         log.debug("PUT /api/admin/users/{}/roles requested", userId);
         UserEntity user = userRepository.findById(userId).orElse(null);
         if (user == null) {
@@ -188,12 +214,17 @@ public class UserManagementController {
         user.setRoles(roles);
         UserEntity updatedUser = userRepository.save(user);
         log.info("Roles updated successfully for user: {}", PiiLogSanitizer.mask(updatedUser.getUsername()));
+        audit(principal, "USER_ROLES_UPDATED", updatedUser.getUsername(), "Updated roles for " + updatedUser.getUsername() + " to " + roleNames);
         return ResponseEntity.ok(toDto(updatedUser));
+    }
+
+    public ResponseEntity<UserResponseDto> updateUserStatus(Long userId, boolean enabled) {
+        return updateUserStatus(userId, enabled, null);
     }
 
     @PutMapping("/users/{userId}/status")
     @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<UserResponseDto> updateUserStatus(@PathVariable Long userId, @RequestParam boolean enabled) {
+    public ResponseEntity<UserResponseDto> updateUserStatus(@PathVariable Long userId, @RequestParam boolean enabled, java.security.Principal principal) {
         log.debug("PUT /api/admin/users/{}/status requested with enabled={}", userId, enabled);
         UserEntity user = userRepository.findById(userId).orElse(null);
         if (user == null) {
@@ -211,6 +242,7 @@ public class UserManagementController {
         user.setEnabled(enabled);
         UserEntity updatedUser = userRepository.save(user);
         log.info("User status updated for {}: enabled={}", PiiLogSanitizer.mask(updatedUser.getUsername()), enabled);
+        audit(principal, "USER_STATUS_UPDATED", updatedUser.getUsername(), "Updated enabled status for " + updatedUser.getUsername() + " to " + enabled);
         return ResponseEntity.ok(toDto(updatedUser));
     }
 
@@ -219,6 +251,13 @@ public class UserManagementController {
     public ResponseEntity<List<RoleEntity>> getAllRoles() {
         log.debug("GET /api/admin/roles requested");
         return ResponseEntity.ok(roleRepository.findAll());
+    }
+
+    private void audit(java.security.Principal principal, String action, String entityId, String details) {
+        if (auditService != null) {
+            String actor = principal != null ? principal.getName() : "system";
+            auditService.logEvent(actor, action, "USER", entityId, details);
+        }
     }
 
     private long countEnabledAdmins() {

@@ -47,7 +47,7 @@ spec:
           hostPort: 6379
 
     - name: inventory-service
-      image: localhost/inventory-service:latest
+      image: localhost/inventory-service:1.0.0
       env:
         - name: SPRING_DATASOURCE_URL
           value: jdbc:postgresql://127.0.0.1:5432/inventory
@@ -94,7 +94,7 @@ spec:
           hostPort: 8081
 
     - name: catalog-service
-      image: localhost/catalog-service:latest
+      image: localhost/catalog-service:1.0.0
       env:
         - name: SPRING_DATA_MONGODB_URI
           value: mongodb://127.0.0.1:27017/catalog
@@ -109,7 +109,7 @@ spec:
           hostPort: 8082
 
     - name: forecasting-service
-      image: localhost/forecasting-service:latest
+      image: localhost/forecasting-service:1.0.0
       env:
         - name: APP_PRODUCT_NAME
           value: "Agentic Inventory"

@@ -24,6 +24,7 @@ from pydantic import BaseModel, Field, model_validator
 import numpy as np
 import pandas as pd
 from typing import List, Optional, Dict, Any
+from app.secrets import get_secret
 from app.agent import InventoryAIAgent
 from app.mcp_server import (
     mcp,
@@ -128,7 +129,7 @@ async def trace_context_middleware(request: Request, call_next):
 
 @app.middleware("http")
 async def verify_api_key_middleware(request: Request, call_next):
-    required_api_key = os.getenv("FORECASTING_API_KEY")
+    required_api_key = get_secret("FORECASTING_API_KEY")
     allow_insecure_dev = os.getenv("ALLOW_INSECURE_DEV", "false").lower() == "true"
     exempt_paths = ["/health", "/docs", "/openapi.json", "/redoc"]
 

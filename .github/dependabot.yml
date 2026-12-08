@@ -107,6 +107,12 @@ updates:
       - dependency-name: "python"
         versions: [">= 3.12"]
 
+  - package-ecosystem: "docker"
+    directory: "/infra"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:

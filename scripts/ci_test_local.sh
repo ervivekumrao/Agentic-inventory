@@ -55,6 +55,10 @@ node scripts/check_diagrams.mjs
 node scripts/check_doc_links.mjs
 node scripts/check_agent_rules.mjs
 python3 scripts/check_proto_parity.py
+if command -v podman &> /dev/null; then
+    podman run --rm -v "$PWD":/workspace:z --entrypoint promtool docker.io/prom/prometheus:v2.51.0 check rules /workspace/infra/prometheus/alerts.yml > /dev/null
+    podman run --rm -v "$PWD":/workspace:z otel/opentelemetry-collector-contrib:0.98.0 validate --config /workspace/infra/otel/otel-collector-config.yaml > /dev/null
+fi
 echo -e "${GREEN}✓ Guard checks passed.${NC}"
 
 # 1. Build and Test Java Microservices (Gradle)
@@ -70,12 +74,10 @@ echo -e "${GREEN}✓ Integration tests passed.${NC}"
 
 # 3. Test Forecasting Service (Python / Pytest)
 echo -e "\n${YELLOW}3/4 Testing Python Forecasting Service...${NC}"
-if command -v podman &> /dev/null && podman ps --format "{{.Names}}" | grep -q "forecasting-service"; then
-    podman exec -e PYTHONPATH=. forecasting-service python -m pytest app/
-elif command -v pytest &> /dev/null; then
-    (cd forecasting-service && PYTHONPATH=. python3 -m pytest app/)
+if command -v pytest &> /dev/null || python3 -m pytest --version &> /dev/null; then
+    (cd forecasting-service && PYTHONPATH=. python3 -m pytest app/ --cov=app --cov-fail-under=70)
 else
-    echo -e "${YELLOW}⚠️ Skipping Python pytest: container or local pytest not running.${NC}"
+    echo -e "${YELLOW}⚠️ Skipping Python pytest: pytest not installed in host environment.${NC}"
 fi
 echo -e "${GREEN}✓ Forecasting Service tests passed.${NC}"
 

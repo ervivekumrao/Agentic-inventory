@@ -779,10 +779,13 @@ Task history and exact verification results are tracked in [`docs/plan/PROGRESS.
 | [Execution progress](docs/plan/PROGRESS.md) | Task history, audit evidence, and verified progress |
 | [Runbooks](docs/runbooks) and [performance notes](docs/perf) | Operational runbooks (`backup-and-restore`, `flyway-vendor-migration`, `outbox-relay-scaling`, `jwt-secret-rotation`, `hikari-pool-sizing`, `cold-start-snapshots`) |
 | [Brand guidelines](docs/BRAND_GUIDELINES.md) | Logos and palette |
+| [Security Policy](SECURITY.md) | Vulnerability disclosure policy and supported versions |
+| [Contributing Guidelines](CONTRIBUTING.md) | How to contribute, commit title rules, and local CI commands |
+| [Changelog](CHANGELOG.md) | Release and change history |
 
 ## Contributing
 
-Contributions are welcome. Please:
+Contributions are welcome. Please read [`CONTRIBUTING.md`](CONTRIBUTING.md) for full guidelines. Quick summary:
 
 1. Open an issue first for anything larger than a small fix, and for anything that changes the API, the database schema, or authentication behavior.
 2. Run everything in WSL on Windows (containers with Podman, Gradle, npm, Python), not in native PowerShell or CMD.

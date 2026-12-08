@@ -18,6 +18,7 @@ import json
 import logging
 import httpx
 from typing import List, Dict, Any, Optional, Tuple
+from app.secrets import get_secret
 
 logger = logging.getLogger("app.agent")
 
@@ -35,8 +36,8 @@ class InventoryAIAgent:
     """
 
     def __init__(self):
-        self.openai_api_key = os.getenv("OPENAI_API_KEY") or os.getenv("LLM_API_KEY")
-        self.gemini_api_key = os.getenv("GEMINI_API_KEY")
+        self.openai_api_key = get_secret("OPENAI_API_KEY") or get_secret("LLM_API_KEY")
+        self.gemini_api_key = get_secret("GEMINI_API_KEY")
         self.llm_model = os.getenv("LLM_MODEL")
         self.ml_model = None
         self.feedback_cache: List[Dict[str, Any]] = []

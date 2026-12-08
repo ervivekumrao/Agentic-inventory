@@ -141,3 +141,18 @@ branding:
 ### Database Migration Notice
 
 Migration `V14__update_user_email_domain.sql` rewrites old `@smartinventory.com` addresses to `@agenticinventory.com` on existing databases; it changes nothing on a new install. Do not edit it.
+
+### Production Secrets via File Mounts (*_FILE)
+
+For Kubernetes Secrets and Docker secret mounts, all services support loading secret values directly from mounted files using `*_FILE` environment variables. When an `*_FILE` variable is configured and points to a readable file, its trimmed contents take precedence over the standard environment variable:
+
+| File Environment Variable | Target Property / Variable | Services |
+| :--- | :--- | :--- |
+| `APP_JWT_SECRET_FILE` | `APP_JWT_SECRET` | Inventory |
+| `WEBHOOK_HMAC_SECRET_FILE` | `WEBHOOK_HMAC_SECRET` | Inventory |
+| `FORECASTING_API_KEY_FILE` | `FORECASTING_API_KEY` | Inventory / Forecasting |
+| `METRICS_SCRAPE_TOKEN_FILE` | `METRICS_SCRAPE_TOKEN` | Inventory / Catalog |
+| `SPRING_DATASOURCE_PASSWORD_FILE` / `DB_PASSWORD_FILE` | `SPRING_DATASOURCE_PASSWORD` | Inventory |
+| `MONGO_PASSWORD_FILE` | `MONGO_PASSWORD` | Catalog |
+| `GRPC_INTERNAL_AUTH_TOKEN_FILE` | `GRPC_INTERNAL_AUTH_TOKEN` | Inventory / Catalog / Forecasting |
+

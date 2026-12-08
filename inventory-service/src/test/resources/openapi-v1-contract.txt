@@ -1,4 +1,5 @@
 DELETE /api/v1/inventory/{sku}
+GET /api/v1/admin/audit
 GET /api/v1/admin/config
 GET /api/v1/admin/multi-loggers
 GET /api/v1/admin/outbox/dead-letters

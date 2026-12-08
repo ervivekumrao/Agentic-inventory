@@ -131,3 +131,9 @@ branding:
   allowedEmailDomains: ""
   logoDir: ""
   mcpServerName: "AgenticInventory"
+
+secretMounts:
+  enabled: false
+  mountPath: "/var/run/secrets/app"
+  secretName: ""
+

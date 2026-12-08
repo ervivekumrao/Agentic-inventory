@@ -76,6 +76,14 @@ jobs:
       - name: Validate Agent Rule Parity
         run: node scripts/check_agent_rules.mjs
 
+      - name: Validate Prometheus Alert Rules
+        run: |
+          docker run --rm -v "$PWD":/workspace --entrypoint promtool prom/prometheus:v2.51.0 check rules /workspace/infra/prometheus/alerts.yml
+
+      - name: Validate OpenTelemetry Collector Config
+        run: |
+          docker run --rm -v "$PWD":/workspace otel/opentelemetry-collector-contrib:0.98.0 validate --config /workspace/infra/otel/otel-collector-config.yaml
+
       - name: Build & Test Java Microservices (Gradle + JaCoCo 70% Gate)
         run: ./gradlew check assemble -PskipWebUi --stacktrace
 

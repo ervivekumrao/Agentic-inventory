@@ -20,6 +20,7 @@ import sys
 from typing import Optional
 import grpc
 
+from app.secrets import get_secret
 from app.forecaster import compute_forecast
 
 logger = logging.getLogger(__name__)
@@ -60,7 +61,7 @@ class InternalTokenServerInterceptor(grpc.ServerInterceptor):
         expected = (
             self._explicit_token
             if self._explicit_token is not None
-            else os.getenv("GRPC_INTERNAL_AUTH_TOKEN", "internal-secret-token")
+            else get_secret("GRPC_INTERNAL_AUTH_TOKEN", "internal-secret-token")
         )
         if not expected:
             return continuation(handler_call_details)
