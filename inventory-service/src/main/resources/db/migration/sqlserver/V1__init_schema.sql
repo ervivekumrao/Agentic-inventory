@@ -7,7 +7,7 @@ CREATE TABLE inventory_items (
     reserved_quantity INT NOT NULL DEFAULT 0,
     reorder_threshold INT DEFAULT 10,
     warehouse_location NVARCHAR(255),
-    updated_at DATETIME2,
+    updated_at DATETIMEOFFSET,
     version BIGINT NOT NULL DEFAULT 0
 );
 
@@ -16,9 +16,9 @@ CREATE TABLE inventory_reservation_units (
     sku NVARCHAR(255) NOT NULL,
     status NVARCHAR(50) NOT NULL DEFAULT 'AVAILABLE',
     reservation_id NVARCHAR(255),
-    reserved_at DATETIME2,
-    expires_at DATETIME2,
-    created_at DATETIME2 NOT NULL,
+    reserved_at DATETIMEOFFSET,
+    expires_at DATETIMEOFFSET,
+    created_at DATETIMEOFFSET NOT NULL,
     version BIGINT NOT NULL DEFAULT 0
 );
 
@@ -32,9 +32,9 @@ CREATE TABLE inventory_reservations (
     sku NVARCHAR(255) NOT NULL,
     quantity INT NOT NULL,
     status NVARCHAR(50) NOT NULL,
-    created_at DATETIME2 NOT NULL,
-    expires_at DATETIME2,
-    claimed_at DATETIME2,
+    created_at DATETIMEOFFSET NOT NULL,
+    expires_at DATETIMEOFFSET,
+    claimed_at DATETIMEOFFSET,
     payment_reference NVARCHAR(255),
     reserved_by_user NVARCHAR(100),
     owner_service_id NVARCHAR(100),
@@ -52,7 +52,7 @@ CREATE TABLE stock_transactions (
     quantity_change INT NOT NULL DEFAULT 0,
     transaction_type NVARCHAR(100) NOT NULL DEFAULT 'ADJUSTMENT',
     reference_id NVARCHAR(255),
-    timestamp DATETIME2 NOT NULL DEFAULT CURRENT_TIMESTAMP
+    timestamp DATETIMEOFFSET NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE INDEX idx_stock_tx_sku ON stock_transactions(sku);
@@ -64,8 +64,8 @@ CREATE TABLE outbox_events (
     event_type NVARCHAR(100) NOT NULL,
     payload NVARCHAR(MAX) NOT NULL,
     status NVARCHAR(50) NOT NULL DEFAULT 'PENDING',
-    created_at DATETIME2 NOT NULL,
-    sent_at DATETIME2,
+    created_at DATETIMEOFFSET NOT NULL,
+    sent_at DATETIMEOFFSET,
     retry_count INT NOT NULL DEFAULT 0
 );
 
@@ -76,8 +76,8 @@ CREATE TABLE users (
     username NVARCHAR(255) NOT NULL UNIQUE,
     password NVARCHAR(255) NOT NULL,
     enabled BIT NOT NULL DEFAULT 1,
-    created_at DATETIME2 NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at DATETIME2 DEFAULT CURRENT_TIMESTAMP
+    created_at DATETIMEOFFSET NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIMEOFFSET DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE TABLE roles (
@@ -155,7 +155,7 @@ CREATE TABLE suppliers (
     contact_email NVARCHAR(128),
     lead_time_days INT DEFAULT 7,
     active BIT DEFAULT 1,
-    created_at DATETIME2 DEFAULT CURRENT_TIMESTAMP
+    created_at DATETIMEOFFSET DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE INDEX idx_supplier_code ON suppliers(code);
@@ -175,8 +175,8 @@ CREATE TABLE purchase_orders (
     order_number NVARCHAR(64) NOT NULL UNIQUE,
     supplier_code NVARCHAR(64) NOT NULL,
     status NVARCHAR(32) NOT NULL DEFAULT 'DRAFT',
-    created_at DATETIME2 DEFAULT CURRENT_TIMESTAMP,
-    expected_delivery_date DATETIME2
+    created_at DATETIMEOFFSET DEFAULT CURRENT_TIMESTAMP,
+    expected_delivery_date DATETIMEOFFSET
 );
 
 CREATE INDEX idx_po_number ON purchase_orders(order_number);
@@ -194,7 +194,7 @@ CREATE TABLE purchase_order_items (
 
 CREATE TABLE shedlock (
     name NVARCHAR(64) NOT NULL PRIMARY KEY,
-    lock_until DATETIME2 NOT NULL,
-    locked_at DATETIME2 NOT NULL,
+    lock_until DATETIMEOFFSET NOT NULL,
+    locked_at DATETIMEOFFSET NOT NULL,
     locked_by NVARCHAR(255) NOT NULL
 );

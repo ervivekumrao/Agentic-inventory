@@ -5,11 +5,13 @@ BEGIN
         [id] BIGINT IDENTITY(1,1) PRIMARY KEY,
         [username] NVARCHAR(255) NOT NULL,
         [token_hash] NVARCHAR(255) NOT NULL UNIQUE,
-        [expires_at] DATETIME2 NOT NULL,
+        [expires_at] DATETIMEOFFSET NOT NULL,
         [revoked] BIT NOT NULL DEFAULT 0,
-        [created_at] DATETIME2 NOT NULL DEFAULT CURRENT_TIMESTAMP
+        [created_at] DATETIMEOFFSET NOT NULL DEFAULT CURRENT_TIMESTAMP
     );
 
     CREATE INDEX idx_user_refresh_tokens_username ON [dbo].[user_refresh_tokens](username);
     CREATE INDEX idx_user_refresh_tokens_hash ON [dbo].[user_refresh_tokens](token_hash);
 END
+GO
+

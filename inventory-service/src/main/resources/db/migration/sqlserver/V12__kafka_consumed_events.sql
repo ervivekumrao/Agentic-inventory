@@ -7,8 +7,10 @@ BEGIN
         [topic] NVARCHAR(128) NOT NULL,
         [consumer_group] NVARCHAR(128) NOT NULL,
         [payload_hash] NVARCHAR(64) NULL,
-        [consumed_at] DATETIME2 NOT NULL DEFAULT CURRENT_TIMESTAMP
+        [consumed_at] DATETIMEOFFSET NOT NULL DEFAULT CURRENT_TIMESTAMP
     );
 
     CREATE INDEX idx_consumed_events_at ON [dbo].[consumed_events](consumed_at);
 END
+GO
+

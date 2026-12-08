@@ -8,10 +8,12 @@ BEGIN
         [entity_type] NVARCHAR(100) NOT NULL,
         [entity_id] NVARCHAR(100),
         [details] NVARCHAR(MAX),
-        [created_at] DATETIME2 NOT NULL DEFAULT CURRENT_TIMESTAMP
+        [created_at] DATETIMEOFFSET NOT NULL DEFAULT CURRENT_TIMESTAMP
     );
 
     CREATE INDEX idx_audit_events_actor ON [dbo].[audit_events](actor);
     CREATE INDEX idx_audit_events_created_at ON [dbo].[audit_events](created_at);
     CREATE INDEX idx_audit_events_action ON [dbo].[audit_events](action);
 END
+GO
+
