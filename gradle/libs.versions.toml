@@ -16,7 +16,7 @@ db2 = "12.1.5.0"
 # Common Utilities & Transitive Security Hardening
 jjwt = "0.13.0"
 jackson-bom = "2.23.1"
-lz4-java = "1.15.0"
+lz4-java = "1.16.0"
 commons-lang3 = "3.22.0"
 commons-compress = "1.28.0"
 commons-io = "2.22.0"
