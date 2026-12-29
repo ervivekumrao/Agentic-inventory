@@ -42,6 +42,12 @@ public class AiAgentController {
     private final com.ai.inventory.service.SalesHistoryAggregationService salesHistoryAggregationService;
     private final com.ai.inventory.service.PurchaseOrderCopilotService purchaseOrderCopilotService;
     private final com.ai.inventory.service.DeadStockAdvisorService deadStockAdvisorService;
+    private com.ai.inventory.service.AuditService auditService;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setAuditService(com.ai.inventory.service.AuditService auditService) {
+        this.auditService = auditService;
+    }
 
     public AiAgentController(
             AiAgentService aiAgentService,
@@ -82,6 +88,12 @@ public class AiAgentController {
     public ResponseEntity<com.ai.inventory.service.PurchaseOrderCopilotService.PurchaseOrderDraftDto> generatePurchaseOrderDraft() {
         log.info("Generating Purchase Order draft via AI Copilot...");
         var draft = purchaseOrderCopilotService.generateDraftPurchaseOrder();
+        if (auditService != null) {
+            var auth = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+            String actor = (auth != null && auth.getName() != null) ? auth.getName() : "system";
+            auditService.logEvent(actor, "AI_PO_DRAFT_GENERATED", "PURCHASE_ORDER", "ai-draft",
+                    "Generated human-approvable PO draft via AI Copilot");
+        }
         return ResponseEntity.ok(draft);
     }
 

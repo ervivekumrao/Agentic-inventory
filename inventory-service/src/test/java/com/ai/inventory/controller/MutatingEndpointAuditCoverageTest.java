@@ -68,7 +68,6 @@ class MutatingEndpointAuditCoverageTest {
      */
     private static final Set<String> ALLOW_LIST = Set.of(
             "AiAgentController#chatWithAgent",
-            "AiAgentController#generatePurchaseOrderDraft",
             "UserFeedbackController#submitFeedback",
             "WebhookController#receiveWebhook"
     );
