@@ -53,7 +53,12 @@ public class GrpcAuthServerInterceptor implements ServerInterceptor {
         }
 
         String token = headers.get(AUTH_HEADER_KEY);
-        if (expectedToken != null && !expectedToken.isBlank() && !expectedToken.equals(token)) {
+        boolean authorized = expectedToken != null && !expectedToken.isBlank()
+                && token != null && !token.isBlank()
+                && java.security.MessageDigest.isEqual(
+                        expectedToken.getBytes(java.nio.charset.StandardCharsets.UTF_8),
+                        token.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        if (!authorized) {
             log.warn("gRPC call rejected: Invalid or missing X-Internal-Token header");
             call.close(Status.UNAUTHENTICATED.withDescription("Invalid or missing X-Internal-Token"), headers);
             return new ServerCall.Listener<>() {};

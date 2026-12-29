@@ -112,6 +112,51 @@ def test_grpc_forecasting_servicer_auth_and_health(compiled_proto_modules):
         stop_grpc_server(server, grace=0)
 
 
+def test_grpc_interceptor_rejects_blank_expected_token():
+    from app.grpc_server import InternalTokenServerInterceptor
+
+    class DummyDetails:
+        method = "/forecasting.v1.ForecastingService/GenerateForecast"
+        invocation_metadata = [("x-internal-token", "anything")]
+
+    class DummyContext:
+        def __init__(self):
+            self.aborted = None
+        def abort(self, code, details):
+            self.aborted = (code, details)
+
+    interceptor = InternalTokenServerInterceptor(expected_token="")
+    handler = interceptor.intercept_service(lambda d: "SHOULD_NOT_RUN", DummyDetails())
+    ctx = DummyContext()
+    handler.unary_unary(None, ctx)
+    assert ctx.aborted is not None
+    assert ctx.aborted[0] == grpc.StatusCode.UNAUTHENTICATED
+
+
+def test_grpc_interceptor_rejects_default_token_outside_dev(monkeypatch):
+    from app.grpc_server import InternalTokenServerInterceptor
+
+    monkeypatch.setenv("ALLOW_INSECURE_DEV", "false")
+    monkeypatch.setenv("GRPC_INTERNAL_AUTH_TOKEN", "internal-secret-token")
+
+    class DummyDetails:
+        method = "/forecasting.v1.ForecastingService/GenerateForecast"
+        invocation_metadata = [("x-internal-token", "internal-secret-token")]
+
+    class DummyContext:
+        def __init__(self):
+            self.aborted = None
+        def abort(self, code, details):
+            self.aborted = (code, details)
+
+    interceptor = InternalTokenServerInterceptor()
+    handler = interceptor.intercept_service(lambda d: "SHOULD_NOT_RUN", DummyDetails())
+    ctx = DummyContext()
+    handler.unary_unary(None, ctx)
+    assert ctx.aborted is not None
+    assert ctx.aborted[0] == grpc.StatusCode.UNAUTHENTICATED
+
+
 def test_proto_directory_matches_root_proto():
     service_dir = pathlib.Path(__file__).resolve().parent.parent
     repo_root = service_dir.parent

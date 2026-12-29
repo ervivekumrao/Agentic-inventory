@@ -51,12 +51,14 @@ class ProdMongoSecurityValidatorTest {
         MockEnvironment env = new MockEnvironment();
         env.setActiveProfiles("prod");
         env.setProperty("spring.data.mongodb.uri", "mongodb://appuser:strongpass@mongodb.internal:27017/catalog?tls=true");
+        env.setProperty("grpc.internal.auth-token", "prod-grpc-internal-token-strong-value");
 
         assertDoesNotThrow(() -> new ProdMongoSecurityValidator(env).validate());
 
         MockEnvironment srvEnv = new MockEnvironment();
         srvEnv.setActiveProfiles("prod");
         srvEnv.setProperty("spring.data.mongodb.uri", "mongodb+srv://appuser:strongpass@cluster0.internal/catalog");
+        srvEnv.setProperty("grpc.internal.auth-token", "prod-grpc-internal-token-strong-value");
 
         assertDoesNotThrow(() -> new ProdMongoSecurityValidator(srvEnv).validate());
     }
@@ -66,11 +68,13 @@ class ProdMongoSecurityValidatorTest {
         MockEnvironment missing = new MockEnvironment();
         missing.setActiveProfiles("prod");
         missing.setProperty("spring.data.mongodb.host", "mongodb.internal");
+        missing.setProperty("grpc.internal.auth-token", "internal-secret-token");
 
         IllegalStateException ex = assertThrows(IllegalStateException.class,
                 () -> new ProdMongoSecurityValidator(missing).validate());
         assertTrue(ex.getMessage().contains("spring.data.mongodb.username"));
         assertTrue(ex.getMessage().contains("spring.data.mongodb.ssl.enabled"));
+        assertTrue(ex.getMessage().contains("grpc.internal.auth-token"));
 
         MockEnvironment valid = new MockEnvironment();
         valid.setActiveProfiles("prod");
@@ -78,6 +82,7 @@ class ProdMongoSecurityValidatorTest {
         valid.setProperty("spring.data.mongodb.username", "appuser");
         valid.setProperty("spring.data.mongodb.password", "strongpass");
         valid.setProperty("spring.data.mongodb.ssl.enabled", "true");
+        valid.setProperty("grpc.internal.auth-token", "prod-grpc-internal-token-strong-value");
 
         assertDoesNotThrow(() -> new ProdMongoSecurityValidator(valid).validate());
     }

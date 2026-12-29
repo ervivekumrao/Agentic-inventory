@@ -39,6 +39,7 @@ class ProdSecurityValidatorTest {
         env.setProperty("inventory.webhook.secret", VALID_WEBHOOK);
         env.setProperty("catalog.service.url", "http://catalog-service:8082");
         env.setProperty("forecasting.service.url", "http://forecasting-service:8083");
+        env.setProperty("grpc.internal.auth-token", "prod-grpc-internal-token-strong-value");
         return env;
     }
 
@@ -171,5 +172,21 @@ class ProdSecurityValidatorTest {
         ProdSecurityValidator passing = new ProdSecurityValidator(
                 secureKafka, VALID_JWT, "https://inventory.example.com", "https://inventory.example.com");
         assertDoesNotThrow(passing::validate);
+    }
+
+    @Test
+    @DisplayName("Prod profile refuses default or blank internal gRPC auth token")
+    void prodProfile_refusesDefaultOrBlankGrpcToken() {
+        MockEnvironment defaultToken = validProdEnv();
+        defaultToken.setProperty("grpc.internal.auth-token", "internal-secret-token");
+        IllegalStateException ex = assertThrows(IllegalStateException.class,
+                () -> new ProdSecurityValidator(defaultToken, VALID_JWT, "https://inventory.example.com", "https://inventory.example.com").validate());
+        assertTrue(ex.getMessage().contains("grpc.internal.auth-token"));
+
+        MockEnvironment blankToken = validProdEnv();
+        blankToken.setProperty("grpc.internal.auth-token", "   ");
+        IllegalStateException ex2 = assertThrows(IllegalStateException.class,
+                () -> new ProdSecurityValidator(blankToken, VALID_JWT, "https://inventory.example.com", "https://inventory.example.com").validate());
+        assertTrue(ex2.getMessage().contains("grpc.internal.auth-token"));
     }
 }

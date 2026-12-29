@@ -58,17 +58,18 @@ class InternalTokenServerInterceptor(grpc.ServerInterceptor):
         if method.startswith("/grpc.health.v1.Health/"):
             return continuation(handler_call_details)
 
+        allow_insecure_dev = os.getenv("ALLOW_INSECURE_DEV", "false").lower() == "true"
+        fallback = "internal-secret-token" if allow_insecure_dev else ""
         expected = (
             self._explicit_token
             if self._explicit_token is not None
-            else get_secret("GRPC_INTERNAL_AUTH_TOKEN", "internal-secret-token")
+            else get_secret("GRPC_INTERNAL_AUTH_TOKEN", fallback)
         )
-        if not expected:
-            return continuation(handler_call_details)
-
+        if not allow_insecure_dev and expected == "internal-secret-token":
+            expected = ""
         metadata = dict(handler_call_details.invocation_metadata or [])
         provided = metadata.get("x-internal-token", "")
-        if not hmac.compare_digest(provided, expected):
+        if not expected or not provided or not hmac.compare_digest(provided, expected):
             logger.warning("gRPC call rejected on %s: invalid or missing x-internal-token", method)
 
             def reject(request, context):

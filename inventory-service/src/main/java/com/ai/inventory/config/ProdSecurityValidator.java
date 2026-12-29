@@ -150,9 +150,20 @@ public class ProdSecurityValidator implements InitializingBean {
 
         validateRedisSecurity(errors);
         validateKafkaSecurity(errors);
+        validateInternalGrpcToken(errors);
 
         if (!errors.isEmpty()) {
             throw new IllegalStateException("Refusing to start in 'prod' profile:\n- " + String.join("\n- ", errors));
+        }
+    }
+
+    private void validateInternalGrpcToken(List<String> errors) {
+        String token = environment.getProperty("grpc.internal.auth-token");
+        if (token == null) {
+            token = environment.getProperty("GRPC_INTERNAL_AUTH_TOKEN");
+        }
+        if (token == null || token.isBlank() || "internal-secret-token".equals(token.trim())) {
+            errors.add("grpc.internal.auth-token (GRPC_INTERNAL_AUTH_TOKEN) must be set and must not use the default 'internal-secret-token' in prod.");
         }
     }
 
