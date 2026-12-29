@@ -60,6 +60,7 @@ dependencies {
     implementation(libs.spring.boot.starter.test)
 
     testImplementation(libs.spring.boot.starter.test)
+    testImplementation("org.flywaydb:flyway-core")
     testImplementation(libs.testcontainers.junit.jupiter)
     testImplementation(libs.testcontainers.postgresql)
     testImplementation(libs.testcontainers.mysql)
