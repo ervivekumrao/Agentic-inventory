@@ -39,7 +39,9 @@ inventoryService:
     springDatasourceUrl: jdbc:postgresql://postgres-postgresql:5432/inventory
     springDatasourceUsername: inventory
     springDatasourcePassword: inventory
-    springKafkaBootstrapServers: kafka:9092
+    springKafkaBootstrapServers: kafka:9093
+    springKafkaSecurityProtocol: SASL_SSL
+    springDataRedisSslEnabled: "true"
     forecastingServiceUrl: http://forecasting-service:8083
     catalogServiceUrl: http://catalog-service:8082
     inventoryDbType: POSTGRESQL
@@ -61,7 +63,7 @@ catalogService:
       cpu: 250m
       memory: 512Mi
   env:
-    springDataMongodbUri: mongodb://mongodb:27017/catalog
+    springDataMongodbUri: mongodb://REPLACE_USER:REPLACE_PASSWORD@mongodb:27017/catalog?tls=true&authSource=admin
 
 forecastingService:
   replicaCount: 2

@@ -150,7 +150,7 @@ jobs:
       - name: Build & Test Web UI (TypeScript, Vitest + 70% Coverage Gate)
         run: |
           cd web-ui
-          npm ci
+          npm ci --ignore-scripts
           npx tsc --noEmit
           npx vitest run --coverage
           npm run build
@@ -296,7 +296,7 @@ jobs:
       - name: Build Web UI Bundle
         run: |
           cd web-ui
-          npm ci
+          npm ci --ignore-scripts
           npm run build
 
       - name: Start inventory-service (PostgreSQL)
@@ -631,9 +631,13 @@ jobs:
                   env_map = {e['name']: e.get('value') for e in container['env']}
                   assert 'INVENTORY_DB_TYPE' in env_names, 'INVENTORY_DB_TYPE missing'
                   assert 'WEBHOOK_HMAC_SECRET' in env_names, 'WEBHOOK_HMAC_SECRET missing'
+                  assert env_map.get('SPRING_KAFKA_SECURITY_PROTOCOL') == 'SASL_SSL', 'Kafka TLS protocol must default to SASL_SSL'
+                  assert env_map.get('SPRING_DATA_REDIS_SSL_ENABLED') == 'true', 'Redis SSL must default to true'
                   assert env_map.get('APP_PRODUCT_NAME') == 'Acme Stock', f"Expected Acme Stock, got {env_map.get('APP_PRODUCT_NAME')}"
               if 'catalog-service' in name:
                   assert any(p['containerPort'] == 9082 for p in container['ports'])
+                  cat_env = {e['name']: e.get('value') for e in container['env']}
+                  assert 'tls=true' in (cat_env.get('SPRING_DATA_MONGODB_URI') or ''), 'MongoDB URI must enable TLS by default'
               if 'forecasting-service' in name:
                   assert c_sec.get('readOnlyRootFilesystem') is True
                   assert any(p['containerPort'] == 9083 for p in container['ports'])
