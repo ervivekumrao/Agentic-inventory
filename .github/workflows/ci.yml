@@ -615,9 +615,13 @@ jobs:
           deployments = {d['metadata']['name']: d for d in docs if d['kind'] == 'Deployment'}
           assert len(deployments) == 3, f'Expected 3 deployments, got {list(deployments)}'
           for name, dep in deployments.items():
-              pod_sec = dep['spec']['template']['spec']['securityContext']
+              pod_spec = dep['spec']['template']['spec']
+              assert pod_spec.get('automountServiceAccountToken') is False, f'{name} must disable automountServiceAccountToken'
+              assert pod_spec.get('topologySpreadConstraints'), f'{name} missing topologySpreadConstraints'
+              pod_sec = pod_spec['securityContext']
               assert pod_sec.get('runAsNonRoot') is True, f'{name} missing runAsNonRoot'
-              container = dep['spec']['template']['spec']['containers'][0]
+              assert pod_sec.get('seccompProfile', {}).get('type') == 'RuntimeDefault', f'{name} missing RuntimeDefault seccompProfile'
+              container = pod_spec['containers'][0]
               c_sec = container['securityContext']
               assert c_sec.get('allowPrivilegeEscalation') is False, f'{name} allows privilege escalation'
               assert 'limits' in container['resources'] and 'requests' in container['resources'], f'{name} missing resources'
