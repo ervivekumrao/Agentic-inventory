@@ -297,6 +297,14 @@ services:
       dockerfile: Dockerfile
     container_name: inventory-service
     stop_grace_period: 30s
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /run/cds
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     ports:
       - "127.0.0.1:8081:8081"
     environment:
@@ -379,6 +387,13 @@ services:
       dockerfile: Dockerfile
     container_name: catalog-service
     stop_grace_period: 30s
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     ports:
       - "127.0.0.1:8082:8082"
       - "127.0.0.1:9082:9082"
@@ -422,6 +437,13 @@ services:
       dockerfile: Dockerfile
     container_name: forecasting-service
     stop_grace_period: 30s
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     ports:
       - "127.0.0.1:8083:8083"
       - "127.0.0.1:9083:9083"
