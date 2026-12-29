@@ -57,7 +57,7 @@ def get_low_stock_reorder_list(
     low_stock_items = []
     total_cost = 0.0
 
-    for item in inventory_context:
+    for item in context:
         qty = float(item.get("quantity", 0))
         threshold = float(item.get("reorderPoint") or item.get("reorder_point") or 10)
         unit_price = float(item.get("unitPrice") or item.get("unit_price") or item.get("price") or 0)
@@ -247,8 +247,11 @@ def create_purchase_order_draft(
         "items": items
     }
     try:
+        headers = {}
+        if INVENTORY_SERVICE_TOKEN:
+            headers["Authorization"] = f"Bearer {INVENTORY_SERVICE_TOKEN}"
         with httpx.Client(timeout=4.0) as client:
-            res = client.post(f"{INVENTORY_SERVICE_URL}/api/inventory/po", json=payload)
+            res = client.post(f"{INVENTORY_SERVICE_URL}/api/v1/inventory/po", json=payload, headers=headers)
             if res.status_code in (200, 201):
                 return {
                     "status": "DRAFT_CREATED",

@@ -131,3 +131,42 @@ def test_execute_mcp_tool_endpoint_not_found():
     }
     response = client.post("/mcp/tools/execute", json=payload)
     assert response.status_code == 404
+
+
+def test_get_low_stock_uses_live_context_when_none_passed(monkeypatch):
+    import app.mcp_server as mcp_mod
+    monkeypatch.setattr(mcp_mod, "_fetch_live_inventory_context", lambda: SAMPLE_INVENTORY)
+    res = get_low_stock_reorder_list(None, deficit_multiplier=2.0)
+    assert res["total_low_stock_skus"] == 1
+    assert res["reorder_items"][0]["sku"] == "SKU-TEST-001"
+
+
+def test_create_purchase_order_draft_sends_bearer_token(monkeypatch):
+    import app.mcp_server as mcp_mod
+    captured = {}
+
+    class DummyResp:
+        status_code = 201
+        text = "{}"
+        def json(self):
+            return {"status": "DRAFT"}
+
+    class DummyClient:
+        def __init__(self, timeout=4.0):
+            pass
+        def __enter__(self):
+            return self
+        def __exit__(self, *args):
+            return False
+        def post(self, url, json=None, headers=None):
+            captured["url"] = url
+            captured["headers"] = headers or {}
+            return DummyResp()
+
+    monkeypatch.setattr(mcp_mod, "INVENTORY_SERVICE_TOKEN", "test-mcp-token")
+    monkeypatch.setattr(mcp_mod.httpx, "Client", DummyClient)
+
+    res = mcp_mod.create_purchase_order_draft("SUP-001", [{"sku": "SKU-001", "orderedQuantity": 5, "unitCost": 10.0}])
+    assert res["status"] == "DRAFT_CREATED"
+    assert captured["url"].endswith("/api/v1/inventory/po")
+    assert captured["headers"].get("Authorization") == "Bearer test-mcp-token"
