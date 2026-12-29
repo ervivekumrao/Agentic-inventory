@@ -72,6 +72,7 @@ public class InventoryController {
     private final CatalogCacheService catalogCacheService;
     private final RestClient catalogRestClient;
     private final String catalogServiceUrl;
+    private final com.ai.inventory.service.AuditService auditService;
 
     @Autowired
     public InventoryController(
@@ -82,7 +83,8 @@ public class InventoryController {
             @Autowired(required = false) com.ai.inventory.repository.StockPositionRepository stockPositionRepository,
             @Autowired(required = false) CatalogCacheService catalogCacheService,
             @Autowired(required = false) RestClient.Builder restClientBuilder,
-            @Value("${catalog.service.url:http://localhost:8082}") String catalogServiceUrl) {
+            @Value("${catalog.service.url:http://localhost:8082}") String catalogServiceUrl,
+            @Autowired(required = false) com.ai.inventory.service.AuditService auditService) {
         this.inventoryService = inventoryService;
         this.queryDialect = queryDialect;
         this.bulkDataImporter = bulkDataImporter;
@@ -91,6 +93,28 @@ public class InventoryController {
         this.catalogCacheService = catalogCacheService;
         this.catalogRestClient = (restClientBuilder != null ? restClientBuilder : RestClient.builder()).build();
         this.catalogServiceUrl = catalogServiceUrl;
+        this.auditService = auditService;
+    }
+
+    public InventoryController(
+            InventoryService inventoryService,
+            QueryDialect queryDialect,
+            BulkDataImporter bulkDataImporter,
+            InventoryRepository inventoryRepository,
+            com.ai.inventory.repository.StockPositionRepository stockPositionRepository,
+            CatalogCacheService catalogCacheService,
+            RestClient.Builder restClientBuilder,
+            String catalogServiceUrl) {
+        this(inventoryService, queryDialect, bulkDataImporter, inventoryRepository, stockPositionRepository, catalogCacheService, restClientBuilder, catalogServiceUrl, null);
+    }
+
+    private void audit(String action, String entityId, String details) {
+        if (auditService == null) {
+            return;
+        }
+        var auth = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+        String actor = (auth != null && auth.getName() != null) ? auth.getName() : "system";
+        auditService.logEvent(actor, action, "INVENTORY", entityId, details);
     }
 
     public InventoryController(
@@ -228,6 +252,7 @@ public class InventoryController {
         log.info("POST /api/inventory requested for SKU: {}, Quantity: {}", req.sku(), req.quantity());
         InventoryItem item = new InventoryItem(req.sku(), req.quantity(), req.reorderThreshold(), req.warehouseLocation());
         InventoryItem created = inventoryService.createInventoryItem(item);
+        audit("INVENTORY_CREATED", created.getSku(), "Created SKU qty=" + created.getQuantity());
         log.info("Inventory item created successfully for SKU: {}", created.getSku());
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
     }
@@ -240,6 +265,7 @@ public class InventoryController {
         log.info("PUT /api/inventory/{} requested: reorderThreshold={}, location={}",
                 sku, req.reorderThreshold(), req.warehouseLocation());
         InventoryItem updated = inventoryService.updateInventoryItem(sku, req.reorderThreshold(), req.warehouseLocation());
+        audit("INVENTORY_UPDATED", sku, "Updated reorderThreshold=" + req.reorderThreshold() + ", location=" + req.warehouseLocation());
         log.info("Inventory item updated successfully for SKU: {}", sku);
         return ResponseEntity.ok(updated);
     }
@@ -254,6 +280,7 @@ public class InventoryController {
             return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE).build();
         }
         List<InventoryItem> created = inventoryService.createInventoryItemsBulk(items);
+        audit("INVENTORY_BULK_CREATED", "bulk", "Created " + created.size() + " items");
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
     }
 
@@ -268,6 +295,7 @@ public class InventoryController {
             return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE).build();
         }
         BulkImportResult result = bulkDataImporter.importFromCsvStream(file.getInputStream());
+        audit("INVENTORY_IMPORTED", "file", "Imported CSV file " + file.getOriginalFilename());
         return ResponseEntity.ok(result);
     }
 
@@ -281,6 +309,7 @@ public class InventoryController {
             return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE).build();
         }
         BulkImportResult result = bulkDataImporter.importFromCsvContent(csvContent);
+        audit("INVENTORY_IMPORTED", "csv", "Imported raw CSV content");
         return ResponseEntity.ok(result);
     }
 
@@ -299,6 +328,7 @@ public class InventoryController {
                 sku, quantityChange, transactionType, referenceId);
 
         InventoryItem updated = inventoryService.adjustStock(sku, quantityChange, transactionType, referenceId);
+        audit("STOCK_ADJUSTED", sku, "qtyChange=" + quantityChange + ", type=" + transactionType + ", ref=" + referenceId + ", newQty=" + updated.getQuantity());
         log.info("Stock adjusted successfully for SKU: {}. New Quantity: {}", sku, updated.getQuantity());
         return ResponseEntity.ok(updated);
     }
@@ -309,6 +339,7 @@ public class InventoryController {
         log.info("DELETE /api/inventory/{} requested", sku);
         try {
             inventoryService.deleteInventoryItem(sku);
+            audit("INVENTORY_DELETED", sku, "Deleted SKU " + sku);
             return ResponseEntity.noContent().build();
         } catch (IllegalArgumentException e) {
             log.warn("Failed to delete inventory item for SKU: {}. Reason: {}", sku, e.getMessage());
@@ -351,6 +382,7 @@ public class InventoryController {
         log.info("POST /api/inventory/transfers requested: sku={}, from={}, to={}, qty={}",
                 req.sku(), req.fromLocationId(), req.toLocationId(), req.quantity());
         com.ai.inventory.dto.StockTransferResponse response = inventoryService.transferStock(req);
+        audit("STOCK_TRANSFERRED", req.sku(), "from=" + req.fromLocationId() + ", to=" + req.toLocationId() + ", qty=" + req.quantity());
         return ResponseEntity.ok(response);
     }
 

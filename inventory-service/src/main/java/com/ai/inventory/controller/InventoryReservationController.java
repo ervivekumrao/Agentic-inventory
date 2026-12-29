@@ -51,21 +51,31 @@ public class InventoryReservationController {
     private final InventoryReservationService reservationService;
     private final ReservationAdmission admission;
     private final AdmissionGate admissionGate;
+    private final com.ai.inventory.service.AuditService auditService;
 
     @Autowired
     public InventoryReservationController(
             InventoryReservationService reservationService,
             @Autowired(required = false) ReservationAdmission admission,
-            @Autowired(required = false) AdmissionGate admissionGate) {
+            @Autowired(required = false) AdmissionGate admissionGate,
+            @Autowired(required = false) com.ai.inventory.service.AuditService auditService) {
         this.reservationService = reservationService;
         this.admission = admission;
         this.admissionGate = admissionGate;
+        this.auditService = auditService;
+    }
+
+    public InventoryReservationController(
+            InventoryReservationService reservationService,
+            ReservationAdmission admission,
+            AdmissionGate admissionGate) {
+        this(reservationService, admission, admissionGate, null);
     }
 
     public InventoryReservationController(
             InventoryReservationService reservationService,
             ReservationAdmission admission) {
-        this(reservationService, admission, null);
+        this(reservationService, admission, null, null);
     }
 
     @PostMapping("/reserve")
@@ -116,6 +126,10 @@ public class InventoryReservationController {
         log.info("POST /api/inventory/reservations/claim/{} requested by user: {}", reservationId, username);
         boolean success = reservationService.claimReservation(reservationId, username, isAdminOrManager);
         if (success) {
+            if (auditService != null) {
+                auditService.logEvent(username, "RESERVATION_CLAIMED", "RESERVATION", reservationId,
+                        "Claimed reservation (adminOverride=" + isAdminOrManager + ")");
+            }
             return ResponseEntity.ok(Map.of(
                     "reservationId", reservationId,
                     "status", "CLAIMED",
@@ -142,6 +156,10 @@ public class InventoryReservationController {
         log.info("POST /api/inventory/reservations/release/{} requested by user: {}", reservationId, username);
         boolean success = reservationService.releaseReservation(reservationId, username, isAdminOrManager);
         if (success) {
+            if (auditService != null) {
+                auditService.logEvent(username, "RESERVATION_RELEASED", "RESERVATION", reservationId,
+                        "Released reservation (adminOverride=" + isAdminOrManager + ")");
+            }
             return ResponseEntity.ok(Map.of(
                     "reservationId", reservationId,
                     "status", "RELEASED",

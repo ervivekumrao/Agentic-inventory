@@ -39,9 +39,18 @@ public class RuntimeConfigController {
     private static final Logger log = LoggerFactory.getLogger(RuntimeConfigController.class);
 
     private final RuntimeConfigService runtimeConfigService;
+    private final com.ai.inventory.service.AuditService auditService;
 
     public RuntimeConfigController(RuntimeConfigService runtimeConfigService) {
+        this(runtimeConfigService, null);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public RuntimeConfigController(
+            RuntimeConfigService runtimeConfigService,
+            @org.springframework.beans.factory.annotation.Autowired(required = false) com.ai.inventory.service.AuditService auditService) {
         this.runtimeConfigService = runtimeConfigService;
+        this.auditService = auditService;
     }
 
     @GetMapping
@@ -58,6 +67,12 @@ public class RuntimeConfigController {
     public ResponseEntity<RuntimeConfigDto> updateConfiguration(@Valid @RequestBody RuntimeConfigDto newConfig) {
         log.info("POST /api/admin/config requested with new maxContextLimit: {}", newConfig.getMaxContextLimit());
         RuntimeConfigDto updated = runtimeConfigService.updateConfig(newConfig);
+        if (auditService != null) {
+            var auth = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+            String actor = (auth != null && auth.getName() != null) ? auth.getName() : "system";
+            auditService.logEvent(actor, "RUNTIME_CONFIG_UPDATED", "CONFIG", "runtime",
+                    "Updated maxContextLimit=" + updated.getMaxContextLimit());
+        }
         return ResponseEntity.ok(updated);
     }
 }
