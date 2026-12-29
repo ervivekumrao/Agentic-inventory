@@ -118,10 +118,12 @@ class MigrationUpgradeIT {
             return baseUrl + sep + "currentSchema=migration_upgrade";
         }
         if ("mysql".equals(targetDb) || "mariadb".equals(targetDb)) {
-            try (Connection conn = DriverManager.getConnection(baseUrl, user, password);
+            try (Connection conn = DriverManager.getConnection(baseUrl, "root", password);
                  Statement st = conn.createStatement()) {
                 st.execute("DROP DATABASE IF EXISTS migration_upgrade");
                 st.execute("CREATE DATABASE migration_upgrade");
+                st.execute("GRANT ALL PRIVILEGES ON migration_upgrade.* TO '" + user + "'@'%'");
+                st.execute("FLUSH PRIVILEGES");
             }
             int q = baseUrl.indexOf('?');
             String prefix = q >= 0 ? baseUrl.substring(0, q) : baseUrl;
