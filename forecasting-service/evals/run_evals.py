@@ -62,4 +62,11 @@ def run_benchmark():
 
 
 if __name__ == "__main__":
-    run_benchmark()
+    import argparse
+    parser = argparse.ArgumentParser(description="Run golden AI agent intent evaluation benchmark")
+    parser.add_argument("--min-accuracy", type=float, default=67.5, help="Minimum required accuracy percentage")
+    args = parser.parse_args()
+    accuracy = run_benchmark()
+    if accuracy < args.min_accuracy:
+        print(f"ERROR: Accuracy {accuracy:.1f}% is below required threshold {args.min_accuracy:.1f}%", file=sys.stderr)
+        sys.exit(1)

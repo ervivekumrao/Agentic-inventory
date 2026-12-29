@@ -134,6 +134,11 @@ jobs:
           cd forecasting-service
           python -m pytest app/ --cov=app --cov-fail-under=70
 
+      - name: Run Agent Golden Eval Suite (A4 Regression Gate)
+        run: |
+          cd forecasting-service
+          python evals/run_evals.py --min-accuracy 67.5
+
   web:
     name: Build & Test (Web UI)
     runs-on: ubuntu-latest
