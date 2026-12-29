@@ -43,9 +43,27 @@ public class OutboxAdminController {
     private static final Logger log = LoggerFactory.getLogger(OutboxAdminController.class);
 
     private final OutboxEventRepository outboxEventRepository;
+    private final com.ai.inventory.service.AuditService auditService;
 
     public OutboxAdminController(OutboxEventRepository outboxEventRepository) {
+        this(outboxEventRepository, null);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public OutboxAdminController(
+            OutboxEventRepository outboxEventRepository,
+            @org.springframework.beans.factory.annotation.Autowired(required = false) com.ai.inventory.service.AuditService auditService) {
         this.outboxEventRepository = outboxEventRepository;
+        this.auditService = auditService;
+    }
+
+    private void audit(String action, String entityId, String details) {
+        if (auditService == null) {
+            return;
+        }
+        var auth = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+        String actor = (auth != null && auth.getName() != null) ? auth.getName() : "system";
+        auditService.logEvent(actor, action, "OUTBOX", entityId, details);
     }
 
     @GetMapping
@@ -81,6 +99,7 @@ public class OutboxAdminController {
         event.setRetryCount(0);
         event.setSentAt(null);
         outboxEventRepository.save(event);
+        audit("OUTBOX_REPLAYED", String.valueOf(id), "Replayed dead-letter event aggregateId=" + event.getAggregateId());
 
         log.info("ADMIN replayed DEAD_LETTER outbox event {} (aggregateId={})", id, event.getAggregateId());
         return ResponseEntity.ok(Map.of(
@@ -100,6 +119,7 @@ public class OutboxAdminController {
             event.setSentAt(null);
         }
         outboxEventRepository.saveAll(deadLetters);
+        audit("OUTBOX_REPLAYED_ALL", "all", "Replayed " + deadLetters.size() + " dead-letter event(s)");
 
         log.info("ADMIN replayed {} DEAD_LETTER outbox events back to PENDING", deadLetters.size());
         return ResponseEntity.ok(Map.of(

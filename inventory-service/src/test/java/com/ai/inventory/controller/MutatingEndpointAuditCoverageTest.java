@@ -70,15 +70,7 @@ class MutatingEndpointAuditCoverageTest {
             "AiAgentController#chatWithAgent",
             "AiAgentController#generatePurchaseOrderDraft",
             "UserFeedbackController#submitFeedback",
-            "WebhookController#receiveWebhook",
-            "LocationController#createLocation",
-            "MultiLoggerController#updateLoggerLevel",
-            "OutboxAdminController#replayOne",
-            "OutboxAdminController#replayAll",
-            "PurchaseOrderController#createPurchaseOrder",
-            "PurchaseOrderController#approvePurchaseOrder",
-            "PurchaseOrderController#receivePurchaseOrder",
-            "PurchaseOrderController#createSupplier"
+            "WebhookController#receiveWebhook"
     );
 
     @Test

@@ -39,10 +39,27 @@ public class PurchaseOrderController {
 
     private static final Logger log = LoggerFactory.getLogger(PurchaseOrderController.class);
     private final PurchaseOrderService purchaseOrderService;
+    private final com.ai.inventory.service.AuditService auditService;
+
+    public PurchaseOrderController(PurchaseOrderService purchaseOrderService) {
+        this(purchaseOrderService, null);
+    }
 
     @Autowired
-    public PurchaseOrderController(PurchaseOrderService purchaseOrderService) {
+    public PurchaseOrderController(
+            PurchaseOrderService purchaseOrderService,
+            @Autowired(required = false) com.ai.inventory.service.AuditService auditService) {
         this.purchaseOrderService = purchaseOrderService;
+        this.auditService = auditService;
+    }
+
+    private void audit(String action, String entityType, String entityId, String details) {
+        if (auditService == null) {
+            return;
+        }
+        var auth = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+        String actor = (auth != null && auth.getName() != null) ? auth.getName() : "system";
+        auditService.logEvent(actor, action, entityType, entityId, details);
     }
 
     @GetMapping("/po")
@@ -72,6 +89,7 @@ public class PurchaseOrderController {
             }
         }
         PurchaseOrder created = purchaseOrderService.createPurchaseOrder(po);
+        audit("PO_CREATED", "PURCHASE_ORDER", created.getOrderNumber(), "Supplier=" + req.supplierCode());
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
     }
 
@@ -80,6 +98,7 @@ public class PurchaseOrderController {
     public ResponseEntity<PurchaseOrder> approvePurchaseOrder(@PathVariable String orderNumber) {
         log.info("POST /api/inventory/po/{}/approve requested", orderNumber);
         PurchaseOrder approved = purchaseOrderService.approvePurchaseOrder(orderNumber);
+        audit("PO_APPROVED", "PURCHASE_ORDER", orderNumber, "Approved purchase order " + orderNumber);
         return ResponseEntity.ok(approved);
     }
 
@@ -88,6 +107,7 @@ public class PurchaseOrderController {
     public ResponseEntity<PurchaseOrder> receivePurchaseOrder(@PathVariable String orderNumber) {
         log.info("POST /api/inventory/po/{}/receive requested", orderNumber);
         PurchaseOrder received = purchaseOrderService.receivePurchaseOrder(orderNumber);
+        audit("PO_RECEIVED", "PURCHASE_ORDER", orderNumber, "Received purchase order " + orderNumber);
         return ResponseEntity.ok(received);
     }
 
@@ -104,6 +124,7 @@ public class PurchaseOrderController {
         log.info("POST /api/inventory/suppliers requested for supplier code: {}", req.code());
         Supplier supplier = new Supplier(req.code(), req.name(), req.contactEmail(), req.leadTimeDays());
         Supplier created = purchaseOrderService.createSupplier(supplier);
+        audit("SUPPLIER_CREATED", "SUPPLIER", created.getCode(), "Created supplier " + created.getName());
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
     }
 }

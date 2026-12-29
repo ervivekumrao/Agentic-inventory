@@ -37,9 +37,18 @@ public class LocationController {
     private static final Logger log = LoggerFactory.getLogger(LocationController.class);
 
     private final LocationRepository locationRepository;
+    private final com.ai.inventory.service.AuditService auditService;
 
     public LocationController(LocationRepository locationRepository) {
+        this(locationRepository, null);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public LocationController(
+            LocationRepository locationRepository,
+            @org.springframework.beans.factory.annotation.Autowired(required = false) com.ai.inventory.service.AuditService auditService) {
         this.locationRepository = locationRepository;
+        this.auditService = auditService;
     }
 
     @GetMapping
@@ -60,6 +69,11 @@ public class LocationController {
         }
         LocationEntity entity = new LocationEntity(req.code(), req.name(), req.type(), req.capacity());
         LocationEntity saved = locationRepository.save(entity);
+        if (auditService != null) {
+            var auth = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+            String actor = (auth != null && auth.getName() != null) ? auth.getName() : "system";
+            auditService.logEvent(actor, "LOCATION_CREATED", "LOCATION", saved.getCode(), "Created location " + saved.getName());
+        }
         log.info("Location created successfully with code: {}", saved.getCode());
         return ResponseEntity.status(HttpStatus.CREATED).body(saved);
     }

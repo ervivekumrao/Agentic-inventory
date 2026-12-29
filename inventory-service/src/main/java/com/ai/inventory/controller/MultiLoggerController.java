@@ -58,6 +58,22 @@ public class MultiLoggerController {
     private final String catalogPassword;
     private final RestClient restClient;
     private final LoggingSystem loggingSystem;
+    private com.ai.inventory.service.AuditService auditService;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setAuditService(com.ai.inventory.service.AuditService auditService) {
+        this.auditService = auditService;
+    }
+
+    private void auditLoggerChange(String serviceId, String loggerName, String newLevel) {
+        if (auditService == null) {
+            return;
+        }
+        var auth = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+        String actor = (auth != null && auth.getName() != null) ? auth.getName() : "system";
+        auditService.logEvent(actor, "LOGGER_LEVEL_UPDATED", "LOGGER", serviceId + ":" + loggerName,
+                "level=" + (newLevel != null ? newLevel : "DEFAULT"));
+    }
 
     @org.springframework.beans.factory.annotation.Autowired
     public MultiLoggerController(
@@ -225,6 +241,7 @@ public class MultiLoggerController {
         if ("inventory-service".equalsIgnoreCase(serviceId)) {
             LogLevel levelEnum = (newLevel != null && !newLevel.isBlank()) ? LogLevel.valueOf(newLevel.toUpperCase()) : null;
             loggingSystem.setLogLevel(loggerName, levelEnum);
+            auditLoggerChange(serviceId, loggerName, newLevel);
             return ResponseEntity.ok(Map.of("message", "Updated inventory-service logger level", "name", loggerName, "configuredLevel", newLevel != null ? newLevel : "DEFAULT"));
         } else if ("catalog-service".equalsIgnoreCase(serviceId)) {
             try {
@@ -236,6 +253,7 @@ public class MultiLoggerController {
                         .body(Map.of("configuredLevel", newLevel != null ? newLevel : "null"))
                         .retrieve()
                         .toBodilessEntity();
+                auditLoggerChange(serviceId, loggerName, newLevel);
                 return ResponseEntity.ok(Map.of("message", "Updated catalog-service logger level", "name", loggerName, "configuredLevel", newLevel != null ? newLevel : "DEFAULT"));
             } catch (Exception e) {
                 return ResponseEntity.internalServerError().body(Map.of("error", "Failed to update catalog-service logger: " + e.getMessage()));
@@ -251,6 +269,7 @@ public class MultiLoggerController {
                         .body(Map.of("level", newLevel != null ? newLevel : "NOTSET"))
                         .retrieve()
                         .toBodilessEntity();
+                auditLoggerChange(serviceId, loggerName, newLevel);
                 return ResponseEntity.ok(Map.of("message", "Updated forecasting-service logger level", "name", loggerName, "configuredLevel", newLevel != null ? newLevel : "DEFAULT"));
             } catch (Exception e) {
                 return ResponseEntity.internalServerError().body(Map.of("error", "Failed to update forecasting-service logger: " + e.getMessage()));
