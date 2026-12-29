@@ -136,4 +136,40 @@ class ProdSecurityValidatorTest {
         IllegalStateException mgmtEx = assertThrows(IllegalStateException.class, wildcardMgmtCors::validate);
         assertTrue(mgmtEx.getMessage().contains("management.endpoints.web.cors.allowed-origins"));
     }
+
+    @Test
+    @DisplayName("Prod profile refuses Redis without auth or TLS, allows rediss:// with auth")
+    void prodProfile_validatesRedisAuthAndTls() {
+        MockEnvironment noAuthNoTls = validProdEnv();
+        noAuthNoTls.setProperty("spring.data.redis.host", "redis.internal");
+        ProdSecurityValidator failing = new ProdSecurityValidator(
+                noAuthNoTls, VALID_JWT, "https://inventory.example.com", "https://inventory.example.com");
+        IllegalStateException ex = assertThrows(IllegalStateException.class, failing::validate);
+        assertTrue(ex.getMessage().contains("spring.data.redis.password"));
+        assertTrue(ex.getMessage().contains("spring.data.redis.ssl.enabled"));
+
+        MockEnvironment secureUrl = validProdEnv();
+        secureUrl.setProperty("spring.data.redis.url", "rediss://default:strongpass@redis.internal:6379");
+        ProdSecurityValidator passing = new ProdSecurityValidator(
+                secureUrl, VALID_JWT, "https://inventory.example.com", "https://inventory.example.com");
+        assertDoesNotThrow(passing::validate);
+    }
+
+    @Test
+    @DisplayName("Prod profile refuses Kafka without SSL or SASL_SSL, allows SASL_SSL")
+    void prodProfile_validatesKafkaTls() {
+        MockEnvironment insecureKafka = validProdEnv();
+        insecureKafka.setProperty("spring.kafka.bootstrap-servers", "kafka.internal:9092");
+        ProdSecurityValidator failing = new ProdSecurityValidator(
+                insecureKafka, VALID_JWT, "https://inventory.example.com", "https://inventory.example.com");
+        IllegalStateException ex = assertThrows(IllegalStateException.class, failing::validate);
+        assertTrue(ex.getMessage().contains("spring.kafka.security.protocol"));
+
+        MockEnvironment secureKafka = validProdEnv();
+        secureKafka.setProperty("spring.kafka.bootstrap-servers", "kafka.internal:9093");
+        secureKafka.setProperty("spring.kafka.security.protocol", "SASL_SSL");
+        ProdSecurityValidator passing = new ProdSecurityValidator(
+                secureKafka, VALID_JWT, "https://inventory.example.com", "https://inventory.example.com");
+        assertDoesNotThrow(passing::validate);
+    }
 }

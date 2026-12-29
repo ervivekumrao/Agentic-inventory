@@ -148,8 +148,46 @@ public class ProdSecurityValidator implements InitializingBean {
             errors.add("FORECASTING_SERVICE_URL (forecasting.service.url) is required in prod and must not be localhost.");
         }
 
+        validateRedisSecurity(errors);
+        validateKafkaSecurity(errors);
+
         if (!errors.isEmpty()) {
             throw new IllegalStateException("Refusing to start in 'prod' profile:\n- " + String.join("\n- ", errors));
+        }
+    }
+
+    private void validateRedisSecurity(List<String> errors) {
+        String redisUrl = environment.getProperty("spring.data.redis.url");
+        String redisHost = environment.getProperty("spring.data.redis.host");
+        boolean redisConfigured = (redisUrl != null && !redisUrl.isBlank())
+                || (redisHost != null && !redisHost.isBlank());
+        if (!redisConfigured) {
+            return;
+        }
+        String redisPassword = environment.getProperty("spring.data.redis.password");
+        boolean hasUrlAuth = redisUrl != null && redisUrl.contains("@") && redisUrl.indexOf('@') > redisUrl.indexOf("://") + 3;
+        if ((redisPassword == null || redisPassword.isBlank()) && !hasUrlAuth) {
+            errors.add("spring.data.redis.password must be set when Redis is configured in prod.");
+        }
+        boolean sslEnabled = environment.getProperty("spring.data.redis.ssl.enabled", Boolean.class, false);
+        boolean hasRediss = redisUrl != null && redisUrl.startsWith("rediss://");
+        if (!sslEnabled && !hasRediss) {
+            errors.add("spring.data.redis.ssl.enabled must be true (or use rediss:// in spring.data.redis.url) in prod.");
+        }
+    }
+
+    private void validateKafkaSecurity(List<String> errors) {
+        String bootstrapServers = environment.getProperty("spring.kafka.bootstrap-servers");
+        if (bootstrapServers == null || bootstrapServers.isBlank()) {
+            return;
+        }
+        String protocol = environment.getProperty("spring.kafka.security.protocol");
+        if (protocol == null || protocol.isBlank()) {
+            protocol = environment.getProperty("spring.kafka.properties.security.protocol");
+        }
+        boolean secureProtocol = "SSL".equalsIgnoreCase(protocol) || "SASL_SSL".equalsIgnoreCase(protocol);
+        if (!secureProtocol) {
+            errors.add("spring.kafka.security.protocol (or spring.kafka.properties.security.protocol) must be SSL or SASL_SSL when Kafka is configured in prod.");
         }
     }
 
