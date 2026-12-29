@@ -49,6 +49,15 @@ public class AuditEvent {
     @Column(columnDefinition = "TEXT")
     private String details;
 
+    @Column(name = "request_id", length = 100)
+    private String requestId;
+
+    @Column(name = "client_ip", length = 64)
+    private String clientIp;
+
+    @Column(name = "user_agent", length = 512)
+    private String userAgent;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -80,6 +89,12 @@ public class AuditEvent {
     public void setEntityId(String entityId) { this.entityId = entityId; }
     public String getDetails() { return details; }
     public void setDetails(String details) { this.details = details; }
+    public String getRequestId() { return requestId; }
+    public void setRequestId(String requestId) { this.requestId = requestId; }
+    public String getClientIp() { return clientIp; }
+    public void setClientIp(String clientIp) { this.clientIp = clientIp; }
+    public String getUserAgent() { return userAgent; }
+    public void setUserAgent(String userAgent) { this.userAgent = userAgent; }
     public Instant getCreatedAt() { return createdAt; }
     public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }
 }

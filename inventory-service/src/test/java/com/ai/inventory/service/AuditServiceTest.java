@@ -54,4 +54,22 @@ class AuditServiceTest {
         assertEquals(1, events.getTotalElements());
         assertEquals("admin", events.getContent().get(0).getActor());
     }
+
+    @Test
+    void testLogEventCapturesRequestMetadataWhenRequestPresent() {
+        var req = new org.springframework.mock.web.MockHttpServletRequest("POST", "/api/v1/admin/users");
+        req.setRemoteAddr("10.20.30.40");
+        req.addHeader("X-Correlation-ID", "corr-12345");
+        req.addHeader("User-Agent", "AuditTestAgent/1.0");
+        org.springframework.web.context.request.RequestContextHolder.setRequestAttributes(
+                new org.springframework.web.context.request.ServletRequestAttributes(req));
+        try {
+            AuditEvent event = auditService.logEvent("admin", "ROLE_CHANGED", "USER", "alice", "Granted ADMIN");
+            assertEquals("corr-12345", event.getRequestId());
+            assertEquals("10.20.30.40", event.getClientIp());
+            assertEquals("AuditTestAgent/1.0", event.getUserAgent());
+        } finally {
+            org.springframework.web.context.request.RequestContextHolder.resetRequestAttributes();
+        }
+    }
 }

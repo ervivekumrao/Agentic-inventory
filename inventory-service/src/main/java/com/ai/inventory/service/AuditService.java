@@ -43,7 +43,30 @@ public class AuditService {
     @Transactional
     public AuditEvent logEvent(String actor, String action, String entityType, String entityId, String details) {
         AuditEvent event = new AuditEvent(actor, action, entityType, entityId, details);
+        populateRequestMetadata(event);
         return auditEventRepository.save(event);
+    }
+
+    private void populateRequestMetadata(AuditEvent event) {
+        var attrs = org.springframework.web.context.request.RequestContextHolder.getRequestAttributes();
+        if (attrs instanceof org.springframework.web.context.request.ServletRequestAttributes servletAttrs) {
+            var request = servletAttrs.getRequest();
+            String reqId = request.getHeader("X-Correlation-ID");
+            if (reqId == null || reqId.isBlank()) {
+                reqId = request.getHeader("X-Request-ID");
+            }
+            event.setRequestId(truncate(reqId, 100));
+            event.setClientIp(truncate(request.getRemoteAddr(), 64));
+            event.setUserAgent(truncate(request.getHeader("User-Agent"), 512));
+        }
+    }
+
+    private static String truncate(String value, int maxLen) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        String trimmed = value.trim();
+        return trimmed.length() <= maxLen ? trimmed : trimmed.substring(0, maxLen);
     }
 
     @Transactional(readOnly = true)

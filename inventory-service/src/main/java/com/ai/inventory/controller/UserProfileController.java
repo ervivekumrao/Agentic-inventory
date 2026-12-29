@@ -51,13 +51,23 @@ public class UserProfileController {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final BrandingProperties brandingProperties;
+    private final com.ai.inventory.service.AuditService auditService;
 
     public UserProfileController(UserRepository userRepository,
                                  PasswordEncoder passwordEncoder,
-                                 @org.springframework.beans.factory.annotation.Autowired(required = false) BrandingProperties brandingProperties) {
+                                 BrandingProperties brandingProperties) {
+        this(userRepository, passwordEncoder, brandingProperties, null);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public UserProfileController(UserRepository userRepository,
+                                 PasswordEncoder passwordEncoder,
+                                 @org.springframework.beans.factory.annotation.Autowired(required = false) BrandingProperties brandingProperties,
+                                 @org.springframework.beans.factory.annotation.Autowired(required = false) com.ai.inventory.service.AuditService auditService) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.brandingProperties = brandingProperties != null ? brandingProperties : new BrandingProperties();
+        this.auditService = auditService;
     }
 
     @GetMapping("/profile")
@@ -125,6 +135,9 @@ public class UserProfileController {
 
         user.setPassword(passwordEncoder.encode(request.newPassword()));
         userRepository.save(user);
+        if (auditService != null) {
+            auditService.logEvent(user.getUsername(), "PASSWORD_CHANGED", "USER", user.getUsername(), "User changed password");
+        }
         log.info("Password changed successfully for user: {}", PiiLogSanitizer.mask(user.getUsername()));
         return ResponseEntity.ok().build();
     }

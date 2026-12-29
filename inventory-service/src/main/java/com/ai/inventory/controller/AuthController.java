@@ -262,6 +262,10 @@ public class AuthController {
 
             writeSessionCookies(request, response, accessToken, refreshTokenStr);
 
+            if (auditService != null) {
+                auditService.logEvent(authentication.getName(), "LOGIN_SUCCESS", "AUTH", authentication.getName(), "User signed in");
+            }
+
             List<String> roles = authentication.getAuthorities().stream()
                     .map(GrantedAuthority::getAuthority)
                     .collect(Collectors.toList());
@@ -282,6 +286,9 @@ public class AuthController {
             rateLimiterService.recordFailedAttempt(rateLimitKey);
             if (!username.isEmpty()) {
                 rateLimiterService.recordFailedAttempt(usernameKey);
+            }
+            if (auditService != null) {
+                auditService.logEvent(username.isEmpty() ? "anonymous" : username, "LOGIN_FAILED", "AUTH", username.isEmpty() ? null : username, "Failed login attempt");
             }
             throw new org.springframework.security.authentication.BadCredentialsException("Invalid username or password");
         }
@@ -403,6 +410,10 @@ public class AuthController {
             try {
                 refreshTokenRepository.revokeAllByUsername(authentication.getName());
             } catch (Exception ignored) {}
+        }
+
+        if (auditService != null && authentication != null && authentication.getName() != null) {
+            auditService.logEvent(authentication.getName(), "LOGOUT", "AUTH", authentication.getName(), "User signed out");
         }
 
         clearSessionCookies(request, response);
