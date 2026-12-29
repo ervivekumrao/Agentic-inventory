@@ -22,33 +22,31 @@ This document outlines the testing architecture, code coverage verification, Pod
 
 ## ⚡ 0. Skipping CI Workflows (GitHub & Local Machine)
 
-### 1. Bypassing Local Machine Pre-Commit CI Tests
-When committing changes locally, the Git pre-commit hook (`.git/hooks/pre-commit`) automatically triggers local verification tests via [`./scripts/ci_test_local.sh`](../scripts/ci_test_local.sh).
+### 1. Bypassing Local Machine Pre-Push CI Tests
+When pushing changes locally, the Git pre-push hook (`.git/hooks/pre-push`) automatically triggers local verification tests via [`./scripts/ci_test_local.sh`](../scripts/ci_test_local.sh).
 
-To skip local tests during `git commit`, use any of the following methods:
+To skip local tests during `git push`, use any of the following methods:
 
-#### **Method A: Use Git `--no-verify` Flag (Shorthand: `-n`)**
+#### **Method A: Use Git `--no-verify` Flag**
 ```bash
-git commit --no-verify -m "your commit message"
-# or
-git commit -n -m "your commit message"
+git push --no-verify
 ```
 
 #### **Method B: Use Environment Variable Flag**
 ```bash
 # Git Bash / Linux / macOS:
-SKIP_LOCAL_CI=1 git commit -m "your commit message"
+SKIP_LOCAL_CI=1 git push
 
 # PowerShell:
-$env:SKIP_LOCAL_CI="1"; git commit -m "your commit message"
+$env:SKIP_LOCAL_CI="1"; git push
 
 # Windows CMD:
-set SKIP_LOCAL_CI=1 && git commit -m "your commit message"
+set SKIP_LOCAL_CI=1 && git push
 ```
 
-#### **Method C: Disable/Remove Local Pre-Commit Hook**
+#### **Method C: Disable/Remove Local Pre-Push Hook**
 ```bash
-rm .git/hooks/pre-commit
+rm .git/hooks/pre-push
 ```
 
 #### **Method D: Skip Tests in Local Gradle Builds**

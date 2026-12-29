@@ -13,8 +13,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-# Agentic Inventory System - Pre-Commit Local CI Test Runner
-# Mirrors GitHub Actions CI pipeline checks locally before git commit.
+# Agentic Inventory System - Pre-Push Local CI Test Runner
+# Mirrors GitHub Actions CI pipeline checks locally before git push.
 
 set -e
 
@@ -43,7 +43,7 @@ if [ "$SKIP_LOCAL_CI" = "1" ] || [ "$SKIP_TESTS" = "1" ]; then
 fi
 
 echo -e "${CYAN}======================================================================${NC}"
-echo -e "${CYAN} 🧪 Agentic Inventory System - Local CI Pre-Commit Test Suite ${NC}"
+echo -e "${CYAN} 🧪 Agentic Inventory System - Local CI Pre-Push Test Suite ${NC}"
 echo -e "${CYAN}======================================================================${NC}"
 
 # 0. Fast Guard Checks

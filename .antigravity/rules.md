@@ -14,7 +14,7 @@ They are copied identically into `.gemini/rules.md` and `.antigravity/rules.md`.
 
 - **NO prefixes.** Never use `feat:`, `fix:`, `chore:`, `docs:`, `refactor:`, `test:`, `style:`, `feat(ai):` or any other Conventional Commit type or scope.
 - Write a plain, imperative title that starts with a capital letter, for example `Add owner filter to active reservations`.
-- Never bypass git hooks: no `--no-verify`, no `SKIP_LOCAL_CI=1`, no `SKIP_TESTS=1`. The `commit-msg` hook rejects prefixes; if it rejects your title, rewrite the title.
+- Never bypass git hooks: no `--no-verify`, no `SKIP_LOCAL_CI=1`, no `SKIP_TESTS=1`. The `commit-msg` hook rejects prefixes on every `git commit`; if it rejects your title, rewrite the title. Local CI (`./scripts/ci_test_local.sh`) runs on the `pre-push` hook before `git push`, not on every `git commit`.
 
 ## 3. Execution environment: WSL and Podman only
 

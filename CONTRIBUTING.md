@@ -9,7 +9,7 @@ Thank you for contributing to Agentic Inventory Management System!
 3. **Commit Title Formatting**:
    - Write plain, imperative commit titles starting with a capital letter (e.g., `Add owner filter to active reservations`).
    - **NO prefixes**: Do NOT use Conventional Commit prefixes such as `feat:`, `fix:`, `chore:`, or `docs:`.
-   - Run `./scripts/install_git_hooks.sh` once to install the local `pre-commit` and `commit-msg` hooks.
+   - Run `./scripts/install_git_hooks.sh` once to install the local `pre-push` and `commit-msg` hooks.
 4. **Testing Requirements**: Add or update tests with every behavior change. Run `./scripts/ci_test_local.sh` before submitting a pull request.
 5. **Database Migrations & Secrets**:
    - Never commit secrets or `.env` files.

@@ -13,12 +13,14 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-# Installs Git pre-commit hook to automatically run local CI tests before commits.
+# Installs Git pre-push and commit-msg hooks.
+# Runs local CI tests before 'git push' instead of on every 'git commit'.
 
 set -e
 
 HOOK_DIR=".git/hooks"
 PRE_COMMIT_FILE="$HOOK_DIR/pre-commit"
+PRE_PUSH_FILE="$HOOK_DIR/pre-push"
 
 if [ ! -d ".git" ]; then
     echo "❌ Error: Must be run from the root of the Git repository."
@@ -27,25 +29,29 @@ fi
 
 mkdir -p "$HOOK_DIR"
 
-cat << 'EOF' > "$PRE_COMMIT_FILE"
+# Remove legacy pre-commit hook installed by older versions of this script
+if [ -f "$PRE_COMMIT_FILE" ] && grep -q "ci_test_local.sh" "$PRE_COMMIT_FILE"; then
+    rm -f "$PRE_COMMIT_FILE"
+    echo "🧹 Removed legacy pre-commit CI hook."
+fi
+
+cat << 'EOF' > "$PRE_PUSH_FILE"
 #!/usr/bin/env bash
-# Git Pre-commit Hook - Agentic Inventory System
+# Git Pre-push Hook - Agentic Inventory System
 
 if [ "$SKIP_LOCAL_CI" = "1" ] || [ "$SKIP_TESTS" = "1" ]; then
-    echo "⚠️ SKIP_LOCAL_CI flag detected. Skipping pre-commit local CI tests."
+    echo "⚠️ SKIP_LOCAL_CI flag detected. Skipping pre-push local CI tests."
     exit 0
 fi
 
-echo "🔍 Running pre-commit CI verification tests..."
-./scripts/ci_test_local.sh
-
-if [ $? -ne 0 ]; then
-    echo "❌ Local CI tests failed! Aborting commit."
+echo "🔍 Running pre-push CI verification tests..."
+if ! ./scripts/ci_test_local.sh; then
+    echo "❌ Local CI tests failed! Aborting push."
     exit 1
 fi
 EOF
 
-chmod +x "$PRE_COMMIT_FILE"
+chmod +x "$PRE_PUSH_FILE"
 chmod +x scripts/ci_test_local.sh
 
 COMMIT_MSG_FILE="$HOOK_DIR/commit-msg"
@@ -66,5 +72,6 @@ EOF
 
 chmod +x "$COMMIT_MSG_FILE"
 
-echo "✅ Git pre-commit & commit-msg hooks installed successfully!"
-echo "👉 Local CI tests and commit-msg prefix validation will now run before every 'git commit'."
+echo "✅ Git pre-push & commit-msg hooks installed successfully!"
+echo "👉 commit-msg prefix validation will run on every 'git commit'."
+echo "👉 Local CI tests will now run before every 'git push'."
