@@ -117,6 +117,12 @@ public class UserProfileController {
             return ResponseEntity.status(HttpStatus.BAD_REQUEST).build();
         }
 
+        var passwordViolation = com.ai.inventory.security.PasswordPolicy.validate(request.newPassword());
+        if (passwordViolation.isPresent()) {
+            log.warn("Password change rejected for user {}: {}", PiiLogSanitizer.mask(user.getUsername()), passwordViolation.get());
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).build();
+        }
+
         user.setPassword(passwordEncoder.encode(request.newPassword()));
         userRepository.save(user);
         log.info("Password changed successfully for user: {}", PiiLogSanitizer.mask(user.getUsername()));

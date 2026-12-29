@@ -54,6 +54,7 @@ node scripts/check_naming.mjs
 node scripts/check_diagrams.mjs
 node scripts/check_doc_links.mjs
 node scripts/check_agent_rules.mjs
+node scripts/check_migrations_immutable.mjs
 python3 scripts/check_proto_parity.py
 if command -v podman &> /dev/null; then
     podman run --rm -v "$PWD":/workspace:z --entrypoint promtool docker.io/prom/prometheus:v2.51.0 check rules /workspace/infra/prometheus/alerts.yml > /dev/null

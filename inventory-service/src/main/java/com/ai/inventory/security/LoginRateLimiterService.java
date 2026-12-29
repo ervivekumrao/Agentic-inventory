@@ -18,30 +18,51 @@ package com.ai.inventory.security;
 
 import org.springframework.stereotype.Service;
 
-import java.time.Instant;
+import java.time.Clock;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Thread-safe rate limiter tracking failed login attempts per client key.
- * Enforces maximum allowed consecutive failed login attempts before temporary lockout.
+ * Thread-safe rate limiter tracking failed login attempts per client and username key.
+ * Enforces temporary lockout after consecutive failures with an exponentially growing delay.
  */
 @Service
 public class LoginRateLimiterService {
 
-    private static final int MAX_FAILED_ATTEMPTS = 5;
-    private static final long LOCK_TIME_DURATION_MS = 15 * 60 * 1000L; // 15 minutes
+    static final int MAX_FAILED_ATTEMPTS = 5;
+    static final long BASE_LOCK_DURATION_MS = 60 * 1000L;      // 1 minute at threshold
+    static final long MAX_LOCK_DURATION_MS = 15 * 60 * 1000L;  // capped at 15 minutes
 
+    private final Clock clock;
     private final Map<String, AttemptInfo> attemptsMap = new ConcurrentHashMap<>();
 
-    private static class AttemptInfo {
-        int count;
-        long lastAttemptTime;
+    public LoginRateLimiterService() {
+        this(Clock.systemUTC());
+    }
 
-        AttemptInfo(int count, long lastAttemptTime) {
+    public LoginRateLimiterService(Clock clock) {
+        this.clock = clock != null ? clock : Clock.systemUTC();
+    }
+
+    private static class AttemptInfo {
+        final int count;
+        final long lastAttemptTime;
+        final long lockedUntil;
+
+        AttemptInfo(int count, long lastAttemptTime, long lockedUntil) {
             this.count = count;
             this.lastAttemptTime = lastAttemptTime;
+            this.lockedUntil = lockedUntil;
         }
+    }
+
+    static long computeLockDurationMs(int failedCount) {
+        if (failedCount < MAX_FAILED_ATTEMPTS) {
+            return 0L;
+        }
+        int exponent = Math.min(failedCount - MAX_FAILED_ATTEMPTS, 4);
+        long delay = BASE_LOCK_DURATION_MS * (1L << exponent);
+        return Math.min(delay, MAX_LOCK_DURATION_MS);
     }
 
     public boolean isBlocked(String key) {
@@ -52,24 +73,33 @@ public class LoginRateLimiterService {
         if (info == null) {
             return false;
         }
-        long now = Instant.now().toEpochMilli();
-        if (now - info.lastAttemptTime > LOCK_TIME_DURATION_MS) {
-            attemptsMap.remove(key);
-            return false;
+        long now = clock.millis();
+        if (info.count >= MAX_FAILED_ATTEMPTS) {
+            if (now >= info.lockedUntil) {
+                attemptsMap.remove(key);
+                return false;
+            }
+            return true;
         }
-        return info.count >= MAX_FAILED_ATTEMPTS;
+        if (now - info.lastAttemptTime > MAX_LOCK_DURATION_MS) {
+            attemptsMap.remove(key);
+        }
+        return false;
     }
 
     public void recordFailedAttempt(String key) {
         if (key == null || key.isBlank()) {
             return;
         }
-        long now = Instant.now().toEpochMilli();
+        long now = clock.millis();
         attemptsMap.compute(key, (k, info) -> {
-            if (info == null || (now - info.lastAttemptTime > LOCK_TIME_DURATION_MS)) {
-                return new AttemptInfo(1, now);
+            if (info == null || (now - info.lastAttemptTime > MAX_LOCK_DURATION_MS)) {
+                return new AttemptInfo(1, now, 0L);
             }
-            return new AttemptInfo(info.count + 1, now);
+            int nextCount = info.count + 1;
+            long lockDuration = computeLockDurationMs(nextCount);
+            long lockedUntil = lockDuration > 0 ? now + lockDuration : 0L;
+            return new AttemptInfo(nextCount, now, lockedUntil);
         });
     }
 

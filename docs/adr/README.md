@@ -26,3 +26,4 @@ This directory documents key architectural decisions made for the **Agentic Inve
 | **[ADR-0026](0026-cache-ttl-jitter-and-stampede-protection.md)** | Catalog Cache TTL Jitter, Single-Flight Coalescing, and Stampede Protection | Accepted | 2026-12-04 |
 | **[ADR-0027](0027-strict-skip-locked-no-fallback.md)** | Strict `SKIP LOCKED` Policy, Supported Database Matrix, and Fallback Retirement | Accepted | 2026-12-05 |
 | **[ADR-0028](0028-multi-tenancy-architecture-decision.md)** | Multi-Tenancy Architecture Decision | Accepted (Decision Only) | 2026-12-04 |
+| **[ADR-0029](0029-spring-boot-4-migration.md)** | Spring Boot 4 Migration Strategy | Proposed | 2026-12-30 |

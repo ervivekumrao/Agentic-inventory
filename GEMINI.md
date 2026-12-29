@@ -1,2 +1,0 @@
-# Gemini instructions
-@AGENTS.md

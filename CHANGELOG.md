@@ -19,3 +19,4 @@ and this project adheres to imperative commit title standards.
 ### Changed
 - Consolidated Compose specification onto `infra/compose.dev.yml` and removed duplicate compose files
 - Updated setup and reload scripts to use Podman-first engine selector without fallback
+- SQL Server baseline migrations rewritten before the first release; recreate any existing SQL Server dev database

@@ -31,11 +31,11 @@
 
 <p align="center">
   <a href="https://openjdk.org/"><img alt="Java 21" src="https://img.shields.io/badge/Java-21-ED8B00?style=flat-square&logo=openjdk&logoColor=white"></a>
-  <a href="https://spring.io/projects/spring-boot"><img alt="Spring Boot 3.4.7" src="https://img.shields.io/badge/Spring%20Boot-3.4.7-6DB33F?style=flat-square&logo=springboot&logoColor=white"></a>
+  <a href="https://spring.io/projects/spring-boot"><img alt="Spring Boot 3.5.16" src="https://img.shields.io/badge/Spring%20Boot-3.5.16-6DB33F?style=flat-square&logo=springboot&logoColor=white"></a>
   <a href="https://fastapi.tiangolo.com/"><img alt="FastAPI, Python 3.11" src="https://img.shields.io/badge/FastAPI-Python%203.11-009688?style=flat-square&logo=fastapi&logoColor=white"></a>
   <a href="https://react.dev/"><img alt="React 19" src="https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=black"></a>
   <a href="https://www.typescriptlang.org/"><img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-Vite-3178C6?style=flat-square&logo=typescript&logoColor=white"></a>
-  <a href="https://gradle.org/"><img alt="Gradle 8.14" src="https://img.shields.io/badge/Gradle-8.14-02303A?style=flat-square&logo=gradle&logoColor=white"></a>
+  <a href="https://gradle.org/"><img alt="Gradle 9.9.4" src="https://img.shields.io/badge/Gradle-9.9.4-02303A?style=flat-square&logo=gradle&logoColor=white"></a>
   <a href="infra/helm/smart-inventory"><img alt="Helm chart" src="https://img.shields.io/badge/Helm-chart-0F1689?style=flat-square&logo=helm&logoColor=white"></a>
 </p>
 
@@ -113,7 +113,7 @@
 | :--- | :--- | :--- |
 | **Portable reservations** | Strict `UNIT_POOL_SKIP_LOCKED` allocation with automatic SQL/Hibernate dialect selection (`AUTO`), an executable startup capability probe, fail-fast version checks, and dialect-specific parameterised lock SQL | [ADR 0021](docs/adr/0021-portable-reservation-strategies.md) · [ADR 0027](docs/adr/0027-strict-skip-locked-no-fallback.md) |
 | **Vendor-aware schema** | Flyway resolves a per-vendor migration folder (`V1`–`V12` on PostgreSQL; baselines `V1`, `V8`–`V12` on MySQL, SQL Server, Oracle, DB2) with `ddl-auto=validate` parity tests | `inventory-service/src/main/resources/db/migration/` |
-| **Flash-sale hardening & reconciliation** | `READ COMMITTED` reservation transactions, single-refiller lock per SKU, `429` admission control (`Retry-After`), k6 2,000-VU flash-sale load test, and pool-vs-master reconciliation (`GET /api/v1/admin/reconciliation`) | [Flash-sale operations](#flash-sale-operations) |
+| **Flash-sale hardening & reconciliation** | `READ COMMITTED` reservation transactions, single-refiller lock per SKU, `429` admission control (`Retry-After`), k6 500-VU flash-sale load test (2,000 hot-stock units on shared CI runners), and pool-vs-master reconciliation (`GET /api/v1/admin/reconciliation`) | [Flash-sale operations](#flash-sale-operations) |
 | **Stock management UI** | Add item, edit/adjust/locations/transfers drawer with ledger history, delta-based CSV import wizard (`IMPORT_ADJUSTMENT`), suppliers and PO creation, server-side search/sort/paging, and catalog-backed dashboard valuation | [Web interface](#web-interface) |
 | **Versioned API & webhooks** | `/api/v1/...` primary endpoints (with RFC 8594 `Deprecation`/`Sunset`/`Link` headers on `/api/...`), RFC 7807 `application/problem+json` errors, `Idempotency-Key` replay, multi-location transfers, and HMAC-SHA256 webhooks | [API overview](#api-overview) |
 | **Security & observability** | `HttpOnly; SameSite=Lax` cookies + double-submit CSRF, `prod` fail-fast credential validator, Resilience4j circuit breakers, OpenTelemetry tracing, DLQ replay (`OUTBOX`), and 5 operational runbooks | [Security](#security) · [Observability](#observability) |
@@ -336,11 +336,11 @@ For full engine conditions, exact MariaDB connection instructions, PostgreSQL-co
 
 | Layer | Technology |
 | :--- | :--- |
-| Core services | Java 21, Spring Boot 3.4.7, Spring Security (HttpOnly cookie/CSRF + Bearer JWT), Spring Data JPA, Flyway, ShedLock, Resilience4j, OpenTelemetry, virtual threads |
+| Core services | Java 21, Spring Boot 3.5.16, Spring Security (HttpOnly cookie/CSRF + Bearer JWT), Spring Data JPA, Flyway, ShedLock, Resilience4j, OpenTelemetry, virtual threads |
 | AI and forecasting | Python 3.11, FastAPI, gRPC (`:9083`), NumPy, pandas, scikit-learn, optional LLM providers |
 | Web UI | React 19, TypeScript, Vite, Tailwind CSS, TanStack Query and Table, Recharts, Vitest, Testing Library, Playwright |
 | Data | PostgreSQL (verified); MySQL, MariaDB, SQL Server, Oracle, DB2 (see [Database support](#database-support)); MongoDB, Redis, Kafka |
-| Operations | Compose (Podman by default; `127.0.0.1`-bound dev ports), Podman, Helm, Prometheus, Grafana, OpenTelemetry Collector / Tempo (`otel` profile), Gradle 8.14, Testcontainers |
+| Operations | Compose (Podman by default; `127.0.0.1`-bound dev ports), Podman, Helm, Prometheus, Grafana, OpenTelemetry Collector / Tempo (`otel` profile), Gradle 9.9.4, Testcontainers |
 
 | Service | Port | Role |
 | :--- | :---: | :--- |
@@ -641,14 +641,26 @@ python scripts/test_live_environment.py                     # end-to-end API che
 
 ```mermaid
 flowchart TB
-    PUSH(["Push or<br/>pull request"]):::start --> B1["build-and-test<br/>Gradle, pytest,<br/>Vitest, JaCoCo"]:::job
+    PUSH(["Push or<br/>pull request"]):::start --> J1["java<br/>Gradle, guards,<br/>JaCoCo"]:::job
+    PUSH --> P1["python<br/>pytest, proto<br/>parity"]:::job
+    PUSH --> W1["web<br/>tsc, Vitest,<br/>Vite build"]:::job
     PUSH --> CQL["codeql-analysis<br/>CodeQL SAST"]:::job
     PUSH --> HLM["helm-validate<br/>lint and render"]:::job
-    B1 --> B2["test-certified-<br/>databases<br/>PostgreSQL, MySQL,<br/>MariaDB"]:::job
-    B1 --> E2E["e2e-playwright<br/>Chromium"]:::job
-    B1 --> SEC["supply-chain-<br/>security<br/>Trivy and SBOM"]:::job
-    B1 -->|"nightly"| B3["test-supported-<br/>databases<br/>SQL Server,<br/>Oracle, DB2"]:::exp
-    B1 -->|"nightly"| K6["flash-sale-<br/>load-test<br/>k6 burst"]:::exp
+    J1 --> B2["test-certified-<br/>databases<br/>PostgreSQL, MySQL,<br/>MariaDB"]:::job
+    P1 --> B2
+    W1 --> B2
+    J1 --> E2E["e2e-playwright<br/>Chromium"]:::job
+    P1 --> E2E
+    W1 --> E2E
+    J1 --> SEC["supply-chain-<br/>security<br/>Trivy and SBOM"]:::job
+    P1 --> SEC
+    W1 --> SEC
+    J1 -->|"nightly"| B3["test-supported-<br/>databases<br/>SQL Server,<br/>Oracle, DB2"]:::exp
+    P1 -->|"nightly"| B3
+    W1 -->|"nightly"| B3
+    J1 -->|"nightly"| K6["flash-sale-<br/>load-test<br/>k6 burst"]:::exp
+    P1 -->|"nightly"| K6
+    W1 -->|"nightly"| K6
     B2 --> OK(["Checks<br/>complete"]):::ok
     E2E --> OK
     SEC --> OK

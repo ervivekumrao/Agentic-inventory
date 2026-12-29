@@ -50,7 +50,7 @@ class UserAllowedDomainTest {
         usersProps.setAllowedEmailDomains(List.of("acme.com", "example.com"));
         given(brandingProperties.getUsers()).willReturn(usersProps);
 
-        String requestBody = "{\"username\":\"newuser\",\"password\":\"password123\",\"email\":\"user@unauthorized.com\"}";
+        String requestBody = "{\"username\":\"newuser\",\"password\":\"StrongPass#2026\",\"email\":\"user@unauthorized.com\"}";
 
         mockMvc.perform(post("/api/v1/admin/users")
                         .with(csrf())
@@ -66,7 +66,7 @@ class UserAllowedDomainTest {
         usersProps.setAllowedEmailDomains(List.of("acme.com", "example.com"));
         given(brandingProperties.getUsers()).willReturn(usersProps);
 
-        String requestBody = "{\"username\":\"newuser2\",\"password\":\"password123\",\"email\":\"user@acme.com\"}";
+        String requestBody = "{\"username\":\"newuser2\",\"password\":\"StrongPass#2026\",\"email\":\"user@acme.com\"}";
 
         mockMvc.perform(post("/api/v1/admin/users")
                         .with(csrf())

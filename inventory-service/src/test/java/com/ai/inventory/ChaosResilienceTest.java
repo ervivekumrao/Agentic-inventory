@@ -33,7 +33,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.kafka.support.SendResult;
 
@@ -73,10 +73,10 @@ class ChaosResilienceTest {
     @Autowired
     private OutboxRelayService outboxRelayService;
 
-    @MockBean
+    @MockitoBean
     private KafkaProducerService kafkaProducerService;
 
-    @MockBean
+    @MockitoBean
     private KafkaTemplate<String, StockUpdateEvent> kafkaTemplate;
 
     @BeforeEach

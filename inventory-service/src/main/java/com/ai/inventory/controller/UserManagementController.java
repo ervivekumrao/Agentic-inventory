@@ -104,6 +104,12 @@ public class UserManagementController {
             return ResponseEntity.badRequest().build();
         }
 
+        var passwordViolation = com.ai.inventory.security.PasswordPolicy.validate(request.password());
+        if (passwordViolation.isPresent()) {
+            log.warn("User creation rejected for {}: {}", PiiLogSanitizer.mask(cleanUsername), passwordViolation.get());
+            return ResponseEntity.badRequest().build();
+        }
+
         UserEntity user = new UserEntity(cleanUsername, passwordEncoder.encode(request.password()));
         if (request.fullName() != null && !request.fullName().isBlank()) {
             user.setFullName(request.fullName().trim());

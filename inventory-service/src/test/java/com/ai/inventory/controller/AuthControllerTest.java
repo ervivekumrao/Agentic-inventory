@@ -115,4 +115,40 @@ class AuthControllerTest {
         assertThat(logoutCookies).anyMatch(c -> c.startsWith("accessToken=;") && c.contains("Max-Age=0") && c.contains("Secure"));
         assertThat(logoutCookies).anyMatch(c -> c.startsWith("refreshToken=;") && c.contains("Max-Age=0") && c.contains("Secure"));
     }
+
+    @Test
+    void testRefreshTokenReuseRevokesAllTokensAndLogsAuditEvent() {
+        com.ai.inventory.repository.RefreshTokenRepository refreshRepo = mock(com.ai.inventory.repository.RefreshTokenRepository.class);
+        com.ai.inventory.service.AuditService auditService = mock(com.ai.inventory.service.AuditService.class);
+        AuthController controllerWithAudit = new AuthController(
+                authenticationManager, tokenProvider, new LoginRateLimiterService(),
+                null, refreshRepo, null, "auto", auditService
+        );
+
+        String replayedToken = "replayed.refresh.jwt";
+        com.ai.inventory.model.RefreshToken revoked = new com.ai.inventory.model.RefreshToken(
+                "alice", "ignored", java.time.Instant.now().plusSeconds(3600)
+        );
+        revoked.setRevoked(true);
+
+        when(tokenProvider.validateToken(replayedToken)).thenReturn(true);
+        when(tokenProvider.getUsernameFromJwt(replayedToken)).thenReturn("alice");
+        when(refreshRepo.findByTokenHash(any())).thenReturn(java.util.Optional.of(revoked));
+
+        MockHttpServletRequest req = new MockHttpServletRequest();
+        MockHttpServletResponse res = new MockHttpServletResponse();
+        ResponseEntity<?> response = controllerWithAudit.refreshToken(req, res, Map.of("refreshToken", replayedToken));
+
+        assertThat(response.getStatusCode().value()).isEqualTo(401);
+        org.mockito.Mockito.verify(refreshRepo).revokeAllByUsername("alice");
+        org.mockito.Mockito.verify(auditService).logEvent(
+                org.mockito.ArgumentMatchers.eq("alice"),
+                org.mockito.ArgumentMatchers.eq("REFRESH_TOKEN_REUSE_DETECTED"),
+                org.mockito.ArgumentMatchers.eq("REFRESH_TOKEN"),
+                org.mockito.ArgumentMatchers.eq("alice"),
+                org.mockito.ArgumentMatchers.anyString()
+        );
+        List<String> cookies = res.getHeaders(HttpHeaders.SET_COOKIE);
+        assertThat(cookies).anyMatch(c -> c.startsWith("refreshToken=;") && c.contains("Max-Age=0"));
+    }
 }

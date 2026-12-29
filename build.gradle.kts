@@ -57,6 +57,7 @@ subprojects {
             add("implementation", libs.snappy.java)
             add("implementation", libs.assertj.core)
         }
+        add("testRuntimeOnly", "org.junit.platform:junit-platform-launcher")
     }
 
     tasks.withType<Test>().configureEach {

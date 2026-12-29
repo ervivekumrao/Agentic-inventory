@@ -29,6 +29,8 @@ import java.util.Optional;
 public interface RefreshTokenRepository extends JpaRepository<RefreshToken, Long> {
     Optional<RefreshToken> findByTokenHashAndRevokedFalse(String tokenHash);
 
+    Optional<RefreshToken> findByTokenHash(String tokenHash);
+
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("UPDATE RefreshToken r SET r.revoked = true WHERE r.username = :username")
     void revokeAllByUsername(@Param("username") String username);

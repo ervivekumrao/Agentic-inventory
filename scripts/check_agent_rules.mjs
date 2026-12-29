@@ -32,9 +32,6 @@ for (const f of Object.keys(contents)) {
     if (!contents[f].includes(needle)) errors.push(`${f} must mention "${needle}"`);
   }
 }
-const gem = path.join(ROOT, 'GEMINI.md');
-if (!fs.existsSync(gem)) errors.push('GEMINI.md is missing (it must import AGENTS.md)');
-else if (!fs.readFileSync(gem, 'utf-8').includes('@AGENTS.md')) errors.push('GEMINI.md must contain the line "@AGENTS.md"');
 
 if (errors.length) {
   console.error('ERROR: agent rule files are inconsistent:');

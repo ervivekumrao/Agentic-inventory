@@ -112,4 +112,17 @@ class UserManagementControllerTest {
         assertEquals(HttpStatus.CONFLICT, response.getStatusCode());
         verify(userRepository, never()).save(any());
     }
+
+    @Test
+    void testCreateUser_RejectsWeakPasswords() {
+        UserManagementController.CreateUserRequest shortReq =
+                new UserManagementController.CreateUserRequest("newuser", "short123", "New User", "new@example.com", Collections.emptySet());
+        assertEquals(HttpStatus.BAD_REQUEST, controller.createUser(shortReq).getStatusCode());
+
+        UserManagementController.CreateUserRequest commonReq =
+                new UserManagementController.CreateUserRequest("newuser", "password123", "New User", "new@example.com", Collections.emptySet());
+        assertEquals(HttpStatus.BAD_REQUEST, controller.createUser(commonReq).getStatusCode());
+
+        verify(userRepository, never()).save(any());
+    }
 }

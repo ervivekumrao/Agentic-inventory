@@ -44,4 +44,7 @@ source ./scripts/podman-env.sh       # before Gradle integration tests (Testcont
 - Never mark a card done without pasting the command and the last 15 lines of its output. Write "not run" for anything you did not run.
 - Flyway migrations are immutable. Never edit an existing `V*.sql` file. Add a new version to **every** vendor folder.
 - Never commit secrets or `.env` files. Never invent library versions, URLs or file paths: look them up in the repository.
+- After you create any file, run `git check-ignore -v <file>`. If it prints anything, the file will **not** be pushed (the `.gitignore` rule `lib/` once hid `scripts/lib/`). Fix `.gitignore` with a `!` rule and check again.
+- Do not change dependency or tool versions (Gradle wrapper, Spring, springdoc, TypeScript, any major version) inside a card that is about something else. A version change is its own card, needs proof that the version exists, and needs the human's OK when it is a major version.
+- Released Flyway migrations never change, in any vendor folder. `node scripts/check_migrations_immutable.mjs` must pass.
 - Record progress in `docs/plan/PROGRESS.md` with status `COMPLETED (uncommitted)` until the human commits.

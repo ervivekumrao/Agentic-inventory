@@ -121,4 +121,21 @@ class UserProfileControllerTest {
         assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
         verify(userRepository, never()).save(user);
     }
+
+    @Test
+    @DisplayName("changePassword rejects weak or common passwords")
+    void testChangePasswordRejectsWeakPassword() {
+        when(userRepository.findByUsername("john_doe")).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches("oldPassword123", "encodedPass")).thenReturn(true);
+
+        UserProfileController.ChangePasswordRequest shortReq =
+                new UserProfileController.ChangePasswordRequest("oldPassword123", "short12");
+        assertEquals(HttpStatus.BAD_REQUEST, controller.changePassword(auth, shortReq).getStatusCode());
+
+        UserProfileController.ChangePasswordRequest commonReq =
+                new UserProfileController.ChangePasswordRequest("oldPassword123", "password123");
+        assertEquals(HttpStatus.BAD_REQUEST, controller.changePassword(auth, commonReq).getStatusCode());
+
+        verify(userRepository, never()).save(any());
+    }
 }

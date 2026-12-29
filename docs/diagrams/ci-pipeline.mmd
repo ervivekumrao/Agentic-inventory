@@ -1,12 +1,24 @@
 flowchart TB
-    PUSH(["Push or<br/>pull request"]):::start --> B1["build-and-test<br/>Gradle, pytest,<br/>Vitest, JaCoCo"]:::job
+    PUSH(["Push or<br/>pull request"]):::start --> J1["java<br/>Gradle, guards,<br/>JaCoCo"]:::job
+    PUSH --> P1["python<br/>pytest, proto<br/>parity"]:::job
+    PUSH --> W1["web<br/>tsc, Vitest,<br/>Vite build"]:::job
     PUSH --> CQL["codeql-analysis<br/>CodeQL SAST"]:::job
     PUSH --> HLM["helm-validate<br/>lint and render"]:::job
-    B1 --> B2["test-certified-<br/>databases<br/>PostgreSQL, MySQL,<br/>MariaDB"]:::job
-    B1 --> E2E["e2e-playwright<br/>Chromium"]:::job
-    B1 --> SEC["supply-chain-<br/>security<br/>Trivy and SBOM"]:::job
-    B1 -->|"nightly"| B3["test-supported-<br/>databases<br/>SQL Server,<br/>Oracle, DB2"]:::exp
-    B1 -->|"nightly"| K6["flash-sale-<br/>load-test<br/>k6 burst"]:::exp
+    J1 --> B2["test-certified-<br/>databases<br/>PostgreSQL, MySQL,<br/>MariaDB"]:::job
+    P1 --> B2
+    W1 --> B2
+    J1 --> E2E["e2e-playwright<br/>Chromium"]:::job
+    P1 --> E2E
+    W1 --> E2E
+    J1 --> SEC["supply-chain-<br/>security<br/>Trivy and SBOM"]:::job
+    P1 --> SEC
+    W1 --> SEC
+    J1 -->|"nightly"| B3["test-supported-<br/>databases<br/>SQL Server,<br/>Oracle, DB2"]:::exp
+    P1 -->|"nightly"| B3
+    W1 -->|"nightly"| B3
+    J1 -->|"nightly"| K6["flash-sale-<br/>load-test<br/>k6 burst"]:::exp
+    P1 -->|"nightly"| K6
+    W1 -->|"nightly"| K6
     B2 --> OK(["Checks<br/>complete"]):::ok
     E2E --> OK
     SEC --> OK

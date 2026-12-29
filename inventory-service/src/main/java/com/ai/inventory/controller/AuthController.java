@@ -76,6 +76,7 @@ public class AuthController {
     private final RefreshTokenRepository refreshTokenRepository;
     private final Environment environment;
     private final String cookieSecureMode;
+    private final com.ai.inventory.service.AuditService auditService;
 
     @Autowired
     public AuthController(
@@ -85,7 +86,8 @@ public class AuthController {
             @Autowired(required = false) UserRepository userRepository,
             @Autowired(required = false) RefreshTokenRepository refreshTokenRepository,
             @Autowired(required = false) Environment environment,
-            @Value("${app.security.cookie-secure:auto}") String cookieSecureMode) {
+            @Value("${app.security.cookie-secure:auto}") String cookieSecureMode,
+            @Autowired(required = false) com.ai.inventory.service.AuditService auditService) {
         this.authenticationManager = authenticationManager;
         this.tokenProvider = tokenProvider;
         this.rateLimiterService = rateLimiterService;
@@ -93,6 +95,18 @@ public class AuthController {
         this.refreshTokenRepository = refreshTokenRepository;
         this.environment = environment;
         this.cookieSecureMode = cookieSecureMode != null ? cookieSecureMode : "auto";
+        this.auditService = auditService;
+    }
+
+    public AuthController(
+            AuthenticationManager authenticationManager,
+            JwtTokenProvider tokenProvider,
+            LoginRateLimiterService rateLimiterService,
+            UserRepository userRepository,
+            RefreshTokenRepository refreshTokenRepository,
+            Environment environment,
+            String cookieSecureMode) {
+        this(authenticationManager, tokenProvider, rateLimiterService, userRepository, refreshTokenRepository, environment, cookieSecureMode, null);
     }
 
     public AuthController(
@@ -213,8 +227,9 @@ public class AuthController {
         String clientIp = (request != null && request.getRemoteAddr() != null) ? request.getRemoteAddr() : "127.0.0.1";
         String username = (loginRequest != null && loginRequest.getUsername() != null) ? loginRequest.getUsername().trim().toLowerCase() : "";
         String rateLimitKey = clientIp + ":" + username;
+        String usernameKey = "user:" + username;
 
-        if (rateLimiterService.isBlocked(rateLimitKey)) {
+        if (rateLimiterService.isBlocked(rateLimitKey) || (!username.isEmpty() && rateLimiterService.isBlocked(usernameKey))) {
             throw new RateLimitExceededException("Too many failed login attempts. Account temporarily locked out.");
         }
 
@@ -227,6 +242,9 @@ public class AuthController {
             );
 
             rateLimiterService.resetAttempts(rateLimitKey);
+            if (!username.isEmpty()) {
+                rateLimiterService.resetAttempts(usernameKey);
+            }
             SecurityContextHolder.getContext().setAuthentication(authentication);
 
             String accessToken = tokenProvider.generateToken(authentication);
@@ -262,7 +280,10 @@ public class AuthController {
             ));
         } catch (org.springframework.security.core.AuthenticationException e) {
             rateLimiterService.recordFailedAttempt(rateLimitKey);
-            throw e;
+            if (!username.isEmpty()) {
+                rateLimiterService.recordFailedAttempt(usernameKey);
+            }
+            throw new org.springframework.security.authentication.BadCredentialsException("Invalid username or password");
         }
     }
 
@@ -298,8 +319,25 @@ public class AuthController {
         String tokenHash = hashToken(refreshTokenStr);
 
         if (refreshTokenRepository != null) {
-            Optional<RefreshToken> storedToken = refreshTokenRepository.findByTokenHashAndRevokedFalse(tokenHash);
-            if (storedToken.isEmpty() || storedToken.get().getExpiresAt().isBefore(Instant.now())) {
+            Optional<RefreshToken> anyStored = refreshTokenRepository.findByTokenHash(tokenHash);
+            if (anyStored.isPresent() && anyStored.get().isRevoked()) {
+                String compromisedUser = anyStored.get().getUsername();
+                log.warn("Refresh token reuse detected for user {}; revoking all tokens", compromisedUser);
+                refreshTokenRepository.revokeAllByUsername(compromisedUser);
+                if (auditService != null) {
+                    auditService.logEvent(
+                            compromisedUser,
+                            "REFRESH_TOKEN_REUSE_DETECTED",
+                            "REFRESH_TOKEN",
+                            compromisedUser,
+                            "Revoked all refresh tokens after reuse of a rotated or revoked token"
+                    );
+                }
+                clearSessionCookies(request, response);
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                        .body(Map.of("error", "UNAUTHORIZED", "message", "Refresh token reuse detected; all sessions revoked"));
+            }
+            if (anyStored.isEmpty() || anyStored.get().getExpiresAt().isBefore(Instant.now())) {
                 return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                         .body(Map.of("error", "UNAUTHORIZED", "message", "Refresh token is revoked or expired on server"));
             }
